@@ -36,3 +36,44 @@ print("Publisher optional rolling window and installation allowlist passed")
   assert.equal(result.status, 0, result.stderr || result.error?.message);
   assert.match(result.stdout, /allowlist passed/);
 });
+
+test("account publisher allowlists percentages and fails closed independently of activity publishing", () => {
+  const script = `
+import importlib.util, json, sys
+from datetime import datetime, timezone
+from unittest.mock import patch
+from urllib.error import URLError
+spec = importlib.util.spec_from_file_location("publisher", sys.argv[1])
+p = importlib.util.module_from_spec(spec); spec.loader.exec_module(p)
+now = datetime(2026,11,29,21,0,tzinfo=timezone.utc)
+window = {"usedPercent":5,"windowDurationMinutes":10080,"resetsAt":"2026-12-01T23:45:15Z","private":"omit"}
+account = {"observedAt":"2026-11-29T20:55:00Z","email":"omit","sourceInstanceId":"omit","planType":"omit","credits":{"balance":"omit"},"rateLimits":[{"limitId":"codex","primary":window,"secondary":None},{"limitId":"other-account","primary":dict(window,usedPercent=90)}]}
+snapshot = {"codexAccount":account,"sources":[{"sourceSystem":"codex_account","status":"connected","freshness":"fresh"}],"private":"omit"}
+expected = {"observedAt":"2026-11-29T20:55:00Z","windows":[{"durationMinutes":10080,"remainingPercent":95,"resetsAt":"2026-12-01T23:45:15Z"}]}
+assert p.public_usage(snapshot,now) == expected
+for used in (0,100):
+    changed = dict(account,rateLimits=[{"limitId":"codex","primary":dict(window,usedPercent=used)}])
+    assert p.public_usage(dict(snapshot,codexAccount=changed),now)["windows"][0]["remainingPercent"] == 100-used
+for observed in ("invalid","2026-11-29T20:25:00Z","2026-11-29T21:01:00Z"):
+    assert p.public_usage(dict(snapshot,codexAccount=dict(account,observedAt=observed)),now) is None
+for change in ({"usedPercent":-1},{"usedPercent":101},{"usedPercent":True},{"usedPercent":"5"},{"resetsAt":None},{"resetsAt":"2026-11-29T21:00:00Z"},{"windowDurationMinutes":None}):
+    changed=dict(account,rateLimits=[{"limitId":"codex","primary":dict(window,**change)}])
+    assert p.public_usage(dict(snapshot,codexAccount=changed),now) is None
+assert p.public_usage(dict(snapshot,sources=[]),now) is None
+assert p.public_usage(dict(snapshot,codexAccount=dict(account,rateLimits=[{"limitId":"unknown"}])),now) is None
+assert p.public_usage(dict(snapshot,codexAccount=dict(account,rateLimits=[{"limitId":"codex"},{"limitId":"codex"}])),now) is None
+legacy={"schemaVersion":1,"generatedAt":"2026-11-29T21:00:00Z","timeZone":"UTC","coverage":{"commitsAt":"2026-11-29T20:55:00Z","agentsAt":"2026-11-29T20:55:00Z"},"months":[{"month":"2026-11","projects":[]}]}
+def local(path,**kwargs):
+    if path == "/api/website": return dict(legacy)
+    raise URLError("account endpoint unavailable")
+with patch.object(sys,"argv",["publisher","test-host","/test/worklog"]), patch.object(p,"read_local",side_effect=local), patch.object(p.subprocess,"run") as install:
+    p.main()
+    payload=json.loads(install.call_args.kwargs["input"])
+    assert payload["usageRemaining"] is None
+    assert payload["months"] == legacy["months"]
+print("Account projection and unavailable fallback passed")
+`;
+  const result = spawnSync(process.platform === "win32" ? "python" : "python3", ["-c", script, publisher], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || result.error?.message);
+  assert.match(result.stdout, /fallback passed/);
+});

@@ -2,6 +2,8 @@
 """Send the public Worklog data feed to the web host through an existing SSH alias."""
 
 import argparse
+from datetime import datetime, timezone
+import math
 from hashlib import sha256
 import json
 import re
@@ -84,9 +86,45 @@ with lock_path.open("a") as lock:
 """
 
 
-def read_local(path):
-    with urlopen(f"http://127.0.0.1:4317{path}", timeout=30) as response:
+def read_local(path, timeout=30):
+    with urlopen(f"http://127.0.0.1:4317{path}", timeout=timeout) as response:
         return json.load(response)
+
+
+def public_usage(snapshot, now=None):
+    """Publish only current default-Codex percentages, window lengths, and resets."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        account = snapshot["codexAccount"]
+        source = next(row for row in snapshot["sources"] if row["sourceSystem"] == "codex_account")
+        if source.get("status") != "connected" or source.get("freshness") != "fresh":
+            return None
+        observed = datetime.fromisoformat(account["observedAt"].replace("Z", "+00:00"))
+        age = (now - observed).total_seconds()
+        if not 0 <= age < 35 * 60:
+            return None
+        buckets = [bucket for bucket in account["rateLimits"] if bucket.get("limitId") == "codex"]
+        if len(buckets) != 1:
+            return None
+        windows = []
+        for key in ("primary", "secondary"):
+            window = buckets[0].get(key)
+            if not isinstance(window, dict):
+                continue
+            used = window.get("usedPercent")
+            duration = window.get("windowDurationMinutes")
+            if type(used) not in (int, float) or not math.isfinite(used) or not 0 <= used <= 100:
+                continue
+            if type(duration) is not int or duration <= 0:
+                continue
+            reset = datetime.fromisoformat(window["resetsAt"].replace("Z", "+00:00"))
+            if reset <= now:
+                continue
+            windows.append({"durationMinutes": duration, "remainingPercent": 100 - used,
+                            "resetsAt": reset.isoformat().replace("+00:00", "Z")})
+        return {"observedAt": observed.isoformat().replace("+00:00", "Z"), "windows": windows} if windows else None
+    except (KeyError, TypeError, ValueError, StopIteration, AttributeError):
+        return None
 
 
 def github_digest(value):
@@ -191,6 +229,10 @@ def main():
     elif not coverage.get("commitsAt") or not coverage.get("agentsAt"):
         raise SystemExit("Worklog needs a successful GitHub and Codex sync before publishing activity")
     else:
+        try:
+            snapshot["usageRemaining"] = public_usage(read_local("/api/snapshot", timeout=5))
+        except (URLError, TimeoutError, ValueError, OSError):
+            snapshot["usageRemaining"] = None
         payload = json.dumps(snapshot).encode("utf-8")
         remote = shlex.join(["python3", "-c", INSTALL_ACTIVITY, args.directory])
     subprocess.run(

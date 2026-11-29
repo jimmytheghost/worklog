@@ -106,9 +106,9 @@ The path can be overridden with `GITHUB_IDENTITIES_PATH`. Restart the local serv
 
 ## Website
 
-The public dashboard combines GitHub history and observed Codex usage from the MacBook Pro and Windows PC. Choose a day in the 90-day heatmap to see its totals, projects and commit subjects. The weekly recap groups that week's activity by project, Monday through Sunday. Shared GitHub events count once across devices.
+The public dashboard combines GitHub history and observed Codex usage from the MacBook Pro and Windows PC. Totals, small trend graphs, the 90-day heatmap, and the activity chart lead the page. Project comparison bars expand into searchable commit history. Shared GitHub events count once across devices.
 
-Open **Explore** for range totals, charts, searchable history and CSV export. **Today** follows the reporting calendar (Denver by default). **Last 24 hours** uses the latest shared rolling window published by the reporting devices. **Sync status** shows when each source last reported.
+Choose a total for its detailed chart and CSV export. **Today** follows the reporting calendar (Denver by default). **Data status** shows when each source last reported. **Usage remaining** shows the primary publisher's current official Codex allowance and reset time, independently of the selected activity range. Missing reports, reports at least 35 minutes old, and windows past their reset time show unavailable. Only window percentages, durations, reset times, and the observation time are published; account identifiers and credentials stay local.
 
 Updated publishers provide daily observed token totals. A resumed session contributes the increase recorded on that day. Days with incomplete evidence show the observed subtotal as partial, and days without usable observations can be unavailable. Older feeds may provide only a monthly figure. Local session counters and official account limits remain separate.
 

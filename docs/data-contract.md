@@ -279,7 +279,7 @@ Additional controls:
 - Hash workspace identifiers where the literal local path is unnecessary. Public exports omit local paths.
 - Exports clearly state whether they contain private repository names, identities, or local paths.
 
-The website feeds include repository names, commit subjects, exact Git event timestamps, and GitHub commit links, including rows for private repositories. They include daily and monthly activity and aggregate Codex usage. The publisher hashes repository and identified push IDs for public deduplication. Codex session identifiers and account details stay local. GitHub controls access when visitors follow commit links.
+The website feeds include repository names, commit subjects, exact Git event timestamps, and GitHub commit links, including rows for private repositories. They include daily and monthly activity and aggregate Codex usage. The publisher hashes repository and identified push IDs for public deduplication. Codex session identifiers and account identifiers stay local. The primary publisher may add the optional `usageRemaining` projection described below; other account facts remain local. GitHub controls access when visitors follow commit links.
 
 ## GitHub, local Codex, and account usage
 
@@ -383,3 +383,12 @@ The optional schema-version-1 `rolling24Hours` field contains four aggregate win
 The website selects the latest shared window among fresh reporting sources. Git activity uses its normalized `occurredAt` instant; date-only legacy rows are not assigned an invented time. Missing sources and counters qualify known subtotals as partial, while wholly unknown metrics remain null. The reporting window and source freshness remain visible. Projects count distinct repositories with qualifying Git activity. Agent counts retain once-per-active-local-date-per-device semantics within the selected instant range.
 
 Updated collectors aggregate observed increases per session and UTC minute. Reporting dates use the configured timezone. Repeated observations and refreshes must not add the same increase twice. Public month entries can include `tokenDays` with `localDate`, nullable `tokens`, and `tokensKnowledge` (complete, partial, or unknown). Only the aggregate leaves the device. Older feeds can omit this field. The rolling-window CSV includes the exact UTC boundaries. Account usage and limits have their own local projection.
+
+
+## Public usage remaining
+
+The primary website publisher reads the existing loopback `/api/snapshot` route separately from `/api/website`. It adds `usageRemaining: null | { observedAt, windows: [{ durationMinutes, remainingPercent, resetsAt }] }` to the primary `activity.json` feed. This is an explicit nested allowlist: no account hash/email, plan, bucket ID/name, credits/balance, lifetime usage facts, or credentials are exported by this projection. Additional-device feeds do not carry it. Account limits are never added across devices or inferred from local session tokens.
+
+Only one default `codex` bucket from a connected, fresh account source is accepted. `remainingPercent` is `100 - usedPercent`, preserving zero. Numeric bounds, positive integral durations, observation timestamps, and future reset times are validated. Reports at least 35 minutes old, future observations, missing data, ambiguous buckets, and invalid windows fail closed to unavailable. A failed account read leaves activity publishing operational with `usageRemaining: null`.
+
+The browser validates the projection again, expires old reports/passed resets every minute, and re-reads the primary feed every five minutes while visible and on returning to the page. Failed refreshes show unavailable. Reset passage never implies a refilled allowance. The widget displays the reported window duration, percent remaining, reset time, and observation time in the reporting timezone, independently of the selected activity dates. Legacy feeds without this optional field remain supported.

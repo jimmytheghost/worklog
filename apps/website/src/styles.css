@@ -567,3 +567,19 @@ h1 { font-size: clamp(2.8rem, 5vw, 3.2rem); }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metrics > div { min-height: 112px; }
 }
+
+/* Official account windows remain separate from the selected activity range. */
+.usage-inline { align-items: center; padding-block: 4px; }
+.usage-label { margin-right: 4px; }
+.usage-window { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.usage-window strong { color: var(--accent); font-size: 1rem; }
+.usage-window meter { width: 90px; height: 10px; accent-color: var(--accent); }
+.usage-window meter::-webkit-meter-bar { background: var(--line); border: 0; border-radius: 2px; }
+.usage-window meter::-webkit-meter-optimum-value { background: var(--accent); border-radius: 2px; }
+.usage-window meter::-moz-meter-bar { background: var(--accent); }
+.usage-window time { color: var(--muted); }
+.usage-checked { margin-left: auto; font-size: .75rem; }
+@media (max-width: 640px) {
+  .usage-label { flex-basis: 100%; }
+  .usage-checked { margin-left: 0; }
+}

@@ -1,3 +1,4 @@
+import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { selectToday } from "./today-range.js?v=2";
 import { attachPlotScrollbar } from "./plot-scrollbar.js?v=1";
 import { mergeTokenDays, resolveRange, selectRange } from "./date-ranges.js?v=2";
@@ -73,6 +74,53 @@ function element(tag, text, className) {
   if (text !== undefined) node.textContent = text;
   if (className) node.className = className;
   return node;
+}
+
+function initializeUsageRemaining(report, timeZone) {
+  const container = document.querySelector("#usage-remaining");
+  if (!container) return;
+  const dateFormat = new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone,
+  });
+  const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+  function render() {
+    const windows = usageRemaining(report);
+    container.replaceChildren(element("span", "Usage remaining", "usage-label"));
+    if (!windows.length) {
+      container.append(element("span", "Unavailable", "usage-unavailable"));
+      return;
+    }
+    for (const window of windows) {
+      const label = windowLabel(window.durationMinutes);
+      const item = element("div", undefined, "usage-window");
+      const gauge = element("meter");
+      gauge.min = 0; gauge.max = 100; gauge.value = window.remainingPercent;
+      gauge.setAttribute("aria-label", `${label} usage remaining`);
+      const value = element("strong", `${percent.format(window.remainingPercent)}%`);
+      const reset = element("time", `Resets ${dateFormat.format(new Date(window.resetsAt))}`);
+      reset.dateTime = window.resetsAt;
+      item.append(element("span", label), value, gauge, reset);
+      container.append(item);
+    }
+    const checked = element("time", `Updated ${dateFormat.format(new Date(report.observedAt))}`, "usage-checked");
+    checked.dateTime = report.observedAt;
+    checked.title = timeZone;
+    container.append(checked);
+  }
+  render();
+  setInterval(render, 60_000); // Expire old reports and passed resets even on an idle page.
+  async function refresh() {
+    if (document.hidden) return;
+    try {
+      const response = await fetch(new URL("./activity.json", import.meta.url), { cache: "no-cache" });
+      if (!response.ok) throw new Error("Usage report unavailable");
+      const data = await response.json();
+      report = data.schemaVersion === 1 ? data.usageRemaining : null;
+    } catch { report = null; }
+    render();
+  }
+  setInterval(refresh, 5 * 60_000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 }
 
 function monthLabel(month) {
@@ -516,6 +564,7 @@ async function showDashboard() {
   if (data.schemaVersion !== 1 || !Array.isArray(data.months) || !data.months.length) {
     throw new Error("Unsupported activity file");
   }
+  initializeUsageRemaining(data.usageRemaining, data.timeZone);
   const { devices, available: deviceFeedAvailable } = await loadDevices(data.timeZone);
   const deviceMonths = [data.months, ...devices.map(([, device]) => device.months)];
   if (!deviceFeedAvailable) deviceMonths.push([]);

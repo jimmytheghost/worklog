@@ -1,5 +1,18 @@
 # Worklog website
 
+## Usage remaining published November 29, 2026
+
+Current production is `worklog-usage-20261129-01`. Usage remaining now works on the website, superseding the unavailable-only notes in earlier release records. At verification the official default Codex bucket reported **95% weekly remaining**, resetting December 1 at 4:45 PM Denver time. Only the returned weekly window was shown; no five-hour window was assumed.
+
+The primary publisher now reads the existing local `/api/snapshot` route and projects only observation time and numeric windows (remaining percent, duration, reset time) into optional `activity.json.usageRemaining`. It exports no account identifiers, plan, credits, credentials, or lifetime usage facts. The service, app, collectors, ledger, and additional-device feed remain unchanged. Missing/failed/old account reports do not block activity publishing. Windows at/past reset and reports at least 35 minutes old are unavailable; zero remains zero. The browser revalidates every minute and refreshes the allowance from the feed every five minutes while visible and on tab return. [Projection contract](docs/data-contract.md#public-usage-remaining)
+
+The existing Mac publisher label/schedule is retained (15 minutes). Its script now runs from a durable copy outside Dropbox at `~/.agent-dashboard/website-publisher/publish-activity.py`; refresh this copy deliberately when changing the publisher. Its original LaunchAgent was backed up before the path change. The first scheduled run completed with exit code 0, and both foreground and scheduled published feeds contained the current allowlisted allowance. Website operations records the backup and exact rollback. No service restart or native app change was required.
+
+Validation: workspace tests, typecheck/build, diff checks, Python compilation, and link-preview checks passed. New tests cover exported field allowlisting, unavailable account reads preserving activity publishing, stale/future/expired/malformed data, real zero/full allowances, unknown/ambiguous buckets, and labels from actual window durations. Local and live browser checks verified the 95% gauge and reset time, usage unchanged by date-range selection, retained charts, and 390 px without horizontal overflow. Four installed hashes and five public asset/content checks passed. Evidence: `usage-desktop.jpg` and `usage-mobile.jpg` in the existing outside-Git evidence directory. Messages-client preview rendering was not tested.
+
+Rollback the static frontend through release `worklog-usage-20261129-01`; optional allowance data can remain safely ignored by the previous frontend. For full publisher rollback, restore the retained LaunchAgent configuration as recorded in the website operations log. The app needs no rollback.
+
+
 ## Visual hierarchy correction, November 29, 2026
 
 Current production is `worklog-visual-20261129-02`. This supersedes the earlier refresh below following user review: the main graphs must be visible, the heatmap must retain its side-by-side relationship with the activity chart, and repeated text/link lists must not dominate the page.
@@ -60,7 +73,7 @@ pnpm --filter @agent-dashboard/website preview
 
 Open [Worklog on localhost](http://127.0.0.1:4177/worklog/). The preview builds the public frontend, serves it on loopback, and fetches both published feeds from JimmyWeber.com on demand. A visible preview tab checks for new reports every minute and reloads when either feed changes. For offline testing, serve the built files under `/worklog/` with schema-version-1 fixture feeds alongside them. Keep fixtures outside the static release file list.
 
-The data export carries repository names, commit subjects, and GitHub commit links, including activity from private repositories, and aggregate counts. GitHub handles repository access when visitors follow a commit link. The export excludes Codex session identifiers and account details, commit bodies, and credentials. Keep the export, database, and SSH config out of Git. The host serves static files and Worklog's collectors run locally.
+The data export carries repository names, commit subjects, and GitHub commit links, including activity from private repositories, and aggregate counts. GitHub handles repository access when visitors follow a commit link. The export excludes Codex session identifiers and account identifiers, commit bodies, and credentials. The primary publisher adds only the optional allowlisted usage-remaining windows documented above. Keep the export, database, and SSH config out of Git. The host serves static files and Worklog's collectors run locally.
 
 ## Date range picker
 
