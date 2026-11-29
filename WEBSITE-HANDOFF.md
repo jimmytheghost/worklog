@@ -1,5 +1,18 @@
 # Worklog website
 
+## Visual refresh published November 29, 2026
+
+Release `worklog-refresh-20261129-02` is live at [Worklog](https://www.jimmyweber.com/worklog/). The overview now leads with projects, commits, pushes, tokens, sessions, and subagents. All recorded history is the default; explicit range links still work. The existing skull, three palettes, heatmap, project history, and metric explorer remain. Weekly project highlights from the existing frontend source are included in this static release. More activity trends and Data status expand on demand. Metric trends open outside the collapsed trends section.
+
+Usage remaining is explicitly unavailable on the website. The public feeds exclude account limits, and the card directs readers to the existing app. Token counts stay separate from account limits; daily totals remain unavailable when only monthly tokens are published. Native apps, collectors, service, publishers, ledgers, and live feeds were not changed.
+
+Validation: `pnpm test`, `pnpm typecheck`, `pnpm build`, and `git diff --check` passed. Local browser checks covered 320/390 px and desktop, range switching, unavailable versus zero, project search, palette selection, metric opening/collapse, and the Data status navigation. Live checks verified the overview, token explorer/collapse, and 390 px without page overflow. Eight installed files and 15 public URL/content/MIME/hash assertions passed. The first HTTP check used an incorrect JavaScript MIME expectation; the original plan is retained and verification passed with `text/javascript`. Link-preview checks covered `/worklog/` and `/worklog`; Messages-client rendering was not tested.
+
+The independent source checkout is outside Dropbox at `/Users/jimmytheghost/Developer/worklog-site-refresh`; existing Dropbox work and Git damage were preserved. Desktop and phone screenshots are outside Git at `/Users/jimmytheghost/Developer/worklog-site-refresh-evidence/`.
+
+For production rollback, use the existing website release runner and the retained `worklog-refresh-20261129-02` backup. This restores the complete preceding frontend independently of source rollback. The frozen plan, exact command, and backup location are recorded in the website workspace's `PROJECTS-OPERATIONS.md`. No activity feeds participate in rollback. The source refresh is a single commit and can also be reverted with `git revert`.
+
+
 Session close 2026-11-18: production is `worklog-today-20261117-01`, following `worklog-evening-20261117-01`. The portfolio refresh is also live. No static release is pending for these features. [Runtime and remaining work](docs/handoff.md#closing-checkpoint)
 
 The MacBook Pro and Windows PC publish to the [live Worklog dashboard](https://www.jimmyweber.com/worklog/). The top navigation links to **History** and **Sync status**. The 90-day heatmap uses the latest published date, while the activity chart follows the selected period. The default All filter sums available commits, pushes, agents, and subagents. Both combines commits and pushes; the four individual filters remain available. All labels partially observed totals as partial, and selected-day details keep unavailable counts distinct from zero. Select a date to see all four counts. Hatching marks unavailable days for the selected heatmap metric. Searchable project history includes direct GitHub commit links where available.

@@ -5,7 +5,7 @@ import { mergeTokenDays, resolveRange, selectRange } from "./date-ranges.js?v=2"
 import { mergeGitHubHistory } from "./github-history.js?v=2";
 import { heatmapValue, isPartialActivity } from "./heatmap-metrics.js?v=1";
 
-import { createMetricExplorer } from "./metric-explorer.js?v=6";
+import { createMetricExplorer } from "./metric-explorer.js?v=7";
 
 const status = document.querySelector("#status");
 const dashboard = document.querySelector("#dashboard");
@@ -387,8 +387,8 @@ function renderMetrics(totals, tokens, projects, partialMetrics = [], projectCou
     ["Projects", projectCount, "projects"],
     ["Commits", totals.commits, "commits"],
     ["Pushes", totals.pushes, "pushes"],
-    ["Observed tokens", tokens, "tokens"],
-    ["Agents", totals.agents, "agents"],
+    ["Tokens", tokens, "tokens"],
+    ["Sessions", totals.agents, "agents"],
     ["Subagents", totals.subagents, "subagents"],
   ];
   metrics.replaceChildren(...metricsData.map(([label, value, key]) => {
@@ -403,11 +403,12 @@ function renderMetrics(totals, tokens, projects, partialMetrics = [], projectCou
     button.setAttribute("aria-controls", "metric-explorer");
     button.setAttribute("aria-expanded", "false");
     button.setAttribute("aria-label", `Explore ${label.toLowerCase()} over time`);
-    const arrow = element("span", "↗");
-    arrow.setAttribute("aria-hidden", "true");
-    button.append(arrow);
     title.append(button);
-    group.append(title, amount);
+    const note = element("span", value === null ? "Unavailable" : partialMetrics.includes(key) ? "Partial total" : {
+      projects: "Projects worked on", tokens: "Recorded usage", commits: "Changes committed",
+      pushes: "Code pushed", agents: "Active sessions by day", subagents: "Extra agents by day",
+    }[key], "metric-note");
+    group.append(title, amount, note);
     return group;
   }));
 }
@@ -480,7 +481,7 @@ function renderSyncStatus(primary, devices, timeZone) {
   }));
   const syncLink = document.querySelector('a[href="#sync-title"]');
   if (syncLink && syncDevices.querySelector('[data-state="stale"]')) {
-    syncLink.textContent = "Sync status · Stale";
+    syncLink.textContent = "Data status · Stale";
     syncLink.classList.add("stale-link");
   }
 }
@@ -582,7 +583,7 @@ async function showDashboard() {
       bounds = resolveSelection("custom", params.get("start"), params.get("end"));
       selection = "custom";
     } else {
-      const requested = params.get("range") ?? params.get("month") ?? "today";
+      const requested = params.get("range") ?? params.get("month") ?? "all";
       bounds = resolveSelection(requested);
       selection = requested;
     }
@@ -623,7 +624,7 @@ async function showDashboard() {
     const freshness = selection === "today" && (!deviceFeedAvailable || staleSources) ? " · Some device reports are stale or unavailable." : "";
     caption.textContent = isToday
       ? `${label}${selected.reason ? ` · ${selected.reason}` : partial} · ${todayView.tokenDescription}`
-      : `${label}${freshness}${selected.dailyTokens ? partial : selected.coversMonths ? " · Legacy monthly token observations." : " · Daily token observations unavailable."}`;
+      : `${label}${freshness}${selected.dailyTokens ? partial : selected.coversMonths ? " · Tokens available by month." : " · Daily tokens unavailable."}`;
     chartPeriod.textContent = `${monthly ? "Monthly" : "Daily"} totals · ${label}`;
     period.value = monthsWithActivity.some(({ month }) => month === selection) ? selection : "";
     for (const button of presets) {
@@ -684,3 +685,13 @@ showDashboard().catch(() => {
   dashboard.hidden = true;
   status.textContent = "Work history is temporarily unavailable.";
 });
+
+const dataStatus = document.querySelector("#data-status");
+function revealDataStatus() {
+  if (location.hash === "#sync-title" && dataStatus) dataStatus.open = true;
+}
+document.querySelector('a[href="#sync-title"]')?.addEventListener("click", () => {
+  if (dataStatus) dataStatus.open = true;
+});
+window.addEventListener("hashchange", revealDataStatus);
+revealDataStatus();
