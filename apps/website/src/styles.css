@@ -583,3 +583,64 @@ h1 { font-size: clamp(2.8rem, 5vw, 3.2rem); }
   .usage-label { flex-basis: 100%; }
   .usage-checked { margin-left: 0; }
 }
+
+/* Phone layout: keep the instrument panel compact without hiding its data. */
+@media (max-width: 640px) {
+  .topbar { gap: 0 12px; padding-block: 4px; }
+  .topbar nav { flex-wrap: nowrap; gap: 18px; overflow-x: auto; scrollbar-width: thin; }
+  .topbar nav a { flex: none; white-space: nowrap; min-height: 44px; }
+  .intro { min-height: 0; gap: 6px; padding-block: 12px; margin-bottom: 12px; }
+  .intro > div { gap: 4px 12px; box-shadow: none; }
+  .intro h1 { font-size: 2.4rem; }
+  .intro > div p { font-size: .875rem; }
+  .updated { padding: 0; border: 0; font-size: .75rem; }
+  .summary-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px; }
+  .range-picker { display: contents; }
+  .summary-header h2 { grid-area: 1 / 1; }
+  .month-picker { grid-area: 1 / 2; min-width: 0; }
+  .month-label { display: none; }
+  .month-picker select { width: 100%; min-width: 0; }
+  .range-presets { grid-area: 2 / 1 / 3 / -1; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .range-presets button { min-height: 44px; padding-inline: 0; font-size: .875rem; }
+  input, select { font-size: 1rem; min-height: 44px; }
+  .range-caption { margin-bottom: 8px; line-height: 1.5; }
+  .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .metrics > div { min-height: 96px; padding: 9px 8px; }
+  .metrics dt { font: .875rem/1.25 "Segoe UI", system-ui, sans-serif; }
+  .metrics dd { font-size: clamp(1.25rem, 6vw, 1.6rem); padding-top: 5px; }
+  .metric-sparkline { height: 23px; }
+  .usage-inline { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: .875rem; }
+  .usage-label { font-weight: 600; }
+  .usage-window { display: grid; grid-template-columns: auto auto minmax(70px, 1fr); gap: 4px 10px; }
+  .usage-window strong { font-size: 1.15rem; }
+  .usage-window meter { width: 100%; }
+  .usage-window time { grid-column: 1 / -1; }
+  .usage-checked { font-size: .75rem; }
+  .charts { gap: 14px; }
+  .heatmap-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 4px; }
+  .heatmap-metrics button { min-height: 44px; font-size: .875rem; }
+  .heatmap-grid { min-width: 0; grid-template-columns: 29px repeat(var(--weeks), minmax(0, 1fr)); gap: 3px; }
+  .heatmap-day { height: 24px; }
+  .heatmap-legend { font-size: .75rem; }
+  .heatmap-detail, .chart-detail { font-size: .875rem; padding: 10px; }
+  .heatmap-detail dt, .chart-detail dt { font-size: .8125rem; }
+  .heatmap-detail dl, .chart-detail dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .heatmap-detail dl > div:last-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+  .chart { --plot-height: 168px; grid-auto-columns: minmax(20px, 1fr); min-width: calc(var(--points, 1) * 23px - 3px); }
+  .tick { font-size: .75rem; }
+  .activity .section-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .chart-metric-label { display: none; }
+  .activity .field select { width: 120px; }
+  .plot-scrollbar:has(input:disabled) { display: none; }
+  .activity .field { font-size: .875rem; }
+  .plot-scrollbar button { width: 44px; height: 44px; font-size: .875rem; }
+  .plot-scrollbar input { min-height: 44px; height: 44px; }
+  .project summary { grid-template-columns: 12px minmax(0, 1fr) auto; row-gap: 6px; }
+  .project summary strong { grid-area: 1 / 2 / 2 / -1; font-size: .875rem; }
+  .project summary::before { grid-area: 1 / 1; }
+  .project .repo-stats:nth-child(2) { grid-area: 2 / 2; text-align: left; }
+  .project .repo-stats:nth-child(3) { grid-area: 2 / 3; }
+  .repo-stats { font-size: .8125rem; }
+  .project-volume { grid-area: 3 / 2 / 4 / -1; }
+  .show-projects, .sync-status > summary { min-height: 44px; }
+}

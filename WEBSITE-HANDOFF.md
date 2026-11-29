@@ -1,5 +1,14 @@
 # Worklog website
 
+## Mobile layout published November 29, 2026
+
+Current production is `worklog-mobile-20261129-01`. This is a separate presentation-only release over the working usage-remaining feature. Phone date controls now occupy one row, with the month picker beside the Overview heading. Totals use three compact columns with readable labels and mini trends. Usage remaining has its own grouped gauge/reset/update block. All 90 heatmap days fit within the phone width; filters and graph/explorer controls have 44-pixel targets. Selected-day counts remain exact, missing tokens remain unavailable, and redundant chart scroll controls disappear when the plot fits. Project names use their own row above separate commit/push counts. Inputs/selects use 16-pixel text. Desktop layout and all data/publishing/app behavior are unchanged.
+
+Validation: workspace tests, typecheck, build and diff checks passed. Local responsive checks covered 320, 390 and 430 px with no page overflow and no clipped totals/date controls; the entire heatmap fit at every phone width. Checked date/filter switching, selected-day inspection, custom form, chart metric selection, and explorer open/collapse with 44-pixel controls. Desktop 1280 px retained side-by-side charts at the same vertical position. Live 390 px confirmed the three-column totals, usage in the first screen, fitted heatmap, selected day, and explorer controls. Three installed hashes, four public URL/content/MIME/hash checks, and canonical/shortcut preview checks passed. These were responsive browser checks, not a physical iOS/Android device run.
+
+Evidence outside Git: `mobile-pass-overview.jpg` and `mobile-pass-charts.jpg` in `/Users/jimmytheghost/Developer/worklog-site-refresh-evidence/`. Only `styles.css`, `metric-explorer.css`, and `index.html` were deployed. Rollback release `worklog-mobile-20261129-01` restores the preceding layout while retaining working usage remaining and all activity data. Exact command and frozen plan are recorded in website operations. No publisher or native app rollback is needed.
+
+
 ## Usage remaining published November 29, 2026
 
 Current production is `worklog-usage-20261129-01`. Usage remaining now works on the website, superseding the unavailable-only notes in earlier release records. At verification the official default Codex bucket reported **95% weekly remaining**, resetting December 1 at 4:45 PM Denver time. Only the returned weekly window was shown; no five-hour window was assumed.

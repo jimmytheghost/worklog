@@ -22,8 +22,8 @@
   <meta name="twitter:image" content="https://www.jimmyweber.com/worklog/preview.png">
   <meta name="twitter:image:alt" content="Worklog app icon and wordmark">
   <meta name="theme-color" content="#101410">
-  <link rel="stylesheet" href="./styles.css?v=15">
-  <link rel="stylesheet" href="./metric-explorer.css?v=2">
+  <link rel="stylesheet" href="./styles.css?v=16">
+  <link rel="stylesheet" href="./metric-explorer.css?v=3">
   <script type="module" src="./activity.js?v=19"></script>
 </head>
 <body>
@@ -67,7 +67,7 @@
               <button type="button" data-period="all" aria-pressed="true">All</button>
               <button type="button" data-period="custom" aria-pressed="false" aria-controls="custom-range" aria-expanded="false">Custom</button>
             </div>
-            <label class="field month-picker">Month <select id="period" aria-label="Choose a recorded month"></select></label>
+            <label class="field month-picker"><span class="month-label">Month</span> <select id="period" aria-label="Choose a recorded month"></select></label>
           </div>
         </div>
         <form id="custom-range" class="custom-range" hidden>
@@ -114,8 +114,8 @@
             <h2 id="chart-title">Activity over time</h2>
             <p class="caption" id="chart-period"></p>
           </div>
-          <label class="field">Metric
-            <select id="chart-metric">
+          <label class="field"><span class="chart-metric-label">Metric</span>
+            <select id="chart-metric" aria-label="Activity chart metric">
               <option value="commits">Commits</option>
               <option value="pushes">Pushes</option>
               <option value="agents">Agents</option>

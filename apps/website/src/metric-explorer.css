@@ -79,3 +79,20 @@
   .metric-launch span, .metrics > div { transition: none; }
   .explorer-line { animation: none; }
 }
+
+@media (max-width: 640px) {
+  .metric-explorer { padding: 12px; border-radius: 6px; }
+  .metric-explorer button { min-height: 44px; font-size: .875rem; }
+  .metric-explorer .explorer-collapse { width: 44px; height: 44px; }
+  .explorer-heading { gap: 8px; padding-bottom: 12px; }
+  .metric-explorer h2 { font-size: 1.4rem; }
+  .explorer-toolbar > .field { width: 100%; justify-content: space-between; font-size: .875rem; }
+  .explorer-ranges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .explorer-stats dt, .explorer-options, .explorer-inspector { font-size: .875rem; }
+  .explorer-svg { min-height: 220px; }
+  .explorer-options { gap: 12px; }
+  .explorer-options label { min-height: 44px; }
+  .explorer-stepper button { min-width: 44px; }
+  .explorer-views { width: 100%; }
+  .explorer-views button { flex: 1; }
+}
