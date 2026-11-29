@@ -1,5 +1,16 @@
 # Worklog website
 
+## Visual hierarchy correction, November 29, 2026
+
+Current production is `worklog-visual-20261129-02`. This supersedes the earlier refresh below following user review: the main graphs must be visible, the heatmap must retain its side-by-side relationship with the activity chart, and repeated text/link lists must not dominate the page.
+
+The compact header and six totals lead directly into the always-visible heatmap and activity chart. Totals have small bar trends (projects and tokens by month; other metrics follow the summary grouping). Unavailable values remain gaps and unavailable totals have no trend. Opening a detailed metric chart leaves both overview graphs visible. Daily/weekly prose cards were removed from the overview. Project rows compare commits and pushes with two colored bars and exact separate counts. Eight projects show initially; Show all, search, and expandable complete commit history preserve access to every recorded project/event. Usage remaining is one compact, honest unavailable line. Native apps and all data collection/storage are unchanged.
+
+Validation: workspace tests, typecheck, production build, and diff checks passed. Local browser checks covered visible side-by-side charts, six mini trends, metric opening/collapse with overview graphs retained, Show all/fewer, search, and 320/390 px without page overflow. Live desktop checks confirmed both charts at the same vertical position, six mini trends, eight collapsed project rows and no expanded commit links; live 390 px and explorer preservation checks passed. Four installed hashes and five public URL/MIME/content/hash checks passed. An initial bare CSS URL returned an older CDN-cached asset; verification passed against the exact versioned URLs used by the page. The original check plan is retained. Link-preview canonical/shortcut checks passed; Messages rendering was not tested.
+
+Screenshot evidence outside Git: `/Users/jimmytheghost/Developer/worklog-site-refresh-evidence/visual-desktop.jpg` and `visual-mobile.jpg`. Production rollback uses the retained `worklog-visual-20261129-02` backup and restores the preceding refresh. To return further to the pre-refresh production frontend, roll back `worklog-refresh-20261129-02` after this release. Exact guarded commands and frozen plans are in the website workspace operations log. The source correction is one separate revertible commit.
+
+
 ## Visual refresh published November 29, 2026
 
 Release `worklog-refresh-20261129-02` is live at [Worklog](https://www.jimmyweber.com/worklog/). The overview now leads with projects, commits, pushes, tokens, sessions, and subagents. All recorded history is the default; explicit range links still work. The existing skull, three palettes, heatmap, project history, and metric explorer remain. Weekly project highlights from the existing frontend source are included in this static release. More activity trends and Data status expand on demand. Metric trends open outside the collapsed trends section.

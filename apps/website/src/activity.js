@@ -1,11 +1,10 @@
-import { weekOf, projectsInPeriod } from "./week-recap.js?v=1";
 import { selectToday } from "./today-range.js?v=2";
 import { attachPlotScrollbar } from "./plot-scrollbar.js?v=1";
 import { mergeTokenDays, resolveRange, selectRange } from "./date-ranges.js?v=2";
 import { mergeGitHubHistory } from "./github-history.js?v=2";
 import { heatmapValue, isPartialActivity } from "./heatmap-metrics.js?v=1";
 
-import { createMetricExplorer } from "./metric-explorer.js?v=7";
+import { createMetricExplorer } from "./metric-explorer.js?v=8";
 
 const status = document.querySelector("#status");
 const dashboard = document.querySelector("#dashboard");
@@ -107,6 +106,7 @@ function combineProjects(months) {
   return [...projects.values()].sort((a, b) => b.commits - a.commits || b.pushes - a.pushes || a.name.localeCompare(b.name));
 }
 
+let showAllProjects = false;
 function renderProjects(projects) {
   const query = search.value.trim().toLowerCase();
   const matches = projects.flatMap((project) => {
@@ -117,7 +117,13 @@ function renderProjects(projects) {
   projectCount.textContent = query
     ? `${matches.length} of ${projects.length} projects`
     : `${projects.length} ${projects.length === 1 ? "project" : "projects"}`;
-  projectsContainer.replaceChildren(...matches.map((project) => {
+  const visible = query || showAllProjects ? matches : matches.slice(0, 8);
+  const showProjects = document.querySelector("#show-projects");
+  showProjects.hidden = Boolean(query) || matches.length <= 8;
+  showProjects.textContent = showAllProjects ? "Show fewer projects" : `Show all ${matches.length} projects`;
+  showProjects.setAttribute("aria-expanded", String(showAllProjects));
+  const largest = Math.max(1, ...matches.map(project => project.commits + project.pushes));
+  projectsContainer.replaceChildren(...visible.map((project) => {
     const item = element("details", undefined, "project");
     const summary = element("summary");
     summary.append(
@@ -125,6 +131,14 @@ function renderProjects(projects) {
       element("span", `${number.format(project.commits)} ${project.commits === 1 ? "commit" : "commits"}`, "repo-stats"),
       element("span", `${number.format(project.pushes)} ${project.pushes === 1 ? "push" : "pushes"}`, "repo-stats"),
     );
+    const volume = element("span", undefined, "project-volume");
+    volume.setAttribute("aria-hidden", "true");
+    for (const key of ["commits", "pushes"]) {
+      const bar = element("i", undefined, key);
+      bar.style.width = `${100 * project[key] / largest}%`;
+      volume.append(bar);
+    }
+    summary.append(volume);
     item.append(summary);
     item.addEventListener("toggle", () => {
       if (!item.open || item.querySelector("ol")) return;
@@ -196,33 +210,6 @@ function renderDayDetails(container, heading, item) {
   container.replaceChildren(heading, totals);
 }
 
-function renderWorkCards(container, projects, weekly) {
-  if (!container) return;
-  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
-  container.replaceChildren(...projects.map(({ name, activeDates, rows }) => {
-    const card = element("article", undefined, "work-card");
-    card.append(element("h3", name));
-    const pushes = rows.filter(row => row.kind === "push").length;
-    const commits = rows.filter(row => row.kind === "commit");
-    const stats = [weekly && activeDates.map(date => weekday.format(new Date(date + "T00:00:00Z"))).join(", "),
-      commits.length + (commits.length === 1 ? " commit" : " commits"), pushes + (pushes === 1 ? " push" : " pushes")];
-    card.append(element("p", stats.filter(Boolean).join(" · "), "caption"));
-    if (commits.length) {
-      const list = element("ul");
-      for (const event of weekly ? commits.slice(0, 3) : commits) {
-        const row = element("li");
-        if (typeof event.url === "string" && githubCommitUrl.test(event.url)) {
-          const link = element("a", event.subject); link.href = event.url; row.append(link);
-        } else row.textContent = event.subject;
-        list.append(row);
-      }
-      card.append(list);
-    }
-    return card;
-  }));
-  if (!projects.length) container.append(element("p", "No project activity in the available GitHub records.", "caption"));
-}
-
 function renderHeatmap(daySeries, latestDate, months) {
   // Cached visits can briefly have the previous HTML while assets are deployed.
   if (!heatmapGrid) return;
@@ -262,15 +249,7 @@ function renderHeatmap(daySeries, latestDate, months) {
     const count = day.tokens == null ? "Unavailable" : number.format(day.tokens);
     tokens.append(element("dt", "Observed tokens"), element("dd", count + (day.tokensKnowledge === "partial" ? " (partial)" : "")));
     heatmapDetail.querySelector("dl").append(tokens);
-    renderWorkCards(document.querySelector("#day-projects"), projectsInPeriod(months, day.date, day.date), false);
-    const week = weekOf(day.date);
-    const weekDates = document.querySelector("#week-dates");
-    if (weekDates && weekDates.dataset.start !== week.start) {
-      weekDates.dataset.start = week.start;
-      const end = week.end < latestDate ? week.end : latestDate;
-      weekDates.textContent = dayLabel(week.start) + " – " + dayLabel(end);
-      renderWorkCards(document.querySelector("#week-projects"), projectsInPeriod(months, week.start, end), true);
-    }
+
   }
 
   const buttons = days.map((day, index) => {
@@ -382,7 +361,7 @@ function renderChart(series) {
   }
 }
 
-function renderMetrics(totals, tokens, projects, partialMetrics = [], projectCount = projects.length) {
+function renderMetrics(totals, tokens, projects, partialMetrics = [], projectCount = projects.length, trends = {}) {
   const metricsData = [
     ["Projects", projectCount, "projects"],
     ["Commits", totals.commits, "commits"],
@@ -404,11 +383,27 @@ function renderMetrics(totals, tokens, projects, partialMetrics = [], projectCou
     button.setAttribute("aria-expanded", "false");
     button.setAttribute("aria-label", `Explore ${label.toLowerCase()} over time`);
     title.append(button);
-    const note = element("span", value === null ? "Unavailable" : partialMetrics.includes(key) ? "Partial total" : {
-      projects: "Projects worked on", tokens: "Recorded usage", commits: "Changes committed",
-      pushes: "Code pushed", agents: "Active sessions by day", subagents: "Extra agents by day",
-    }[key], "metric-note");
-    group.append(title, amount, note);
+    group.append(title, amount);
+    if (value === null || partialMetrics.includes(key)) group.append(element("span", value === null ? "Unavailable" : "Partial", "metric-note"));
+    const values = trends[key] ?? [];
+    if (value !== null && values.some(point => point.value !== null)) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", `0 0 ${Math.max(1, values.length) * 8} 28`);
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("aria-hidden", "true");
+      svg.classList.add("metric-sparkline");
+      const max = Math.max(1, ...values.map(point => point.value ?? 0));
+      values.forEach((point, index) => {
+        if (point.value === null) return;
+        const bar = document.createElementNS(svg.namespaceURI, "rect");
+        const height = Math.max(1, 26 * point.value / max);
+        for (const [name, val] of Object.entries({x:index * 8, y:28-height, width:5, height})) bar.setAttribute(name, val);
+        const tip = document.createElementNS(svg.namespaceURI, "title");
+        tip.textContent = `${point.label}: ${valueLabel(point.value)}`;
+        bar.append(tip); svg.append(bar);
+      });
+      group.append(svg);
+    }
     return group;
   }));
 }
@@ -625,7 +620,7 @@ async function showDashboard() {
     caption.textContent = isToday
       ? `${label}${selected.reason ? ` · ${selected.reason}` : partial} · ${todayView.tokenDescription}`
       : `${label}${freshness}${selected.dailyTokens ? partial : selected.coversMonths ? " · Tokens available by month." : " · Daily tokens unavailable."}`;
-    chartPeriod.textContent = `${monthly ? "Monthly" : "Daily"} totals · ${label}`;
+    chartPeriod.textContent = `${monthly ? "Monthly" : "Daily"} totals`;
     period.value = monthsWithActivity.some(({ month }) => month === selection) ? selection : "";
     for (const button of presets) {
       button.setAttribute("aria-pressed", String(button.dataset.period === selection));
@@ -633,7 +628,12 @@ async function showDashboard() {
     }
     custom.hidden = selection !== "custom";
     startInput.value = bounds.start; endInput.value = bounds.end;
-    renderMetrics(selected.totals, selected.tokens, projects, selected.partialMetrics, isToday ? todayView.projectCount : projects.length);
+    const trends = Object.fromEntries(Object.keys(chartLabels).map(key => [key,
+      series.map(point => ({ label: point.label, value: point[key] ?? null }))]));
+    const monthTrends = [...selected.months].sort((a, b) => a.month.localeCompare(b.month));
+    trends.tokens = monthTrends.map(month => ({ label: monthLabel(month.month), value: month.tokens }));
+    trends.projects = monthTrends.map(month => ({ label: monthLabel(month.month), value: month.projects.length }));
+    renderMetrics(selected.totals, selected.tokens, projects, selected.partialMetrics, isToday ? todayView.projectCount : projects.length, trends);
     explorer.refresh(bounds);
     renderChart(series);
     renderProjects(projects);
@@ -665,6 +665,9 @@ async function showDashboard() {
   });
   chartMetric.addEventListener("change", () => renderChart(series));
   search.addEventListener("input", () => renderProjects(projects));
+  document.querySelector("#show-projects").addEventListener("click", () => {
+    showAllProjects = !showAllProjects; renderProjects(projects);
+  });
   dashboard.hidden = false;
   renderPeriod();
   const explore = document.querySelector("#explore");

@@ -70,7 +70,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     <div class="explorer-inspector"><div><span class="explorer-inspect-date"></span><strong class="explorer-inspect-value"></strong><span class="explorer-inspect-quality"></span></div><div class="explorer-stepper"><button type="button" class="explorer-prev" aria-label="Inspect previous date">←</button><button type="button" class="explorer-next" aria-label="Inspect next date">→</button></div></div>
     <div class="explorer-foot"><p class="explorer-coverage"></p><p id="explorer-help">Hover or touch to inspect · Click to pin · ← → move · Esc collapse</p></div>
     <p class="explorer-note"></p><p class="explorer-announcement" role="status"></p>`;
-  (charts.closest("details") ?? charts).before(panel);
+  charts.after(panel);
   const $ = (selector) => panel.querySelector(selector);
   const metricControl = $(".explorer-metric");
   const groupControl = $(".explorer-group");
@@ -279,7 +279,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     metric = key; opener = button;
     if (!open) {
       open = true;
-      charts.hidden = true; panel.hidden = false;
+      panel.hidden = false;
       animate(panel);
     }
     render();

@@ -22,9 +22,9 @@
   <meta name="twitter:image" content="https://www.jimmyweber.com/worklog/preview.png">
   <meta name="twitter:image:alt" content="Worklog app icon and wordmark">
   <meta name="theme-color" content="#101410">
-  <link rel="stylesheet" href="./styles.css?v=13">
+  <link rel="stylesheet" href="./styles.css?v=14">
   <link rel="stylesheet" href="./metric-explorer.css?v=2">
-  <script type="module" src="./activity.js?v=17"></script>
+  <script type="module" src="./activity.js?v=18"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -49,7 +49,7 @@
     <div class="intro">
       <div>
         <h1>Worklog</h1>
-        <p>My projects, work activity, and Codex usage.</p>
+        <p>Projects, activity &amp; usage</p>
       </div>
       <p id="updated" class="updated" hidden></p>
     </div>
@@ -58,15 +58,12 @@
     <div id="dashboard" hidden>
       <section class="overview" aria-labelledby="summary-title">
         <div class="section-header summary-header">
-          <h2 id="summary-title" tabindex="-1">At a glance</h2>
+          <h2 id="summary-title" tabindex="-1">Overview</h2>
           <div class="range-picker">
             <div class="range-presets" role="group" aria-label="Activity date range">
               <button type="button" data-period="today" aria-pressed="false">Today</button>
-              <button type="button" data-period="24h" aria-pressed="false">Last 24 hours</button>
               <button type="button" data-period="7" aria-pressed="false">7 days</button>
               <button type="button" data-period="30" aria-pressed="false">30 days</button>
-              <button type="button" data-period="90" aria-pressed="false">90 days</button>
-              <button type="button" data-period="year" aria-pressed="false">This year</button>
               <button type="button" data-period="all" aria-pressed="true">All</button>
               <button type="button" data-period="custom" aria-pressed="false" aria-controls="custom-range" aria-expanded="false">Custom</button>
             </div>
@@ -81,18 +78,15 @@
         </form>
         <p id="range-caption" class="caption range-caption" role="status"></p>
         <dl class="metrics" id="metrics"></dl>
-        <div class="usage-status" aria-labelledby="usage-title">
-          <div><h3 id="usage-title">Usage remaining</h3><p>Account limits are available in the Worklog app.</p></div>
-          <span class="usage-unavailable">Unavailable on the website</span>
-        </div>
-        <p class="context">Choose a total to see its trend. Tokens count recorded activity, separately from account limits.</p>
+        <p class="usage-inline">Usage remaining <span>Unavailable online</span><span class="usage-help">Account limits are in the app.</span></p>
       </section>
 
+      <div class="charts">
       <section class="panel heatmap" aria-labelledby="heatmap-title">
         <div class="section-header">
           <div>
-            <h2 id="heatmap-title">Your activity</h2>
-            <p class="caption">90 days of work. Choose a day to see what happened.</p>
+            <h2 id="heatmap-title">Activity heatmap</h2>
+            <p class="caption">Last 90 days</p>
           </div>
           <div class="heatmap-metrics" role="group" aria-label="Heatmap metric">
             <button type="button" data-metric="all" aria-pressed="true">All</button>
@@ -112,50 +106,41 @@
           <span>Most</span><i class="heatmap-missing" aria-hidden="true"></i><span>Unavailable</span>
         </div>
         <div class="heatmap-detail" id="heatmap-detail" aria-live="polite" aria-atomic="true"></div>
-        <div id="day-projects" class="work-cards"></div>
-      </section>
-      <section class="week-recap" aria-labelledby="week-title">
-        <h2 id="week-title">Weekly highlights</h2>
-        <p id="week-dates" class="caption"></p>
-        <div id="week-projects" class="work-cards"></div>
       </section>
 
-      <details class="explore" id="explore">
-        <summary>More activity trends</summary>
-        <div class="charts">
-          <section class="panel activity" aria-labelledby="chart-title">
-            <div class="section-header">
-              <div>
-                <h2 id="chart-title">Activity over time</h2>
-                <p class="caption" id="chart-period"></p>
-              </div>
-              <label class="field">Metric
-                <select id="chart-metric">
-                  <option value="commits">Commits</option>
-                  <option value="pushes">Pushes</option>
-                  <option value="agents">Agents</option>
-                  <option value="subagents">Subagents</option>
-                </select>
-              </label>
-            </div>
-            <div class="plot-scroll">
-              <div class="chart" id="chart" role="group" aria-label="Choose a date to inspect"></div>
-            </div>
-            <div class="chart-detail" id="chart-detail" aria-live="polite" aria-atomic="true"></div>
-          </section>
+      <section class="panel activity" aria-labelledby="chart-title">
+        <div class="section-header">
+          <div>
+            <h2 id="chart-title">Activity over time</h2>
+            <p class="caption" id="chart-period"></p>
+          </div>
+          <label class="field">Metric
+            <select id="chart-metric">
+              <option value="commits">Commits</option>
+              <option value="pushes">Pushes</option>
+              <option value="agents">Agents</option>
+              <option value="subagents">Subagents</option>
+            </select>
+          </label>
         </div>
-
-      </details>
+        <div class="plot-scroll">
+          <div class="chart" id="chart" role="group" aria-label="Choose a date to inspect"></div>
+        </div>
+        <div class="chart-detail" id="chart-detail" aria-live="polite" aria-atomic="true"></div>
+      </section>
+      </div>
 
       <section class="history" aria-labelledby="history-title">
         <div class="section-header">
           <div>
-            <h2 id="history-title" tabindex="-1">Projects &amp; work</h2>
+            <h2 id="history-title" tabindex="-1">Projects</h2>
             <p class="caption" id="project-count" aria-live="polite"></p>
           </div>
           <label class="field search">Search <input id="search" type="search" placeholder="Find a project or commit"></label>
         </div>
+        <div class="project-legend"><span><i></i> Commits</span><span><i></i> Pushes</span></div>
         <div id="projects"></div>
+        <button type="button" id="show-projects" class="show-projects" hidden>Show all projects</button>
       </section>
 
       <details class="sync-status" id="data-status">
