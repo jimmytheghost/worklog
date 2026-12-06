@@ -12,7 +12,9 @@ import sys
 
 
 HERE = Path(__file__).resolve().parent
-TOOLS = Path.home() / "Dropbox/_Personal Projects/JimmyWeber.com_5.3-rebuild/scripts"
+TOOLS_DIRECTORY = Path("JimmyWeber.com_5.3-rebuild/scripts")
+SIBLING_TOOLS = HERE.parents[2] / TOOLS_DIRECTORY
+TOOLS = SIBLING_TOOLS if SIBLING_TOOLS.is_dir() else Path.home() / "Dropbox/_Personal Projects" / TOOLS_DIRECTORY
 FILES = (
     "usage-remaining.js", "activity.js", "week-recap.js", "plot-scrollbar.js", "date-ranges.js",
     "today-range.js", "github-history.js", "heatmap-metrics.js", "metric-explorer.js",
