@@ -24,8 +24,8 @@
   <meta name="theme-color" content="#101410">
   <link rel="stylesheet" href="./styles.css?v=16">
   <link rel="stylesheet" href="./metric-explorer.css?v=3">
-  <link rel="stylesheet" href="./gta-report.css?v=2">
-  <script type="module" src="./activity.js?v=22"></script>
+  <link rel="stylesheet" href="./gta-report.css?v=3">
+  <script type="module" src="./activity.js?v=23"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -71,13 +71,21 @@
               <div id="gta-headline"></div>
               <div id="gta-peak"></div>
             </div>
-            <div id="gta-periods"></div>
-            <label class="gta-scale">Y-axis
-              <select id="gta-scale">
-                <option value="sqrt">Square root</option>
-                <option value="linear">Linear</option>
-              </select>
-            </label>
+            <div class="gta-tools">
+              <label class="gta-scale">Y-axis
+                <select id="gta-scale">
+                  <option value="sqrt">Square root</option>
+                  <option value="linear">Linear</option>
+                </select>
+              </label>
+              <button type="button" id="gta-download" aria-label="Download Instagram Story PNG">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/>
+                </svg>
+                Story PNG
+              </button>
+            </div>
+            <p id="gta-download-error" role="alert" hidden></p>
             <div id="gta-plot">
               <div id="gta-ticks" aria-hidden="true"></div>
               <div id="gta-bars" aria-hidden="true"></div>
@@ -88,11 +96,11 @@
           </div>
           <div class="gta-comparison">
             <h3>Daily averages</h3>
-            <div class="gta-legend"><span>Before GTA VI</span><span>Since Nov 19</span></div>
+            <div class="gta-legend" id="gta-periods"></div>
             <div id="gta-metrics" role="group" aria-label="Choose a metric to chart"></div>
           </div>
         </div>
-        <p id="gta-notes"></p>
+        <p id="gta-status" role="status" hidden></p>
       </details>
       <section class="overview" aria-labelledby="summary-title">
         <div class="section-header summary-header">

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chartScale, vacationStats } from "../src/gta-report.js";
+import { chartScale, storyData, vacationStats } from "../src/gta-report.js";
 
 test("two calendar months end the day before GTA VI, and all days since launch count", () => {
   const days = Array.from({ length: 88 }, (_, i) => {
@@ -65,4 +65,34 @@ test("square-root and linear axes preserve zero, peak and original tick units", 
       }
     }
   }
+});
+
+const labels = { agents: "Agents", subagents: "Subagents", commits: "Commits", pushes: "Pushes" };
+
+test("Story export follows the selected metric and includes only public numeric history and labels", () => {
+  const days = Array.from({ length: 63 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 8, 19 + i)).toISOString().slice(0, 10),
+    agents: i < 61 ? 4 : i - 61, subagents: i < 61 ? 1 : 0,
+    commits: 5, pushes: i < 61 ? 1 : 3, extra: "excluded",
+  }));
+  const stats = vacationStats(days, "2026-11-20");
+  assert.deepEqual(storyData(stats, labels, "agents"), {
+    latest: "2026-11-20", periods: ["Sep 19 – Nov 18", "Nov 19 – Nov 20"],
+    label: "Agents", change: "−88%", averages: ["4", "0.5"],
+    split: 61, counts: [...Array(61).fill(4), 0, 1],
+    others: [{ label: "Subagents", change: "−100%" }, { label: "Commits", change: "0%" },
+      { label: "Pushes", change: "+200%" }],
+  });
+  assert.equal(storyData(stats, labels, "pushes").change, "+200%");
+});
+
+test("Story export keeps gaps distinct from zero and skips undefined comparisons", () => {
+  const stats = vacationStats([
+    { date: "2026-09-19", agents: 1, commits: 0 },
+    { date: "2026-11-19", agents: 0, commits: 2 },
+  ], "2026-11-20");
+  assert.equal(storyData(stats, labels, "commits"), null);
+  const story = storyData(stats, labels, "agents");
+  assert.deepEqual(story.counts.slice(-2), [0, null]);
+  assert.equal(story.others[0].change, "N/A");
 });

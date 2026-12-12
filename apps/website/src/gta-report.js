@@ -54,26 +54,51 @@ function delta(change) {
   return percent.format(change).replace("-", "−");
 }
 
-function periodLabel(period) {
-  const { days, observed, total } = period;
-  const dates = dateLabel(days[0].date) + " – " + dateLabel(days.at(-1).date);
-  const counts = observed ? number.format(total) + (observed < days.length ? " partial" : " total") : "Unavailable";
-  const coverage = observed === days.length ? observed + (observed === 1 ? " day" : " days")
-    : observed + "/" + days.length + " days observed";
-  return span(dates + "  ·  " + counts + "  ·  " + coverage);
+function periodLabel({ days }) {
+  return dateLabel(days[0].date) + " – " + dateLabel(days.at(-1).date);
 }
 
-export function initializeGtaReport(days, latest, labels, health) {
+function rateLabel(rate) {
+  if (rate == null) return "N/A";
+  return rate > 0 && rate < .005 ? "<0.01" : average.format(rate);
+}
+
+const metricOrder = ["agents", "subagents", "commits", "pushes"];
+
+// Keep the export independent of the dashboard DOM and exclude all event-level data.
+export function storyData(stats, labels, key) {
+  const { before, after, change } = stats[key];
+  if (change == null) return null;
+  const periods = [before, after];
+  return {
+    latest: after.days.at(-1).date,
+    periods: periods.map(periodLabel),
+    label: labels[key],
+    change: delta(change),
+    averages: periods.map(p => rateLabel(p.rate)),
+    split: before.days.length,
+    counts: [...before.days, ...after.days].map(day => day[key] ?? null),
+    others: metricOrder.filter(other => other !== key).map(other => {
+      const metric = stats[other];
+      const partial = [metric.before, metric.after].some(p => p.observed < p.days.length);
+      return { label: labels[other], change: partial ? "N/A" : delta(metric.change) };
+    }),
+  };
+}
+
+export function initializeGtaReport(days, latest, labels) {
   const report = document.querySelector("#gta-report");
   const link = document.querySelector(".gta-link");
   if (!report || !link) return;
   const controls = report.querySelector("#gta-metrics");
-  const notes = report.querySelector("#gta-notes");
+  const status = report.querySelector("#gta-status");
+  const download = report.querySelector("#gta-download");
+  const error = report.querySelector("#gta-download-error");
   const slider = report.querySelector("#gta-day");
   const bars = report.querySelector("#gta-bars");
   const scale = report.querySelector("#gta-scale");
   const axis = report.querySelector("#gta-ticks");
-  if (!scale || !axis) return; // The previous HTML may still be cached during deployment.
+  if (!scale || !axis || !download) return; // The previous HTML may still be cached during deployment.
   const readout = report.querySelector("#gta-readout");
   const headline = report.querySelector("#gta-headline");
   const teaser = report.querySelector("#gta-teaser");
@@ -90,9 +115,33 @@ export function initializeGtaReport(days, latest, labels, health) {
   const stats = vacationStats(days, latest);
   if (!stats) {
     report.querySelector(".gta-body").hidden = true;
-    notes.textContent = "Waiting for reports from November 19, 2026 onward.";
+    status.hidden = false;
+    status.textContent = "Waiting for reports from November 19, 2026 onward.";
     return;
   }
+
+  const defaultMetric = metricOrder[0];
+  const { before, after } = stats[defaultMetric];
+  const periods = [periodLabel(before), periodLabel(after)];
+  report.querySelector("#gta-periods").replaceChildren(...periods.map(text => span(text)));
+  report.querySelector("#gta-end").textContent = dateLabel(latest);
+
+  let selectedKey = defaultMetric;
+  download.onclick = async () => {
+    const data = storyData(stats, labels, selectedKey);
+    if (!data) return;
+    download.disabled = true;
+    error.hidden = true;
+    try {
+      const { downloadStory } = await import("./gta-story.js?v=1");
+      await downloadStory(data);
+    } catch {
+      error.textContent = "Couldn’t create the PNG. Try again.";
+      error.hidden = false;
+    } finally {
+      download.disabled = stats[selectedKey].change == null;
+    }
+  };
 
   function draw(key, { before, after, change }) {
     const label = labels[key].toLowerCase();
@@ -108,8 +157,6 @@ export function initializeGtaReport(days, latest, labels, health) {
       highlight.append(span("Peak on " + dateLabel(peak.date) + " · " + number.format(peak[key])),
         " → ", span("Launch day · " + number.format(launchCount)));
     }
-    report.querySelector("#gta-periods").replaceChildren(periodLabel(before), periodLabel(after));
-    report.querySelector("#gta-end").textContent = dateLabel(latest);
     const plot = report.querySelector("#gta-plot");
     plot.style.setProperty("--launch", 100 * before.days.length / series.length + "%");
     bars.replaceChildren(...series.map(day => {
@@ -150,20 +197,16 @@ export function initializeGtaReport(days, latest, labels, health) {
     };
     slider.value = before.days.length;
     inspect(slider.valueAsNumber);
-    const partial = [before, after].some(p => p.observed < p.days.length);
-    notes.textContent = [
-      "Sep 19, 2026 through " + dateLabel(latest) + ", " + latest.slice(0, 4) + ". Latest day may be partial.",
-      partial ? "Hatched days are unavailable and excluded from averages." : "",
-      before.rate === 0 ? "No percentage change from a zero baseline." : "",
-      controls.querySelector(".gta-partial") ? "* Partial average." : "",
-      "Push and Codex history may be incomplete.",
-      health.stale ? "Some reports are stale." : "",
-      health.unavailable || !health.deviceFeedAvailable ? "Some device reports are unavailable." : "",
+    status.textContent = [
+      [before, after].some(p => p.observed < p.days.length) ? "Hatched days are unavailable." : "",
+      controls.querySelector(".gta-partial") ? "* Average over observed days." : "",
+      before.rate === 0 ? "Percentage unavailable for a zero baseline." : "",
     ].filter(Boolean).join(" ");
+    status.hidden = !status.textContent;
+    selectedKey = key;
+    download.disabled = change == null;
   }
 
-  const metricOrder = ["agents", "subagents", "commits", "pushes"];
-  const defaultMetric = metricOrder[0];
   for (const key of metricOrder) {
     const label = labels[key];
     const comparison = stats[key];
@@ -172,15 +215,17 @@ export function initializeGtaReport(days, latest, labels, health) {
     button.type = "button";
     const maximum = Math.max(before.rate, after.rate) || 1;
     button.append(span(label), span(delta(change), "gta-delta"));
-    for (const [index, { rate, observed, days }] of [before, after].entries()) {
+    for (const [index, { rate, observed, days, total }] of [before, after].entries()) {
       const bar = span("", "gta-rate");
       bar.style.width = 100 * (rate ?? 0) / maximum + "%";
-      const value = span(rate == null ? "N/A" : (rate > 0 && rate < .005 ? "<0.01" : average.format(rate)));
+      const value = span(rateLabel(rate));
       if (observed && observed < days.length) {
         value.className = "gta-partial";
         value.textContent += "*";
       }
-      value.setAttribute("aria-label", (index ? "Since launch " : "Before launch ") + value.textContent);
+      const count = observed ? number.format(total) + " over " + observed + " days" : "Unavailable";
+      value.title = periods[index] + " · " + count;
+      value.setAttribute("aria-label", value.title + " · " + value.textContent + " per day");
       button.append(bar, value);
     }
     button.addEventListener("click", () => {
