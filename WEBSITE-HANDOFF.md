@@ -11,6 +11,10 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Daily tokens published December 12, 2026
+
+Release `worklog-53250620916a` from `907cb2e` updated the HTML, main stylesheet, dashboard script, date ranges, weekly recap and metric explorer. The publisher verified all six installed hashes and 20 public checks with a separate rollback. The Mac activity publisher and schedule are unchanged. Windows still needs its service and publisher checked for daily reporting. [Daily counts and validation](docs/daily-token-validation.md#december-12-integration)
+
 ## Mobile layout published November 29, 2026
 
 Current production is `worklog-mobile-20261129-01`. This is a separate presentation-only release over the working usage-remaining feature. Phone date controls now occupy one row, with the month picker beside the Overview heading. Totals use three compact columns with readable labels and mini trends. Usage remaining has its own grouped gauge/reset/update block. All 90 heatmap days fit within the phone width; filters and graph/explorer controls have 44-pixel targets. Selected-day counts remain exact, missing tokens remain unavailable, and redundant chart scroll controls disappear when the plot fits. Project names use their own row above separate commit/push counts. Inputs/selects use 16-pixel text. Desktop layout and all data/publishing/app behavior are unchanged.
