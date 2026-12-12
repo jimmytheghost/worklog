@@ -162,7 +162,10 @@ export function initializeGtaReport(days, latest, labels, health) {
     ].filter(Boolean).join(" ");
   }
 
-  for (const [key, label] of Object.entries(labels)) {
+  const metricOrder = ["agents", "subagents", "commits", "pushes"];
+  const defaultMetric = metricOrder[0];
+  for (const key of metricOrder) {
+    const label = labels[key];
     const comparison = stats[key];
     const { before, after, change } = comparison;
     const button = document.createElement("button");
@@ -184,11 +187,11 @@ export function initializeGtaReport(days, latest, labels, health) {
       for (const option of controls.children) option.setAttribute("aria-pressed", String(option === button));
       draw(key, comparison);
     });
-    button.setAttribute("aria-pressed", String(key === "commits"));
+    button.setAttribute("aria-pressed", String(key === defaultMetric));
     controls.append(button);
-    if (key === "commits") {
-      teaser.textContent = change == null ? "Vacation mode" : delta(change) + " commits per day";
+    if (key === defaultMetric) {
+      teaser.textContent = change == null ? "Vacation mode" : delta(change) + " " + label.toLowerCase() + " per day";
     }
   }
-  draw("commits", stats.commits);
+  draw(defaultMetric, stats[defaultMetric]);
 }
