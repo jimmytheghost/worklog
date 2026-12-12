@@ -106,7 +106,7 @@ The path can be overridden with `GITHUB_IDENTITIES_PATH`. Restart the local serv
 
 ## Website
 
-Open **GTA REPORT** above Overview for my GTA VI vacation graph. It compares September 19–November 18, 2026 with November 19 through the latest published day, independently of the date picker. Choose commits, pushes, agents, or subagents to see the daily chart. Averages include recorded zeros and skip unavailable days.
+Open **GTA REPORT** above Overview for my GTA VI vacation graph. It compares September 19–November 18, 2026 with November 19 through the latest published day, independently of the date picker. Choose commits, pushes, agents, or subagents to see the daily chart. The Y-axis defaults to a square-root scale to make smaller counts easier to see. Choose Linear for bar heights proportional to daily counts. Averages include recorded zeros and skip unavailable days.
 
 The public dashboard combines GitHub history and observed Codex usage from the MacBook Pro and Windows PC. Totals, small trend graphs, the 90-day heatmap, and the activity chart lead the page. Project comparison bars expand into searchable commit history. Shared GitHub events count once across devices.
 

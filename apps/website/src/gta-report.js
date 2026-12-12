@@ -8,6 +8,20 @@ const number = new Intl.NumberFormat("en-US");
 const average = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat("en-US", { style: "percent", signDisplay: "exceptZero" });
 
+// Both periods use one zero-based scale. Tick labels and day details stay in original units.
+export function chartScale(maximum, mode) {
+  const height = count => 100 * (mode === "sqrt" ? Math.sqrt(count / maximum) : count / maximum);
+  const ticks = [0];
+  for (const fraction of [.25, .5, .75]) {
+    const value = maximum * (mode === "sqrt" ? fraction ** 2 : fraction);
+    const step = 10 ** Math.max(0, Math.floor(Math.log10(mode === "sqrt" ? value : maximum / 4)));
+    const tick = Math.round(value / step) * step;
+    if (height(tick) - height(ticks.at(-1)) >= 15 && height(tick) <= 85) ticks.push(tick);
+  }
+  ticks.push(maximum);
+  return { height, ticks };
+}
+
 export function vacationStats(days, latest) {
   if (latest < launch) return null;
   // Reuse the dashboard calendar so missing months stay gaps and measured zeros count.
@@ -57,6 +71,9 @@ export function initializeGtaReport(days, latest, labels, health) {
   const notes = report.querySelector("#gta-notes");
   const slider = report.querySelector("#gta-day");
   const bars = report.querySelector("#gta-bars");
+  const scale = report.querySelector("#gta-scale");
+  const axis = report.querySelector("#gta-ticks");
+  if (!scale || !axis) return; // The previous HTML may still be cached during deployment.
   const readout = report.querySelector("#gta-readout");
   const headline = report.querySelector("#gta-headline");
   const teaser = report.querySelector("#gta-teaser");
@@ -95,13 +112,24 @@ export function initializeGtaReport(days, latest, labels, health) {
     report.querySelector("#gta-end").textContent = dateLabel(latest);
     const plot = report.querySelector("#gta-plot");
     plot.style.setProperty("--launch", 100 * before.days.length / series.length + "%");
-    plot.dataset.max = number.format(maximum);
     bars.replaceChildren(...series.map(day => {
       const bar = span("", day.date < launch ? "before" : "after");
       if (day[key] == null) bar.classList.add("missing");
-      else bar.style.height = 100 * day[key] / maximum + "%";
       return bar;
     }));
+    function rescale() {
+      const { height, ticks } = chartScale(maximum, scale.value);
+      axis.replaceChildren(...ticks.map(value => {
+        const tick = span(number.format(value));
+        tick.style.bottom = height(value) + "%";
+        return tick;
+      }));
+      series.forEach((day, index) => {
+        if (day[key] != null) bars.children[index].style.height = height(day[key]) + "%";
+      });
+    }
+    scale.onchange = rescale;
+    rescale();
     slider.max = series.length - 1;
     let current;
     function inspect(index) {

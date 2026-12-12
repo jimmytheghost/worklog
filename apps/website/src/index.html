@@ -24,8 +24,8 @@
   <meta name="theme-color" content="#101410">
   <link rel="stylesheet" href="./styles.css?v=16">
   <link rel="stylesheet" href="./metric-explorer.css?v=3">
-  <link rel="stylesheet" href="./gta-report.css?v=1">
-  <script type="module" src="./activity.js?v=20"></script>
+  <link rel="stylesheet" href="./gta-report.css?v=2">
+  <script type="module" src="./activity.js?v=21"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -63,7 +63,7 @@
           <span class="gta-title">GTA REPORT</span>
           <span id="gta-teaser"></span>
           <span class="gta-kicker"><span aria-hidden="true">★★★★★</span> Vacation mode</span>
-          <span class="gta-tagline">I took a vacation. So did my commit graph.</span>
+          <span class="gta-tagline">Vibe Coding usage since GTAVI was released on November 19, 2026.</span>
         </summary>
         <div class="gta-body">
           <div class="gta-chart">
@@ -72,7 +72,14 @@
               <div id="gta-peak"></div>
             </div>
             <div id="gta-periods"></div>
+            <label class="gta-scale">Y-axis
+              <select id="gta-scale">
+                <option value="sqrt">Square root</option>
+                <option value="linear">Linear</option>
+              </select>
+            </label>
             <div id="gta-plot">
+              <div id="gta-ticks" aria-hidden="true"></div>
               <div id="gta-bars" aria-hidden="true"></div>
               <span class="gta-launch">Nov 19 · GTA VI</span>
               <input id="gta-day" type="range" min="0" aria-label="Inspect a reporting day">

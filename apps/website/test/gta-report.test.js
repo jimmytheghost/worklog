@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { vacationStats } from "../src/gta-report.js";
+import { chartScale, vacationStats } from "../src/gta-report.js";
 
 test("two calendar months end the day before GTA VI, and all days since launch count", () => {
   const days = Array.from({ length: 88 }, (_, i) => {
@@ -45,4 +45,24 @@ test("wait for the first vacation report and avoid fabricating earlier activity"
   assert.equal(commits.after.days.length, 1);
   assert.equal(commits.before.rate, null);
   assert.equal(commits.change, null);
+});
+
+test("square-root and linear axes preserve zero, peak and original tick units", () => {
+  const root = chartScale(100, "sqrt");
+  const linear = chartScale(100, "linear");
+  assert.equal(root.height(25), 50);
+  assert.equal(linear.height(25), 25);
+  for (const mode of ["sqrt", "linear"]) {
+    for (const peak of [1, 2, 3, 10, 47, 205]) {
+      const { height, ticks } = chartScale(peak, mode);
+      assert.equal(ticks[0], 0);
+      assert.equal(ticks.at(-1), peak);
+      assert.equal(height(0), 0);
+      assert.equal(height(peak), 100);
+      for (const [index, tick] of ticks.entries()) {
+        assert.ok(Number.isInteger(tick));
+        if (index) assert.ok(height(tick) > height(ticks[index - 1]));
+      }
+    }
+  }
 });
