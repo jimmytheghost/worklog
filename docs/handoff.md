@@ -1,6 +1,6 @@
 # Worklog Handoff
 
-Session close 2026-11-18 · November 17 website release `worklog-today-20261117-01`
+Daily token integration · December 12, 2026. Historical release checkpoint below: 2026-11-18 · November 17 website release `worklog-today-20261117-01`
 
 ## Start here
 
@@ -10,9 +10,9 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Next session priority
 
-The local public Worklog preview needs substantial visual and layout work. Start by figuring out how many Codex tokens Worklog can reliably report for a calendar day, then revisit the overview and how the daily numbers are presented.
+Reconcile Windows when the PC is available. Its last public report during integration was December 10 and had no daily observations. Back up its ledger and retained runtime, verify the current service and publisher together, and compare a closed Denver date before and after a second sync. Check both the device feed and the combined dashboard. Preserve partial totals for dates with missing observations. [Validation and rollout](daily-token-validation.md)
 
-The merged daily dashboard reads per-device `tokenDays`, but the live MacBook Pro and Windows PC feeds checked on November 18 had no entries with that field. The preview therefore cannot show observed token counts for individual dates from those feeds. A test on a copy of the Mac ledger found usable evidence on 81 of 106 dates with recorded activity. Historical coverage still needs to be measured. [Daily token investigation](../WEBSITE-HANDOFF.md#daily-tokens-first)
+The current website design keeps exact daily counts and navigation under the heatmap. The weekly disclosure reports measured days. The Tokens explorer starts with a daily chart and exports coverage with the numbers. Keep the GTA report, the separate allowance gauge and the selected-range chart intact.
 
 ## Closing checkpoint
 
@@ -161,8 +161,7 @@ A follow-up Windows check exercised current and legacy saved-data rendering in a
 
 ## Pending work
 
-- Reconcile per-day Codex token counts from each device's ledger through its public feed and the local preview. Rework the dashboard layout after the daily data and coverage are understood. [Next session priority](#next-session-priority)
-- Check the Mac primary service/publisher after its stale report at the closing check. Confirm both feeds have a common exact 24-hour interval before treating Today as a current combined total. [Publisher operations](../WEBSITE-HANDOFF.md#current-publishers)
+- Verify Windows daily totals and a common rolling 24-hour interval when both devices report. [Next session priority](#next-session-priority)
 - Back up and deliberately migrate or repair the shared Mac Git metadata before reusing its linked worktrees. Use an independent clone outside Dropbox for new work, and reconcile the preserved Windows conflict copies and missing files separately. [Recovery status](git-storage.md)
 - Enroll the Mac mini when it is ready. It has no live feed yet. Use [Mac mini enrollment](../WEBSITE-HANDOFF.md#mac-mini-enrollment) from that machine.
 - The native Windows tray has All, Commit, Push, and Both modes; individual Agents and Subagents filters remain pending. Use the [Windows heatmap handoff](windows-heatmap-handoff.md) when working on native Agents and Subagents parity.

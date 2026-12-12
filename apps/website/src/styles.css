@@ -644,3 +644,35 @@ h1 { font-size: clamp(2.8rem, 5vw, 3.2rem); }
   .project-volume { grid-area: 3 / 2 / 4 / -1; }
   .show-projects, .sync-status > summary { min-height: 44px; }
 }
+
+.day-header, .day-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.day-header { margin-bottom: 10px; }
+.day-header time { margin: 0; }
+.day-controls { display: flex; gap: 4px; }
+.day-controls button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 8px;
+  color: var(--text);
+  font: inherit;
+}
+.day-controls button:enabled:hover { border-color: var(--accent); }
+.day-controls button:disabled { opacity: .45; cursor: default; }
+.day-tokens { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 8px; }
+.day-tokens dd { font-weight: 700; }
+.week-recap { margin-top: 8px; color: var(--muted); }
+.week-recap summary { cursor: pointer; padding-block: 4px; }
+.week-recap summary:hover, #week-tokens { color: var(--text); }
+@media (max-width: 760px) {
+  .day-controls button { min-width: 44px; min-height: 44px; }
+  .week-recap summary { padding-block: 12px; }
+}

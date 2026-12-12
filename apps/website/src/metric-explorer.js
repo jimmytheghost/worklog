@@ -277,6 +277,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   }
   function openMetric(key, button) {
     metric = key; opener = button;
+    if (!open && metric === "tokens" && !legacyTokens) group = "day";
     if (!open) {
       open = true;
       panel.hidden = false;

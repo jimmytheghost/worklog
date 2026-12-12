@@ -2,11 +2,13 @@ import { initializeGtaReport } from "./gta-report.js?v=5";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { selectToday } from "./today-range.js?v=2";
 import { attachPlotScrollbar } from "./plot-scrollbar.js?v=1";
-import { mergeTokenDays, resolveRange, selectRange } from "./date-ranges.js?v=2";
+import { mergeTokenDays, tokenDaySources, resolveRange, selectRange } from "./date-ranges.js?v=3";
+import { weekOf, tokenRecap } from "./week-recap.js?v=2";
+import { buildMetricSeries } from "./metric-series.js?v=4";
 import { mergeGitHubHistory } from "./github-history.js?v=2";
 import { heatmapValue, isPartialActivity } from "./heatmap-metrics.js?v=1";
 
-import { createMetricExplorer } from "./metric-explorer.js?v=8";
+import { createMetricExplorer } from "./metric-explorer.js?v=9";
 
 const status = document.querySelector("#status");
 const dashboard = document.querySelector("#dashboard");
@@ -256,10 +258,15 @@ function renderDayDetails(container, heading, item) {
     group.append(element("dt", label), element("dd", item[key] === null ? "Unavailable" : valueLabel(item[key])));
     totals.append(group);
   }
-  container.replaceChildren(heading, totals);
+  container.replaceChildren(...(heading ? [heading] : []), totals);
 }
 
-function renderHeatmap(daySeries, latestDate, months) {
+function tokenLabel({ tokens, tokensKnowledge }) {
+  if (tokens == null) return "Unavailable";
+  return number.format(tokens) + (tokensKnowledge === "partial" ? " (partial)" : "");
+}
+
+function renderHeatmap(daySeries, latestDate, timeZone) {
   // Cached visits can briefly have the previous HTML while assets are deployed.
   if (!heatmapGrid) return;
   const byDate = new Map(daySeries.map((day) => [day.date, day]));
@@ -290,15 +297,28 @@ function renderHeatmap(daySeries, latestDate, months) {
     selected = index;
     buttons[index].setAttribute("aria-pressed", "true");
     buttons[index].tabIndex = 0;
-    const date = element("time", dates[index]);
-    date.dateTime = days[index].date;
     const day = days[index];
-    renderDayDetails(heatmapDetail, date, day);
-    const tokens = element("div");
-    const count = day.tokens == null ? "Unavailable" : number.format(day.tokens);
-    tokens.append(element("dt", "Observed tokens"), element("dd", count + (day.tokensKnowledge === "partial" ? " (partial)" : "")));
-    heatmapDetail.querySelector("dl").append(tokens);
+    const date = document.querySelector("#day-date") ?? element("time");
+    date.textContent = dates[index];
+    date.dateTime = day.date;
+    renderDayDetails(heatmapDetail, date.id ? null : date, day);
+    const tokens = element("div", undefined, "day-tokens");
+    tokens.append(element("dt", "Observed tokens"), element("dd", tokenLabel(day)));
+    const totals = heatmapDetail.querySelector("dl");
+    totals.setAttribute("aria-label", dates[index]);
+    totals.append(tokens);
 
+    if (date.id) {
+      document.querySelector("#day-previous").disabled = index === 0;
+      document.querySelector("#day-next").disabled = index === days.length - 1;
+      const week = weekOf(day.date);
+      const end = week.end < latestDate ? week.end : latestDate;
+      const recap = tokenRecap(daySeries, week.start, end);
+      document.querySelector("#week-dates").textContent = dayLabel(week.start) + " – " + dayLabel(end);
+      document.querySelector("#week-tokens").textContent = "Observed tokens · " + tokenLabel(recap);
+      document.querySelector("#week-coverage").textContent =
+        `${recap.measuredDays} of ${recap.totalDays} days measured · ${timeZone}`;
+    }
   }
 
   const buttons = days.map((day, index) => {
@@ -357,6 +377,9 @@ function renderHeatmap(daySeries, latestDate, months) {
   heatmapMetrics.forEach((control) => {
     control.addEventListener("click", () => showMetric(control.dataset.metric));
   });
+  document.querySelector("#day-previous")?.addEventListener("click", () => select(Math.max(0, selected - 1)));
+  document.querySelector("#day-next")?.addEventListener("click", () => select(Math.min(days.length - 1, selected + 1)));
+  document.querySelector("#day-today")?.addEventListener("click", () => select(days.length - 1));
   showMetric("all");
   select(selected);
   const scroll = heatmapGrid.parentElement;
@@ -448,7 +471,7 @@ function renderMetrics(totals, tokens, projects, partialMetrics = [], projectCou
         const height = Math.max(1, 26 * point.value / max);
         for (const [name, val] of Object.entries({x:index * 8, y:28-height, width:5, height})) bar.setAttribute(name, val);
         const tip = document.createElementNS(svg.namespaceURI, "title");
-        tip.textContent = `${point.label}: ${valueLabel(point.value)}`;
+        tip.textContent = `${point.label}: ${valueLabel(point.value)}${point.partial ? " (partial)" : ""}`;
         bar.append(tip); svg.append(bar);
       });
       group.append(svg);
@@ -567,9 +590,14 @@ async function showDashboard() {
   }
   initializeUsageRemaining(data.usageRemaining, data.timeZone);
   const { devices, available: deviceFeedAvailable } = await loadDevices(data.timeZone);
-  const deviceMonths = [data.months, ...devices.map(([, device]) => device.months)];
-  if (!deviceFeedAvailable) deviceMonths.push([]);
-  const tokenDays = mergeTokenDays(deviceMonths);
+  const windows = devices.find(([id]) => id === "windows-pc")?.[1];
+  const missingDevice = !deviceFeedAvailable || !windows;
+  const calendarToday = dateInZone(Date.now(), data.timeZone);
+  const staleSources = [data.coverage.agentsAt, ...devices.map(([, device]) => device.syncedAt)]
+    .some(at => !Number.isFinite(Date.parse(at)) || Date.now() - Date.parse(at) >= staleAfterMinutes * 60_000);
+  const tokenDays = mergeTokenDays(tokenDaySources(data.months, devices, deviceFeedAvailable),
+    staleSources ? calendarToday : undefined);
+  const missingWindowsTokens = !windows?.months.some(month => Array.isArray(month.tokenDays));
   const monthsWithActivity = combineDeviceMonths(data.months, devices);
   const newest = (instants) => instants.reduce((latest, instant) =>
     instant && (!latest || Date.parse(instant) > Date.parse(latest)) ? instant : latest, null);
@@ -608,7 +636,7 @@ async function showDashboard() {
   const caption = document.querySelector("#range-caption");
   for (const input of [startInput, endInput]) { input.min = earliest; input.max = through.today; }
   const todayView = selectToday(monthsWithActivity, data, devices, data.timeZone);
-  if (!deviceFeedAvailable) {
+  if (missingDevice) {
     todayView.partialMetrics = [...new Set([...todayView.partialMetrics, "agents", "subagents", "tokens"])];
     if (todayView.tokens !== null) todayView.tokensKnowledge = "partial";
   }
@@ -616,7 +644,6 @@ async function showDashboard() {
     : "Legacy tokens cover sessions started during this window.";
   todayView.stale = Date.now() - Date.parse(todayView.bounds.endAt) > staleAfterMinutes * 60_000;
   todayView.label = `${todayView.stale ? "Reported 24-hour window (stale)" : "Last 24 hours"} · ${updateFormat.format(new Date(todayView.bounds.startAt))} – ${updateFormat.format(new Date(todayView.bounds.endAt))}`;
-  const calendarToday = dateInZone(Date.now(), data.timeZone);
   const resolveSelection = (next, start, end) => next === "24h" ? todayView.bounds
     : next === "today" ? resolveRange("today", earliest, calendarToday)
     : resolveRange(next, earliest, through.today, start, end);
@@ -664,12 +691,13 @@ async function showDashboard() {
       : selection === "today" ? `Today · ${dayLabel(calendarToday)} · ${data.timeZone}`
       : `${heatmapDateFormat.format(new Date(`${bounds.start}T00:00:00Z`))} – ${heatmapDateFormat.format(new Date(`${bounds.end}T00:00:00Z`))}`;
     const partial = selected.partialMetrics?.length ? ` · Partial reports: ${selected.partialMetrics.map((key) => key === "tokens" ? "tokens" : chartLabels[key]?.toLowerCase() ?? key).join(", ")}.` : "";
-    const staleSources = [data.coverage.agentsAt, ...devices.map(([, device]) => device.syncedAt)]
-      .some((at) => !at || Date.now() - Date.parse(at) >= staleAfterMinutes * 60_000);
-    const freshness = selection === "today" && (!deviceFeedAvailable || staleSources) ? " · Some device reports are stale or unavailable." : "";
+    const freshness = selection === "today" && (missingDevice || staleSources) ? " · Some device reports are stale or unavailable" : "";
+    const coverage = !selected.dailyTokens ? (selected.coversMonths ? " · Monthly tokens only" : " · Daily tokens unavailable")
+      : selected.tokens === null ? " · No token observations"
+      : missingWindowsTokens ? " · Windows daily tokens unavailable" : partial;
     caption.textContent = isToday
       ? `${label}${selected.reason ? ` · ${selected.reason}` : partial} · ${todayView.tokenDescription}`
-      : `${label}${freshness}${selected.dailyTokens ? partial : selected.coversMonths ? " · Tokens available by month." : " · Daily tokens unavailable."}`;
+      : `${label}${freshness}${coverage}`;
     chartPeriod.textContent = `${monthly ? "Monthly" : "Daily"} totals`;
     period.value = monthsWithActivity.some(({ month }) => month === selection) ? selection : "";
     for (const button of presets) {
@@ -681,7 +709,9 @@ async function showDashboard() {
     const trends = Object.fromEntries(Object.keys(chartLabels).map(key => [key,
       series.map(point => ({ label: point.label, value: point[key] ?? null }))]));
     const monthTrends = [...selected.months].sort((a, b) => a.month.localeCompare(b.month));
-    trends.tokens = monthTrends.map(month => ({ label: monthLabel(month.month), value: month.tokens }));
+    trends.tokens = isToday || selected.tokens === null ? [] : selected.dailyTokens
+      ? buildMetricSeries({ days: selected.days }, "tokens", { ...bounds, group: monthly ? "month" : "day" })
+      : monthTrends.map(month => ({ label: monthLabel(month.month), value: month.tokens }));
     trends.projects = monthTrends.map(month => ({ label: monthLabel(month.month), value: month.projects.length }));
     renderMetrics(selected.totals, selected.tokens, projects, selected.partialMetrics, isToday ? todayView.projectCount : projects.length, trends);
     explorer.refresh(bounds);
@@ -725,7 +755,7 @@ async function showDashboard() {
     explore.open = ["range", "start", "end", "month"].some(key => params.has(key)) || location.hash === "#explore";
     document.querySelector('a[href="#explore"]')?.addEventListener("click", () => { explore.open = true; });
   }
-  renderHeatmap(allDays, calendarToday, monthsWithActivity);
+  renderHeatmap(allDays, calendarToday, data.timeZone);
   initializeGtaReport(allDays, through.today, chartLabels);
   status.hidden = true;
   document.querySelectorAll("[data-dashboard-link]").forEach((link) => { link.hidden = false; });

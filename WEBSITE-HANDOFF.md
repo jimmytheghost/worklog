@@ -69,13 +69,9 @@ Worklog counts each top-level Codex session or spawned subagent once per reporti
 
 ## Daily tokens first
 
-The local preview of the public frontend needs substantial visual and layout work. The first task is to establish what a daily token count means and verify that Worklog can report it reliably. The merged preview has a selected-day view and a weekly recap, but neither published device feed contained `tokenDays` when checked on November 18.
+The daily view uses per-device `tokenDays`. Select a heatmap date or use the previous day, Today and next day controls. Expand the week for a Monday-based subtotal through the last elapsed day. The overview, trend, explorer and CSV use the same daily data. When Windows supplies only monthly totals, its figures are excluded from daily sums and the combined counts remain partial. The last 24 hours and official usage remaining have separate sources and time boundaries.
 
-- Trace one recent `America/Denver` calendar day from each device's observed Codex counter increases through the local ledger and public feed to the preview's **Observed tokens** row. Identify which collector or publisher needs updating where the field is missing.
-- Check repeat refreshes, reopened sessions, and sessions that cross midnight. Reconcile each device's daily subtotal before combining them. Keep complete, partial, unavailable, and measured zero distinct.
-- Measure historical coverage before deciding what to show for older dates. Keep calendar-day observations, the rolling **Last 24 hours** window, and Codex account usage separate.
-
-Once those numbers and their coverage are understood, revisit the page hierarchy, layout, and daily readout in the local preview. The release records below describe the deployed website. [Daily token data contract](docs/data-contract.md#public-last-24-hours-projection) · [Project handoff](docs/handoff.md#next-session-priority)
+For Windows, update both the service and activity publisher in the retained runtime checkout when the machine is available. Check the ledger, local API, published device feed and combined dashboard for the same closed date. [Daily token data contract](docs/data-contract.md#daily-observed-token-evidence) · [Project handoff](docs/handoff.md#next-session-priority)
 
 ## Build and publish
 
@@ -132,7 +128,7 @@ At the November 17 Today release verification, both machines supplied four align
 
 The closing read-only check on November 18 at 08:09 Denver found a healthy Windows service and successful scheduled publisher. The primary feed was last generated at 05:20 Denver and Windows at 08:06, leaving no exact overlap between their four-window sets. Check the Mac primary service and publisher from that machine next session; retain freshness and unavailable/partial reporting until matching reports resume. This is a reporting-state issue, not an unpublished frontend change.
 
-Keep one primary publisher for `activity.json`. Give each additional machine a unique, stable slug and the same reporting timezone (`America/Denver` for this site). Offline machines retain their last published data. The dashboard adds daily agents and subagents and monthly observed tokens across recording devices. Keep Codex session stores and SQLite ledgers local to each machine so copied records cannot count twice.
+Keep one primary publisher for `activity.json`. Give each additional machine a unique, stable slug and the same reporting timezone (`America/Denver` for this site). Offline machines retain their last published data. The dashboard adds daily agents, subagents and observed token subtotals across recording devices. Keep Codex session stores and SQLite ledgers local to each machine so copied records cannot count twice.
 
 The Sync status table shows each machine’s last successful GitHub commit, GitHub push, and Codex reports in the reporting timezone. Each source becomes stale at 35 minutes, allowing time for the regular collection and publishing intervals. Sources without a usable timestamp show Unavailable. The site evaluates freshness each time the dashboard loads.
 
