@@ -69,30 +69,46 @@ test("square-root and linear axes preserve zero, peak and original tick units", 
 
 const labels = { agents: "Agents", subagents: "Subagents", commits: "Commits", pushes: "Pushes" };
 
-test("Story export follows the selected metric and includes only public numeric history and labels", () => {
+test("Story compares daily agents plus subagents and breaks out all four measures", () => {
   const days = Array.from({ length: 63 }, (_, i) => ({
     date: new Date(Date.UTC(2026, 8, 19 + i)).toISOString().slice(0, 10),
     agents: i < 61 ? 4 : i - 61, subagents: i < 61 ? 1 : 0,
     commits: 5, pushes: i < 61 ? 1 : 3, extra: "excluded",
   }));
   const stats = vacationStats(days, "2026-11-20");
-  assert.deepEqual(storyData(stats, labels, "agents"), {
-    latest: "2026-11-20", periods: ["Sep 19 – Nov 18", "Nov 19 – Nov 20"],
-    label: "Agents", change: "−88%", averages: ["4", "0.5"],
-    split: 61, counts: [...Array(61).fill(4), 0, 1],
-    others: [{ label: "Subagents", change: "−100%" }, { label: "Commits", change: "0%" },
-      { label: "Pushes", change: "+200%" }],
-  });
-  assert.equal(storyData(stats, labels, "pushes").change, "+200%");
+  const story = storyData(stats, labels);
+  assert.equal(story.change, "−90%");
+  assert.deepEqual(story.averages, ["5", "0.5"]);
+  assert.deepEqual(story.periods, ["Sep 19 – Nov 18", "Nov 19 – Nov 20"]);
+  assert.equal(story.split, 61);
+  assert.equal(story.peak.count, 5);
+  assert.equal(story.days[story.split].count, 0);
+  assert.equal(story.days.at(-1).count, 1);
+  assert.equal(story.partial, false);
+  assert.deepEqual(story.metrics.map(m => [m.label, m.change, ...m.rates.map(r => r.label)]), [
+    ["Agents", "−88%", "4", "0.5"], ["Subagents", "−100%", "1", "0"],
+    ["Commits", "0%", "5", "5"], ["Pushes", "+200%", "1", "3"],
+  ]);
+  assert.equal(storyData(stats, labels, "linear").days.at(-1).height, 20);
+  assert.ok(story.days.at(-1).height > 20);
+  assert.ok(!JSON.stringify(story).includes("excluded"));
 });
 
-test("Story export keeps gaps distinct from zero and skips undefined comparisons", () => {
+test("Story requires both session counts on the same day and distinguishes gaps from zero", () => {
   const stats = vacationStats([
-    { date: "2026-09-19", agents: 1, commits: 0 },
-    { date: "2026-11-19", agents: 0, commits: 2 },
+    { date: "2026-09-19", agents: 1, subagents: 2 },
+    { date: "2026-09-20", agents: 50, subagents: null },
+    { date: "2026-11-19", agents: 0, subagents: 0 },
+    { date: "2026-11-20", agents: null, subagents: 3 },
   ], "2026-11-20");
-  assert.equal(storyData(stats, labels, "commits"), null);
-  const story = storyData(stats, labels, "agents");
-  assert.deepEqual(story.counts.slice(-2), [0, null]);
-  assert.equal(story.others[0].change, "N/A");
+  const story = storyData(stats, labels);
+  assert.equal(story.partial, true);
+  assert.deepEqual(story.averages, ["3", "0"]);
+  assert.equal(story.change, "−100%*");
+  assert.equal(story.peak.count, 3);
+  assert.deepEqual(story.days.slice(-2).map(d => d.height), [0, null]);
+  assert.equal(story.metrics[2].rates[0].label, "N/A");
+  const missing = storyData(vacationStats([], "2026-11-19"), labels);
+  assert.equal(missing.change, "—");
+  assert.equal(missing.peak, null);
 });

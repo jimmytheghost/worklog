@@ -1,3 +1,4 @@
+import { initializeStory } from "./gta-story.js?v=2";
 import { selectRange } from "./date-ranges.js?v=2";
 
 const start = "2026-09-19";
@@ -65,24 +66,44 @@ function rateLabel(rate) {
 
 const metricOrder = ["agents", "subagents", "commits", "pushes"];
 
-// Keep the export independent of the dashboard DOM and exclude all event-level data.
-export function storyData(stats, labels, key) {
-  const { before, after, change } = stats[key];
-  if (change == null) return null;
-  const periods = [before, after];
+// Combine only dates with both observations. Git activity stays in its own comparisons.
+export function storyData(stats, labels, scale = "sqrt") {
+  const periods = [stats.agents.before, stats.agents.after];
+  const counts = periods.map(period => period.days.map(({ date, agents, subagents }) => ({
+    date, label: dateLabel(date),
+    count: agents == null || subagents == null ? null : agents + subagents,
+  })));
+  const rates = counts.map(days => {
+    const known = days.filter(day => day.count != null);
+    return known.length ? known.reduce((total, day) => total + day.count, 0) / known.length : null;
+  });
+  const [before, after] = rates;
+  const change = before > 0 && after != null ? after / before - 1 : null;
+  const peak = counts[0].reduce((best, day) =>
+    day.count != null && (!best || day.count > best.count) ? day : best, null);
+  const days = counts.flat();
+  const { height, ticks } = chartScale(Math.max(1, ...days.map(day => day.count ?? 0)), scale);
+  const partial = days.some(day => day.count == null);
+  let partialRates = false;
+  const metrics = metricOrder.map(key => {
+    const metric = stats[key];
+    const maximum = Math.max(metric.before.rate, metric.after.rate) || 1;
+    if ([metric.before, metric.after].some(p => p.observed && p.observed < p.days.length)) partialRates = true;
+    return {
+      label: labels[key], change: delta(metric.change),
+      rates: [metric.before, metric.after].map(({ rate, observed, days }) => ({
+        label: rateLabel(rate) + (observed && observed < days.length ? "*" : ""),
+        width: 100 * (rate ?? 0) / maximum,
+      })),
+    };
+  });
   return {
-    latest: after.days.at(-1).date,
-    periods: periods.map(periodLabel),
-    label: labels[key],
-    change: delta(change),
-    averages: periods.map(p => rateLabel(p.rate)),
-    split: before.days.length,
-    counts: [...before.days, ...after.days].map(day => day[key] ?? null),
-    others: metricOrder.filter(other => other !== key).map(other => {
-      const metric = stats[other];
-      const partial = [metric.before, metric.after].some(p => p.observed < p.days.length);
-      return { label: labels[other], change: partial ? "N/A" : delta(metric.change) };
-    }),
+    periods: periods.map(periodLabel), split: counts[0].length, peak, scale,
+    change: delta(change) + (partial && change != null ? "*" : ""),
+    averages: rates.map(rateLabel),
+    days: days.map(day => ({ ...day, height: day.count == null ? null : height(day.count) })),
+    ticks: ticks.map(value => ({ value, height: height(value) })),
+    metrics, partial: partial || partialRates,
   };
 }
 
@@ -92,13 +113,11 @@ export function initializeGtaReport(days, latest, labels) {
   if (!report || !link) return;
   const controls = report.querySelector("#gta-metrics");
   const status = report.querySelector("#gta-status");
-  const download = report.querySelector("#gta-download");
-  const error = report.querySelector("#gta-download-error");
   const slider = report.querySelector("#gta-day");
   const bars = report.querySelector("#gta-bars");
   const scale = report.querySelector("#gta-scale");
   const axis = report.querySelector("#gta-ticks");
-  if (!scale || !axis || !download) return; // The previous HTML may still be cached during deployment.
+  if (!scale || !axis) return; // The previous HTML may still be cached during deployment.
   const readout = report.querySelector("#gta-readout");
   const headline = report.querySelector("#gta-headline");
   const teaser = report.querySelector("#gta-teaser");
@@ -126,22 +145,7 @@ export function initializeGtaReport(days, latest, labels) {
   report.querySelector("#gta-periods").replaceChildren(...periods.map(text => span(text)));
   report.querySelector("#gta-end").textContent = dateLabel(latest);
 
-  let selectedKey = defaultMetric;
-  download.onclick = async () => {
-    const data = storyData(stats, labels, selectedKey);
-    if (!data) return;
-    download.disabled = true;
-    error.hidden = true;
-    try {
-      const { downloadStory } = await import("./gta-story.js?v=1");
-      await downloadStory(data);
-    } catch {
-      error.textContent = "Couldn’t create the PNG. Try again.";
-      error.hidden = false;
-    } finally {
-      download.disabled = stats[selectedKey].change == null;
-    }
-  };
+  initializeStory(() => storyData(stats, labels, scale.value));
 
   function draw(key, { before, after, change }) {
     const label = labels[key].toLowerCase();
@@ -203,8 +207,6 @@ export function initializeGtaReport(days, latest, labels) {
       before.rate === 0 ? "Percentage unavailable for a zero baseline." : "",
     ].filter(Boolean).join(" ");
     status.hidden = !status.textContent;
-    selectedKey = key;
-    download.disabled = change == null;
   }
 
   for (const key of metricOrder) {

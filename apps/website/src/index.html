@@ -24,8 +24,9 @@
   <meta name="theme-color" content="#101410">
   <link rel="stylesheet" href="./styles.css?v=16">
   <link rel="stylesheet" href="./metric-explorer.css?v=3">
-  <link rel="stylesheet" href="./gta-report.css?v=3">
-  <script type="module" src="./activity.js?v=23"></script>
+  <link rel="stylesheet" href="./gta-report.css?v=4">
+  <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=1">
+  <script type="module" src="./activity.js?v=24"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -78,14 +79,13 @@
                   <option value="linear">Linear</option>
                 </select>
               </label>
-              <button type="button" id="gta-download" aria-label="Download Instagram Story PNG">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                  <path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/>
+              <button type="button" id="gta-story-open" aria-haspopup="dialog" aria-controls="gta-story">
+                <svg width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <rect x="1" y="1" width="10" height="16" rx="2"/><path d="M4 14h4"/>
                 </svg>
-                Story PNG
+                IG Story
               </button>
             </div>
-            <p id="gta-download-error" role="alert" hidden></p>
             <div id="gta-plot">
               <div id="gta-ticks" aria-hidden="true"></div>
               <div id="gta-bars" aria-hidden="true"></div>
@@ -207,6 +207,46 @@
       </details>
     </div>
   </main>
+  <dialog id="gta-story" aria-labelledby="story-title">
+    <div class="story-toolbar">
+      <button type="button" id="story-save">Save HTML</button>
+      <button type="button" id="story-close" autofocus>Close</button>
+    </div>
+    <p id="story-error" role="alert" hidden></p>
+    <div class="story-frame">
+      <article class="story-paper">
+        <header class="story-header">
+          <div class="story-kicker"><span aria-hidden="true">★★★★★</span> Vacation mode</div>
+          <h2 id="story-title">GTA REPORT</h2>
+          <p>Vibe Coding Since GTA Released</p>
+        </header>
+        <div class="story-result">
+          <strong id="story-change"></strong>
+          <div>Daily OpenAI Usage<small id="story-measure"></small><span id="story-averages"></span></div>
+        </div>
+        <div class="story-plot">
+          <div id="story-ticks" aria-hidden="true"></div>
+          <div id="story-bars"></div>
+          <span class="story-launch">Nov 19 · GTA VI</span>
+        </div>
+        <div class="story-dates"><span>Sep 19</span><span id="story-scale"></span><span id="story-end"></span></div>
+        <div class="story-highlights">
+          <span id="story-peak"></span>
+          <span id="story-launch-count"></span>
+        </div>
+        <section class="story-comparisons">
+          <h3>Daily averages</h3>
+          <div id="story-periods"></div>
+          <div id="story-metrics"></div>
+        </section>
+        <p id="story-coverage" hidden>* Observed days only. Stripes mark unavailable days.</p>
+        <footer class="story-source">
+          <a href="https://www.jimmyweber.com/worklog/#gta-report">jimmyweber.com/worklog</a>
+          <span id="story-year"></span>
+        </footer>
+      </article>
+    </div>
+  </dialog>
   <footer class="shell"><span>Worklog</span><a href="https://www.jimmyweber.com/home/">JimmyWeber.com</a></footer>
 </body>
 </html>

@@ -74,13 +74,11 @@
   font: .8rem/1.5 var(--mono);
   color: var(--dim);
 }
-.gta-tools, .gta-scale, #gta-download { display: flex; align-items: center; gap: 8px; }
+.gta-tools, .gta-scale, #gta-story-open { display: flex; align-items: center; gap: 8px; }
 .gta-tools { justify-content: space-between; flex-wrap: wrap; margin: 12px 0 34px; color: var(--dim); font: .8rem var(--mono); }
-#gta-scale, #gta-download { background: #211c32; border: 1px solid #615672; border-radius: 4px; color: inherit; font: inherit; min-height: 34px; }
-#gta-download { padding: 6px 10px; color: #fff6fb; }
-#gta-download:hover { border-color: var(--after); }
-#gta-download:disabled { cursor: wait; opacity: .65; }
-#gta-download-error { margin: -24px 0 34px; color: #ffdc89; }
+#gta-scale, #gta-story-open { background: #211c32; border: 1px solid #615672; border-radius: 4px; color: inherit; font: inherit; min-height: 34px; }
+#gta-story-open { padding: 6px 10px; color: #fff6fb; }
+#gta-story-open:hover { border-color: var(--after); }
 .gta-legend span:first-child { color: var(--before); }
 .gta-legend span:last-child { color: var(--after); }
 #gta-plot {
@@ -165,7 +163,7 @@
   .gta-tagline { max-width: 100%; font-size: .875rem; }
   #gta-teaser, .gta-kicker { font-size: .75rem; text-shadow: 0 1px 2px #140a23; }
   .gta-body { padding: 15px 12px; }
-  #gta-download { min-height: 44px; }
+  #gta-story-open { min-height: 44px; }
   #gta-scale { min-height: 44px; font-size: 1rem; }
   #gta-status { padding: 0 12px 12px; }
   #gta-metrics button { padding: 8px; gap: 4px; font-size: .74rem; }
@@ -180,9 +178,33 @@
 }
 @media (max-width: 360px) {
   #gta-periods, #gta-peak, .gta-tools { font-size: .69rem; }
-  #gta-download, .gta-scale { gap: 4px; }
-  #gta-download, #gta-scale { padding-inline: 4px; }
+  #gta-story-open, .gta-scale { gap: 4px; }
+  #gta-story-open, #gta-scale { padding-inline: 4px; }
   #gta-scale { font-size: .8rem; }
   .gta-tools { gap: 4px; }
   .gta-legend { gap: 8px; }
 }
+
+body:has(#gta-story[open]) { overflow: hidden; }
+#gta-story {
+  color: #fff6fb;
+  background: transparent;
+  width: min(100%, calc((100dvh - 60px) * 9 / 16));
+  max-width: none;
+  max-height: 100dvh;
+  padding: 0;
+  border: none;
+  margin: auto;
+}
+#gta-story::backdrop { background: #090816f5; }
+.story-toolbar { display: flex; justify-content: space-between; padding: 4px; }
+.story-toolbar button {
+  color: #fff6fb;
+  font: 600 .875rem system-ui;
+  background: transparent;
+  border: none;
+  min-height: 44px;
+  padding: 0 12px;
+}
+.story-toolbar button:hover { color: #ff80b3; }
+#story-error { color: #ffdc89; }

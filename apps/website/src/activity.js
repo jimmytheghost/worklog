@@ -1,4 +1,4 @@
-import { initializeGtaReport } from "./gta-report.js?v=4";
+import { initializeGtaReport } from "./gta-report.js?v=5";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { selectToday } from "./today-range.js?v=2";
 import { attachPlotScrollbar } from "./plot-scrollbar.js?v=1";
