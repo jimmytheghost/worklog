@@ -106,6 +106,8 @@ The path can be overridden with `GITHUB_IDENTITIES_PATH`. Restart the local serv
 
 ## Website
 
+Open **GTA REPORT** above Overview for my GTA VI vacation graph. It compares September 19–November 18, 2026 with November 19 through the latest published day, independently of the date picker. Choose commits, pushes, agents, or subagents to see the daily chart. Averages include recorded zeros and skip unavailable days.
+
 The public dashboard combines GitHub history and observed Codex usage from the MacBook Pro and Windows PC. Totals, small trend graphs, the 90-day heatmap, and the activity chart lead the page. Project comparison bars expand into searchable commit history. Shared GitHub events count once across devices.
 
 Choose a total for its detailed chart and CSV export. **Today** follows the reporting calendar (Denver by default). **Data status** shows when each source last reported. **Usage remaining** shows the primary publisher's current official Codex allowance and reset time, independently of the selected activity range. Missing reports, reports at least 35 minutes old, and windows past their reset time show unavailable. Only window percentages, durations, reset times, and the observation time are published; account identifiers and credentials stay local.

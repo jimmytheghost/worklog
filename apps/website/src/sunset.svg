@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 180">
+  <defs>
+    <linearGradient id="fade">
+      <stop stop-color="#251735"/><stop offset=".38" stop-color="#251735" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#281a58"/><stop offset=".44" stop-color="#ab398c"/>
+      <stop offset=".76" stop-color="#ff887a"/><stop offset=".77" stop-color="#a53578"/>
+      <stop offset="1" stop-color="#29174e"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff7a1"/><stop offset=".55" stop-color="#ffa36a"/><stop offset="1" stop-color="#ff4084"/>
+    </linearGradient>
+    <clipPath id="stripes">
+      <path d="M350 0h180v70H350zM350 72h180v10H350zM350 85h180v9H350zM350 98h180v8H350zM350 111h180v7H350zM350 124h180v6H350zM350 137h180v4H350z"/>
+    </clipPath>
+    <pattern id="lit" width="12" height="9" patternUnits="userSpaceOnUse">
+      <path d="M1 1h3v2H1zM7 5h3v2H7z" fill="#fe9c97"/>
+    </pattern>
+    <path id="city" d="M0 140v-12h155v-22h16V85h7V70h3v15h9v35h18V95h8v-7h13v7h5v29h19V77h6v-8h15v8h6v36h11v-10h16v21h8V85h21v36h6v-11h12v23h20v-13h13v19h87v-12h19v-13h12v-14h21v31h16V81h14V70h7v11h6v32h12V57h23v54h5V95h19v21h8V75h17v51h16V88h20v32h51v20z"/>
+    <path id="frond" d="M0 0Q30-25 57 9Q37-5 26 1l-4-5 1 6-8-4 1 4-6-4 1 4z"/>
+    <g id="palm" fill="#110e25">
+      <path d="M-2-1Q2 60-28 146h15Q8 59 2 0z"/>
+      <use href="#frond"/><use href="#frond" transform="rotate(-35) scale(.84)"/>
+      <use href="#frond" transform="rotate(32) scale(.96)"/><use href="#frond" transform="rotate(65) scale(.63)"/>
+      <use href="#frond" transform="scale(-1 1) rotate(10)"/><use href="#frond" transform="scale(-1 1) rotate(-29) scale(.88)"/>
+      <use href="#frond" transform="scale(-1 1) rotate(49) scale(.78)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h740v180H0z"/>
+  <path fill="#fff6cc" d="M325 14l1 5 5 1-5 1-1 5-1-5-5-1 5-1zM530 35l1 4 4 1-4 1-1 4-1-4-4-1 4-1zM212 23h2v2h-2zM365 43h2v2h-2zM493 17h2v2h-2zM596 20h2v2h-2zM551 55h2v2h-2zM650 74h2v2h-2zM275 48h2v2h-2z"/>
+  <circle cx="445" cy="95" r="72" fill="url(#sun)" clip-path="url(#stripes)"/>
+  <path stroke="#ffc3a1" opacity=".5" d="M263 62h123m-74 4h50m114 24h179m-185 5h51m-240 14h130"/>
+  <use href="#city" fill="#37194e"/><use href="#city" fill="url(#lit)" opacity=".54"/>
+  <path fill="#190f34" d="M0 145v-45h260v25h25v-11h32v17h24v-8h22v12h24v5h95v-6h28v-12h24v9h43v-21h49v-6h114v41z"/>
+  <path fill="#ff9973" d="M362 145h149l-113 2zm45 5h76l-42 3zm-20 7h86l-55 2zm24 9h59l-29 2zm11 8h45l-23 2z"/>
+  <path stroke="#dd679f" d="M172 151h141m10 5h45m-100 8h90m140-11h85m-101 6h38m-30 12h60"/>
+  <path fill="#110e25" d="M0 156h272l102 24H0zm740-21-123 15-102 30h225z"/>
+  <use href="#palm" transform="translate(304 80) scale(-.72 .72)"/>
+  <use href="#palm" transform="translate(628 48) scale(-1 1) rotate(5)"/>
+  <use href="#palm" transform="translate(692 89) scale(.68)"/>
+  <use href="#palm" transform="translate(236 39) scale(1.1)"/>
+  <path fill="url(#fade)" d="M0 0h740v180H0z"/>
+</svg>

@@ -1,3 +1,4 @@
+import { initializeGtaReport } from "./gta-report.js?v=1";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { selectToday } from "./today-range.js?v=2";
 import { attachPlotScrollbar } from "./plot-scrollbar.js?v=1";
@@ -725,9 +726,14 @@ async function showDashboard() {
     document.querySelector('a[href="#explore"]')?.addEventListener("click", () => { explore.open = true; });
   }
   renderHeatmap(allDays, calendarToday, monthsWithActivity);
+  initializeGtaReport(allDays, through.today, chartLabels, {
+    deviceFeedAvailable,
+    stale: Boolean(syncDevices.querySelector('[data-state="stale"]')),
+    unavailable: Boolean(syncDevices.querySelector('[data-state="unavailable"]')),
+  });
   status.hidden = true;
   document.querySelectorAll("[data-dashboard-link]").forEach((link) => { link.hidden = false; });
-  if (location.hash === "#history-title" || location.hash === "#sync-title") {
+  if (["#gta-report", "#history-title", "#sync-title"].includes(location.hash)) {
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
 }
