@@ -61,3 +61,13 @@ describe("Codex account App Server normalization", () => {
     expect(snapshot.tokenUsage.daily).toBeNull();
   });
 });
+
+it("permits pairing for an identified Pro Lite account and keeps workspace accounts separate", () => {
+  const account = (planType: string) => normalizeCodexAccountUsage(
+    { account: { type: "chatgpt", email: "private@example.com", planType } },
+    {}, {}, "2026-12-13T00:00:00.000Z",
+  );
+  expect(account("prolite").pairingEligible).toBe(true);
+  expect(account("enterprise").pairingEligible).toBe(false);
+  expect(account("unknown").pairingEligible).toBe(false);
+});

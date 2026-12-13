@@ -1,7 +1,7 @@
 import { CodexAccountCollectorError } from "@agent-dashboard/collector-codex";
 import type { CodexAccountUsageSnapshot } from "@agent-dashboard/domain";
 import { openStorage, type Storage } from "@agent-dashboard/storage";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../src/app.js";
 
@@ -155,4 +155,16 @@ it("refreshes an enrolled machine after idle without starting duplicate account 
   await open();
   await open();
   expect(reads).toBe(2);
+});
+
+it("delivers an account sync from the real service route to the enrolled publisher", async () => {
+  const storage = openStorage({ filename: ":memory:" });
+  stores.push(storage);
+  const publish = vi.fn(async () => {});
+  const app = buildApp({ storage, publish, codexAccountCollector: { collect: async () => accountSnapshot() },
+    now: () => new Date(observedAt) });
+  apps.push(app);
+  const response = await app.inject({ method: "POST", url: "/api/sync/codex" });
+  expect(response.statusCode).toBe(200);
+  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(1), { timeout: 3500 });
 });

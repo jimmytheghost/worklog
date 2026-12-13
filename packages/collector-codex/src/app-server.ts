@@ -154,7 +154,7 @@ export function normalizeCodexAccountUsage(
 
   return {
     pairingEligible: account.type === "chatgpt" && typeof account.email === "string"
-      && account.email.includes("@") && ["free", "go", "plus", "pro"].includes(String(account.planType).toLowerCase()),
+      && account.email.includes("@") && ["free", "go", "plus", "pro", "prolite"].includes(String(account.planType).toLowerCase()),
     sourceInstanceId: createHash("sha256").update(identity).digest("hex"),
     observedAt,
     planType: nullableString(account.planType) ?? buckets.find((bucket) => bucket.planType !== null)?.planType ?? null,

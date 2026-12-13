@@ -55,6 +55,11 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       ? new CodexAccountSyncCoordinator(options.storage, options.codexAccountCollector, eventHub, now)
       : undefined;
 
+  if (options.publish && !fixtureMode) {
+    const stopPublishing = publishAfterSync(eventHub, options.publish,
+      () => app.log.warn("Website publication failed. Keeping the last verified report."));
+    app.addHook("preClose", async () => stopPublishing());
+  }
   const scheduledRefreshes: NodeJS.Timeout[] = [];
   const activeEventStreams = new Set<ServerResponse>();
 
