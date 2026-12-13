@@ -1,4 +1,4 @@
-import { heatmapMark, heatmapReading } from "./heatmap-metrics.js?v=3";
+import { heatmapMark, heatmapReading } from "./heatmap-metrics.js?v=4";
 import { tokenRecap, weekOf } from "./week-recap.js?v=2";
 
 const metrics = { all: "All", commits: "Commits", pushes: "Pushes", both: "Git total", agents: "Agents", subagents: "Subagents", tokens: "Tokens" };

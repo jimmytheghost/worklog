@@ -42,7 +42,7 @@
 .heatmap-day::before, .heatmap-legend i {
   content: "";
   display: block;
-  width: max(3px, calc(var(--diameter, var(--capacity, 14px)) * var(--size)));
+  width: max(1.5px, calc(var(--diameter, var(--capacity, 14px)) * var(--size)));
   aspect-ratio: 1;
   background: color-mix(in srgb, var(--series) var(--tint), var(--low));
   border-radius: var(--round);

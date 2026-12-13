@@ -32,7 +32,8 @@ export function heatmapReading(day, metric) {
 /** Percentages of the cell's maximum diameter, corner radius and accent tint. */
 export function heatmapMark(value, max) {
   if (!Number.isFinite(value) || value < 0) return null;
-  if (value === 0) return { size: 28, radius: 50, brightness: 0 };
+  const minimum = 14;
+  if (value === 0) return { size: minimum, radius: 50, brightness: 0 };
 
   // A square root keeps quieter days visible beside outliers. At 85% of the
   // intensity scale the circle reaches the edges. Only then fill the corners.
@@ -41,7 +42,7 @@ export function heatmapMark(value, max) {
   const growth = Math.min(1, intensity / edge);
   const corners = Math.max(0, (intensity - edge) / (1 - edge));
   return {
-    size: Math.max(29, Math.round(28 + 72 * growth)),
+    size: Math.max(minimum + 0.5, Math.round(minimum + (100 - minimum) * growth)),
     radius: Math.round(50 - 26 * corners),
     brightness: Math.max(1, Math.round(100 * intensity)),
   };

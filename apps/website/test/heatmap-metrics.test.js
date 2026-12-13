@@ -56,11 +56,11 @@ test("token coverage is independent of activity counts", () => {
 
 test("marks grow from dots to full circles before filling the corners", () => {
   assert.equal(heatmapMark(null, 100), null);
-  assert.deepEqual(heatmapMark(0, 0), { size: 28, radius: 50, brightness: 0 });
-  assert.deepEqual(heatmapMark(25, 100), { size: 70, radius: 50, brightness: 50 });
+  assert.deepEqual(heatmapMark(0, 0), { size: 14, radius: 50, brightness: 0 });
+  assert.deepEqual(heatmapMark(25, 100), { size: 65, radius: 50, brightness: 50 });
   assert.deepEqual(heatmapMark(72, 100), { size: 100, radius: 50, brightness: 85 });
   assert.deepEqual(heatmapMark(100, 100), { size: 100, radius: 24, brightness: 100 });
-  assert.ok(heatmapMark(1, 1_000_000).brightness > 0);
+  assert.deepEqual(heatmapMark(1, 1_000_000), { size: 14.5, radius: 50, brightness: 1 });
   let previous = heatmapMark(0, 100);
   for (let value = 1; value <= 100; value++) {
     const mark = heatmapMark(value, 100);
