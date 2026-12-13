@@ -10,6 +10,8 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Next session priority
 
+Use the [Windows PC handoff](windows-pc-handoff.md) for the December 13 upgrade, backup, automatic publication test and recovery steps.
+
 Follow the [Windows publisher migration](../apps/windows/README.md#website-publishing) when the PC is available. The old uploader is blocked on the host. Confirm that the new service refreshes shared account figures on a verified match while the Mac is offline. Its last public report during integration was December 10 and had no daily observations. Back up its ledger and retained runtime, verify the current service and publisher together, and compare a closed Denver date before and after a second sync. Verify `tokenDays` and `projectDays` against the local minute ledger and session counts. Confirm that the secondary feed omits account history. Check both the device feed and the combined dashboard, including shared GitHub deduplication. Run the Windows tests and build in [AGENTS.md](../AGENTS.md#validation), then verify tray summaries, cached data and the website link. Preserve partial totals for dates with missing observations. [Validation and rollout](daily-token-validation.md)
 
 The current website design keeps exact daily counts and navigation under the heatmap. The weekly disclosure reports measured days. The Tokens explorer starts with a daily chart and exports coverage with the numbers. Keep the GTA report, the separate allowance gauge and the selected-range chart intact.

@@ -43,6 +43,8 @@ Service stdout/stderr is drained without retention by the Windows launcher. The 
 
 ## Website publishing
 
+Use the [Windows PC handoff](../../docs/windows-pc-handoff.md) for the December 13 upgrade, backup, automatic publication test and recovery steps.
+
 The December 13 publisher runs after service syncs. The Windows PC still needs this upgrade. Keep the existing device slug and local ledger. The web host rejects the legacy uploader.
 
 1. Back up the ledger with SQLite backup and preserve the installed runtime. Build current GitHub main in a durable checkout outside Dropbox. Run the [validation checks](#validation) and [update the installed app and service](#updating). Verify one healthy service and let it sync.
