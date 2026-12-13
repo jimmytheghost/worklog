@@ -65,7 +65,13 @@ The [local collector](../packages/collector-codex/src/collector.ts) reads each i
 
 Migration 0004 adds `codex_thread_baselines` and `codex_thread_deltas`. A complete scan advances a shared cursor and updates changed thread baselines. Only positive increases between compatible scans at most 15 minutes apart can contribute. Ignore cross-day intervals for daily totals. First observations, account changes, resets and long gaps establish a new baseline. Prefer minute evidence and existing same-day checkpoints for a session and date. Treat thread-only evidence as partial.
 
-`codex_token_minutes` stores only session ID, UTC minute, numeric token delta (or null) and a partial flag. A replay upserts the session/minute key. Resumed sessions contribute deltas on each observed date; inherited foreign-session sections are excluded. Legacy same-day checkpoints can contribute a partial lower bound when original minute evidence is unavailable. Missing evidence stays null, and a numeric measured zero stays zero.
+`codex_token_minutes` stores only session ID, UTC minute, numeric token delta (or null) and a partial flag. A replay upserts the session/minute key. Resumed sessions contribute deltas on each observed date. Foreign session headers alone never establish ownership of token readings. Legacy same-day checkpoints can contribute a partial lower bound when original minute evidence is unavailable. Missing evidence stays null, and a numeric measured zero stays zero.
+
+[Token reconciliation](../packages/collector-codex/src/token-recovery.ts) can recover a child’s own readings after a copied parent header, or one independently verified earlier archive for a primary session. Each reading must belong to a unique indexed turn with matching owner, file positions, timing and outcome. The sequence must start with the reported increment and have no competing copy of its counter vectors. Children must finish at the indexed total. An earlier archive must finish before the indexed start and have consistent increases. Its minutes stay partial. If the two segments share a minute, only independent increments are combined. Session and date totals use minute evidence in place of overlapping checkpoints.
+
+A fork can repeat a sequence of its parent’s readings. Exclude the repeated prefix only when the full counter vectors match an earlier contiguous sequence, the copy occurs within a second and the next increment continues from its endpoint. A sibling endpoint also requires a matching earlier sibling and its indexed turn context. Keep independent work in the same minute. A minute containing only copied readings is partial with no measured value. Turn identifiers, file positions and comparison vectors stay in memory.
+
+[Migration 0005](../packages/storage/drizzle/0005_token_corrections.sql) preserves the original value and partial flag on the first correction of a session-minute. A null original flag means there was no previous row. A subsequent verified correction can update the minute. An ordinary scan missing supporting evidence cannot overwrite it. Corrections remain local and add no public fields.
 
 Daily `tokensKnowledge: complete` describes the represented sessions on that date: each has trustworthy nonpartial minute evidence. It does not certify exhaustive retention, source collection, device reporting, or account usage. The experimental Codex source remains partial. `partial` is a known subtotal with incomplete evidence; `unknown` has no usable numeric subtotal. Freshness is independent.
 
@@ -221,7 +227,7 @@ Events are immutable. Corrections append a superseding event or update a canonic
 
 ## Conceptual entity and table model
 
-The implemented schema stores `sources`, `projects`, `normalized_events`, `sync_cursors`, `source_coverage`, `codex_account_state`, and `codex_token_minutes`. This design reference describes logical responsibilities, including projections and deferred concepts. [Implemented SQLite schema](../packages/storage/src/schema.ts)
+The implemented schema stores `sources`, `projects`, `normalized_events`, `sync_cursors`, `source_coverage`, `codex_account_state`, `codex_token_minutes`, `codex_thread_baselines`, `codex_thread_deltas` and `codex_token_corrections`. This design reference describes logical responsibilities, including projections and deferred concepts. [Implemented SQLite schema](../packages/storage/src/schema.ts)
 
 - **source_accounts:** configured GitHub/OpenAI/local sources, non-secret identity, enabled state, and sync policy.
 - **repositories:** canonical repository identity, GitHub ID or local namespace, current metadata, and ownership/inclusion state.

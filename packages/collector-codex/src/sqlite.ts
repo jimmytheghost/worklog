@@ -11,6 +11,7 @@ import type {
   CodexThreadRecord,
   CodexTurnRecord,
   SourceSchemaDescription,
+  TurnEvidence,
 } from "./types.js";
 
 const REQUIRED_THREAD_COLUMNS = ["id", "rollout_path", "created_at", "updated_at", "cwd"];
@@ -199,22 +200,57 @@ function readEdges(
     });
 }
 
+function turnProof(row: Record<string, unknown>): TurnEvidence | undefined {
+  const { thread_id: threadId, status, rollout_ordinal: startOrdinal, rollout_end_ordinal: endOrdinal,
+    started_at: startedAt, completed_at: completedAt } = row;
+  if (typeof threadId !== "string" || !threadId.trim() ||
+      (status !== "completed" && status !== "interrupted") ||
+      typeof startOrdinal !== "number" || !Number.isSafeInteger(startOrdinal) || startOrdinal < 0 ||
+      typeof endOrdinal !== "number" || !Number.isSafeInteger(endOrdinal) || endOrdinal <= startOrdinal ||
+      typeof startedAt !== "number" || !Number.isSafeInteger(startedAt) || startedAt <= 0 ||
+      typeof completedAt !== "number" || !Number.isSafeInteger(completedAt) || completedAt < startedAt) {
+    return undefined;
+  }
+  return { threadId, status, startOrdinal, endOrdinal, startedAt, completedAt };
+}
+
 function readLatestTurns(
   filename: string | undefined,
-): { turns: CodexTurnRecord[]; activity: Map<string, string[]>; schema?: SourceSchemaDescription } {
+): {
+  turns: CodexTurnRecord[];
+  activity: Map<string, string[]>;
+  turnEvidence: Map<string, TurnEvidence>;
+  schema?: SourceSchemaDescription;
+} {
   const activity = new Map<string, string[]>();
-  if (filename === undefined) return { turns: [], activity };
+  const turnEvidence = new Map<string, TurnEvidence>();
+  if (filename === undefined) return { turns: [], activity, turnEvidence };
   const database = openReadonly(filename);
   try {
     const schema = schemaDescription(database);
     const columns = new Set(schema.tables.thread_turns ?? []);
     if (!["thread_id", "status", "rollout_ordinal"].every((column) => columns.has(column))) {
-      return { turns: [], activity, schema };
+      return { turns: [], activity, turnEvidence, schema };
     }
-    const timestamps = database.prepare(`SELECT thread_id, ${optionalColumn(columns, "started_at")},
+    const seen = new Set<string>();
+    const timestamps = database.prepare(`SELECT thread_id, status, rollout_ordinal,
+      ${optionalColumn(columns, "turn_id")}, ${optionalColumn(columns, "rollout_end_ordinal")},
+      ${optionalColumn(columns, "started_at")},
       ${optionalColumn(columns, "completed_at")} FROM thread_turns`);
     for (const raw of timestamps.iterate()) {
       const row = raw as Record<string, unknown>;
+      // A turn ID must be unique across the whole history, even when the
+      // conflicting row is incomplete or belongs to an unindexed thread.
+      const id = row.turn_id;
+      if (typeof id === "string" && id.trim()) {
+        if (seen.has(id)) {
+          turnEvidence.delete(id);
+        } else {
+          seen.add(id);
+          const proof = turnProof(row);
+          if (proof) turnEvidence.set(id, proof);
+        }
+      }
       if (typeof row.thread_id !== "string") continue;
       for (const value of [row.started_at, row.completed_at]) {
         if (typeof value !== "number" || value <= 0) continue;
@@ -250,7 +286,7 @@ function readLatestTurns(
         },
       ];
     });
-    return { turns, activity, schema };
+    return { turns, activity, turnEvidence, schema };
   } finally {
     database.close();
   }
@@ -274,6 +310,7 @@ export function readCodexIndex(
       spawnEdges,
       latestTurns: history.turns,
       turnActivity: history.activity,
+      turnEvidence: history.turnEvidence,
       stateSchema,
       ...(history.schema === undefined ? {} : { historySchema: history.schema }),
     };

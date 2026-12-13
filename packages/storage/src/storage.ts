@@ -571,19 +571,38 @@ export class Storage {
     recordThreadScan(this.sqlite, sourceId, new Date(observedAt).toISOString(), readings);
   }
 
-  /** Replay-safe numeric observations; one row per active session minute. */
-  upsertTokenBuckets(buckets: readonly { sessionId: string; instant: string; tokens: number | null; partial: boolean }[]): void {
+  /** A verified correction can replace another, even if its result is unknown.
+   * A later ordinary replay may have lost the archive or parent that proved it. */
+  upsertTokenBuckets(buckets: readonly {
+    sessionId: string;
+    instant: string;
+    tokens: number | null;
+    partial: boolean;
+    corrected?: true;
+  }[]): void {
+    const preserve = this.sqlite.prepare(`
+      INSERT OR IGNORE INTO codex_token_corrections(session_id, instant, original_tokens, original_partial)
+      SELECT session_id, instant, tokens, partial
+      FROM (SELECT ? AS session_id, ? AS instant)
+      LEFT JOIN codex_token_minutes USING (instant, session_id)
+    `);
     const write = this.sqlite.prepare(`
       INSERT INTO codex_token_minutes(session_id, instant, tokens, partial) VALUES (?, ?, ?, ?)
       ON CONFLICT(instant, session_id) DO UPDATE SET tokens=excluded.tokens, partial=excluded.partial
-      WHERE tokens IS NOT excluded.tokens OR partial != excluded.partial
+      WHERE (tokens IS NOT excluded.tokens OR partial != excluded.partial)
+        AND (? OR NOT EXISTS (
+          SELECT 1 FROM codex_token_corrections
+          WHERE instant = excluded.instant AND session_id = excluded.session_id
+        ))
     `);
     this.sqlite.transaction(() => {
       for (const bucket of buckets) {
         assertUtcInstant(bucket.instant, "instant");
         if (bucket.tokens !== null && (!Number.isSafeInteger(bucket.tokens) || bucket.tokens < 0))
           throw new RangeError("Invalid token observation");
-        write.run(bucket.sessionId, bucket.instant, bucket.tokens, Number(bucket.partial));
+        const corrected = bucket.corrected === true;
+        if (corrected) preserve.run(bucket.sessionId, bucket.instant);
+        write.run(bucket.sessionId, bucket.instant, bucket.tokens, Number(bucket.partial), Number(corrected));
       }
     })();
   }

@@ -38,6 +38,16 @@ export interface CodexTurnRecord {
   durationMilliseconds?: number;
 }
 
+/** In-memory proof for one unambiguous turn. Times are source epoch seconds. */
+export interface TurnEvidence {
+  threadId: string;
+  startOrdinal: number;
+  endOrdinal: number;
+  startedAt: number;
+  completedAt: number;
+  status: string;
+}
+
 export interface CodexSpawnEdgeRecord {
   parentSessionId: string;
   childSessionId: string;
@@ -48,6 +58,7 @@ export interface CodexIndexSnapshot {
   threads: CodexThreadRecord[];
   latestTurns: CodexTurnRecord[];
   turnActivity: Map<string, string[]>;
+  turnEvidence: Map<string, TurnEvidence>;
   spawnEdges: CodexSpawnEdgeRecord[];
   stateSchema: SourceSchemaDescription;
   historySchema?: SourceSchemaDescription;
@@ -85,6 +96,7 @@ export interface TokenBucket {
   instant: string;
   tokens: number | null;
   partial: boolean;
+  corrected?: true;
 }
 
 export interface RolloutMetadata {

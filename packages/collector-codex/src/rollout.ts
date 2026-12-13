@@ -5,16 +5,8 @@ import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createZstdDecompress } from "node:zlib";
 
+import { captureEvidence, isoInstant, nonnegativeInteger, readCounters, type RolloutEvidence } from "./rollout-evidence.js";
 import type { CodexSessionStatus, CumulativeTokenObservation, RolloutMetadata, TokenBucket } from "./types.js";
-
-function nonnegativeInteger(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
-}
-
-function isoInstant(value: unknown): string | undefined {
-  if (typeof value !== "string" || Number.isNaN(Date.parse(value))) return undefined;
-  return new Date(value).toISOString();
-}
 
 // Codex-era IANA time zones have minute-aligned offsets. One observation per
 // UTC minute preserves local day boundaries without storing each token event.
@@ -29,42 +21,10 @@ function cumulativeSnapshot(
 ): CumulativeTokenObservation | undefined {
   const observedAt = isoInstant(timestamp);
   if (observedAt === undefined) return undefined;
-  const unavailable = (): CumulativeTokenObservation => ({
-    lineNumber,
-    observedAt,
-    countersAvailable: false,
-  });
-  if (typeof info !== "object" || info === null) return unavailable();
-  const total = (info as Record<string, unknown>).total_token_usage;
-  if (typeof total !== "object" || total === null) return unavailable();
-  const counters = total as Record<string, unknown>;
-  const inputTokens = nonnegativeInteger(counters.input_tokens);
-  const cachedTokens = nonnegativeInteger(counters.cached_input_tokens);
-  const cacheWriteTokens = nonnegativeInteger(counters.cache_write_input_tokens);
-  const outputTokens = nonnegativeInteger(counters.output_tokens);
-  const reasoningTokens = nonnegativeInteger(counters.reasoning_output_tokens);
-  const totalTokens = nonnegativeInteger(counters.total_tokens);
-  if (
-    inputTokens === undefined ||
-    cachedTokens === undefined ||
-    cacheWriteTokens === undefined ||
-    outputTokens === undefined ||
-    reasoningTokens === undefined ||
-    totalTokens === undefined
-  ) {
-    return unavailable();
-  }
-  return {
-    lineNumber,
-    observedAt,
-    countersAvailable: true,
-    inputTokens,
-    cachedTokens,
-    cacheWriteTokens,
-    outputTokens,
-    reasoningTokens,
-    totalTokens,
-  };
+  const counters = readCounters((info as Record<string, unknown> | null)?.total_token_usage);
+  return counters
+    ? { lineNumber, observedAt, countersAvailable: true, ...counters }
+    : { lineNumber, observedAt, countersAvailable: false };
 }
 
 function normalizedTerminalStatus(value: string): CodexSessionStatus | undefined {
@@ -104,9 +64,17 @@ async function frameSize(file: FileHandle, compressed: number): Promise<number> 
   return header.readUIntLE(offset, width) + (width === 2 ? 256 : 0);
 }
 
-export async function readRolloutMetadata(filename: string, sessionId: string, startedAt: string): Promise<RolloutMetadata> {
+export async function readRolloutMetadata(
+  filename: string,
+  sessionId: string,
+  startedAt: string,
+  onEvidence?: (evidence: RolloutEvidence) => void,
+): Promise<RolloutMetadata> {
+  const evidence: RolloutEvidence | undefined = onEvidence && { headers: [], markers: [], ticks: [], invalid: false };
   if (!filename.endsWith(".zst")) {
-    return parseRollout(createReadStream(filename), sessionId, startedAt, false);
+    const metadata = await parseRollout(createReadStream(filename), sessionId, startedAt, false, evidence);
+    if (evidence) onEvidence?.(evidence);
+    return metadata;
   }
   const file = await open(filename, "r");
   try {
@@ -117,10 +85,11 @@ export async function readRolloutMetadata(filename: string, sessionId: string, s
     decoder.on("data", (chunk: Buffer) => { decoded += chunk.length; });
     // Observe both stream errors and parser errors, including late decoder failures.
     const [metadata] = await Promise.all([
-      parseRollout(decoder, sessionId, startedAt, true),
+      parseRollout(decoder, sessionId, startedAt, true, evidence),
       pipeline(file.createReadStream({ start: 0 }), decoder),
     ]);
     if (decoded !== expected || decoder.bytesWritten !== compressed) throw new Error("Incomplete Zstandard frame");
+    if (evidence) onEvidence?.(evidence);
     return metadata;
   } finally {
     await file.close();
@@ -128,7 +97,13 @@ export async function readRolloutMetadata(filename: string, sessionId: string, s
 }
 
 // Only allowlisted counter, activity and lifecycle metadata leaves this parser.
-async function parseRollout(input: Readable, sessionId: string, startedAt: string, archived: boolean): Promise<RolloutMetadata> {
+async function parseRollout(
+  input: Readable,
+  sessionId: string,
+  startedAt: string,
+  archived: boolean,
+  evidence?: RolloutEvidence,
+): Promise<RolloutMetadata> {
   const lines = createInterface({ input, crlfDelay: Infinity });
   let lineNumber = 0;
   let latestTokenObservation: CumulativeTokenObservation | undefined;
@@ -152,17 +127,22 @@ async function parseRollout(input: Readable, sessionId: string, startedAt: strin
       line.includes('"type": "event_msg"') ||
       line.includes('"type":"session_meta"') ||
       line.includes('"type": "session_meta"');
-    if (!relevant) continue;
+    if (!relevant && !(evidence && /"type"\s*:\s*"(?:turn_context|event_msg|session_meta)"/.test(line))) continue;
     let record: unknown;
     try {
       record = JSON.parse(line);
     } catch {
-      malformedMetadataLines += 1;
-      gap = true;
+      if (evidence) evidence.invalid = true;
+      if (relevant) {
+        malformedMetadataLines += 1;
+        gap = true;
+      }
       continue;
     }
     if (typeof record !== "object" || record === null) continue;
     const envelope = record as Record<string, unknown>;
+    if (evidence) captureEvidence(evidence, lineNumber - 1, envelope);
+    if (!relevant) continue;
     const payload = envelope.payload;
     if (typeof payload !== "object" || payload === null) continue;
     const metadata = payload as Record<string, unknown>;
@@ -243,6 +223,7 @@ async function parseRollout(input: Readable, sessionId: string, startedAt: strin
     }
   }
 
+  if (evidence && !sawSessionStart) evidence.invalid = true;
   if (archived && !sawSessionStart) throw new Error("Archive does not identify the indexed session");
   return {
     tokenBuckets: [...tokenBuckets.values()],

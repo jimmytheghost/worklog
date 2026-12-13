@@ -17,6 +17,8 @@ import {
 } from "./normalize.js";
 import { resolveCodexPaths, sourceInstanceId } from "./paths.js";
 import { activityMinute, readRolloutMetadata } from "./rollout.js";
+import type { RolloutEvidence } from "./rollout-evidence.js";
+import { earlierArchives, reconcileRollouts } from "./token-recovery.js";
 import { readCodexIndex } from "./sqlite.js";
 import type {
   CodexCollectionResult,
@@ -161,7 +163,7 @@ function resolveEdges(
 export class CodexCollector {
   private readonly options: CodexCollectorOptions;
   // Only allowlisted metadata is cached; file content is never retained.
-  private readonly rolloutCache = new Map<string, { fingerprint: string; metadata: RolloutMetadata }>();
+  private readonly rolloutCache = new Map<string, { fingerprint: string; metadata: RolloutMetadata; evidence: RolloutEvidence }>();
 
   constructor(options: CodexCollectorOptions = {}) {
     this.options = options;
@@ -193,9 +195,35 @@ export class CodexCollector {
     const realRoot = realpathSync.native(paths.root);
     const rolloutPaths = index.threads.map(thread => safeRolloutPath(paths.root, thread));
     const indexedPaths = new Set(rolloutPaths);
+    const candidates = await earlierArchives(paths.root, index, indexedPaths);
+    const indexed = new Map<string, RolloutEvidence>();
+    const earlier: Array<{ id: string; evidence: RolloutEvidence }> = [];
+    for (const path of candidates.keys()) indexedPaths.add(path);
     for (const path of this.rolloutCache.keys()) {
       if (!indexedPaths.has(path)) this.rolloutCache.delete(path);
     }
+    const read = async (path: string, thread: CodexThreadRecord) => {
+      if (!insideRoot(realRoot, realpathSync.native(path))) throw new Error("Rollout outside root");
+      const fingerprint = async () => {
+        const file = await stat(path, { bigint: true });
+        if (!file.isFile()) throw new Error("Rollout is not a regular file");
+        return [thread.id, thread.createdAt, file.dev, file.ino, file.size, file.mtimeNs, file.ctimeNs].join(":");
+      };
+      const before = await fingerprint();
+      const cached = this.rolloutCache.get(path);
+      if (cached?.fingerprint === before) return cached;
+      this.rolloutCache.delete(path);
+      let evidence: RolloutEvidence | undefined;
+      const metadata = await readRolloutMetadata(path, thread.id, thread.createdAt, value => { evidence = value; });
+      rolloutFilesRead++;
+      // Only a stable read can support a correction or be reused on another scan.
+      if (evidence && before === await fingerprint()) {
+        this.rolloutCache.set(path, { fingerprint: before, metadata, evidence });
+        return { metadata, evidence };
+      }
+      return { metadata, evidence: undefined };
+    };
+
     for (const [i, thread] of index.threads.entries()) {
       const rolloutPath = rolloutPaths[i];
       if (rolloutPath === undefined) {
@@ -226,24 +254,8 @@ export class CodexCollector {
         continue;
       }
       try {
-        if (!insideRoot(realRoot, realpathSync.native(rolloutPath))) throw new Error("Rollout outside root");
-        const before = await stat(rolloutPath, { bigint: true });
-        if (!before.isFile()) throw new Error("Rollout is not a regular file");
-        const fingerprint = `${before.dev}:${before.ino}:${before.size}:${before.mtimeNs}:${before.ctimeNs}`;
-        const cached = this.rolloutCache.get(rolloutPath);
-        let metadata: RolloutMetadata;
-        const cacheKey = JSON.stringify([thread.id, thread.createdAt, fingerprint]);
-        if (cached?.fingerprint === cacheKey) {
-          metadata = cached.metadata;
-        } else {
-          this.rolloutCache.delete(rolloutPath);
-          metadata = await readRolloutMetadata(rolloutPath, thread.id, thread.createdAt);
-          rolloutFilesRead += 1;
-          const after = await stat(rolloutPath, { bigint: true });
-          const afterFingerprint = `${after.dev}:${after.ino}:${after.size}:${after.mtimeNs}:${after.ctimeNs}`;
-          // A file being written during collection must be read again next time.
-          if (fingerprint === afterFingerprint) this.rolloutCache.set(rolloutPath, { fingerprint: cacheKey, metadata });
-        }
+        const { metadata, evidence } = await read(rolloutPath, thread);
+        if (evidence) indexed.set(thread.id, evidence);
         rolloutBySession.set(thread.id, metadata);
         malformedMetadataLines += metadata.malformedMetadataLines;
         if (
@@ -270,6 +282,20 @@ export class CodexCollector {
         });
       }
     }
+
+    const byId = new Map(index.threads.map(thread => [thread.id, thread]));
+    for (const [path, id] of candidates) {
+      const thread = byId.get(id);
+      if (!thread || !indexed.has(id)) continue;
+      try {
+        const { evidence } = await read(path, thread);
+        if (evidence) earlier.push({ id, evidence });
+      } catch {
+        // An unverified predecessor cannot invalidate the indexed rollout.
+        this.rolloutCache.delete(path);
+      }
+    }
+    reconcileRollouts(index, rolloutBySession, indexed, earlier);
 
     const rawEdgeMap = new Map(
       index.spawnEdges.map((edge) => [`${edge.parentSessionId}\u0000${edge.childSessionId}`, edge]),
