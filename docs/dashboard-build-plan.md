@@ -1,14 +1,14 @@
 # Worklog dashboard build plan
 
-**Mac service and website live · December 12, 2026 · Windows verification pending**
+**Mac service and website live · December 13, 2026 · Windows upgrade pending**
 
-The [README](../README.md#website) covers shipped behavior. The next version is proposed below. The [release record](#release-record) and original build sequence document the December 12 implementation.
+The [README](../README.md#website) covers shipped behavior. See the [release record](#release-record) for live checks and the remaining Windows step.
 
-## Next version — mirror the source
+## Mirror the source
 
 **Implementation plan · December 13, 2026.** Worklog should read the best available source for each statistic, reflect its corrections and tell the reader how current it is. Keep the menu bar and tray quick to open. Use the same definitions on the website, with full history available on demand.
 
-**First deliverable.** Make the account total and daily chart agree with Codex. A visitor should see the same lifetime figure as in the app, the last date Codex supplied and any more recent local activity separately. This requires no new database. The collector already reads daily account buckets into the latest account snapshot. The current website projection omits them.
+**First deliverable.** Make the account total and daily chart agree with Codex. A visitor should see the same lifetime figure as in the app, the last date Codex supplied and any more recent local activity separately. This requires no new database. The collector already reads daily account buckets into the latest account snapshot. The website now reads those buckets from the primary feed.
 
 ### Release plan and owners
 
@@ -29,7 +29,7 @@ The primary publisher pairs the account using a private comparison value outside
 
 | Question | Source and display rule |
 | --- | --- |
-| How many tokens did my account use? | The primary publisher reads the signed-in Codex account once. Use its lifetime figure for All and its dated buckets for calendar ranges, charts, comparisons and CSV. For tokens, publish only the lifetime count, daily dates and counts, and freshness metadata. Preserve provider date labels. Never split a provider day into hours or shift it to Denver midnight. |
+| How many tokens did my account use? | Use the most recent verified reading for the signed-in Codex account. Use its lifetime figure for All and its dated buckets for calendar ranges, charts, comparisons and CSV. Publish lifetime, daily and peak counts, streaks and observation time. Preserve provider date labels. Never split a provider day into hours or shift it to Denver midnight. |
 | What happened recently, on this device or in this project? | Use **Observed tokens** from local counters for device and project filters and exact 24-hour windows where timestamps support them. Switch the label and export source together. Show recent local activity separately while official dates lag. Never add it to account totals, divide it by lifetime usage as a coverage score or assign an account bucket to a project. |
 | Which agents worked? | Read structured thread, turn and parent metadata in place. Keep daily active top-level sessions and subagents separate. A session active on three dates counts three times across those dates. Only offer a distinct-session metric if it can be computed for the selected scope. |
 | What changed in GitHub? | Read repository and branch history incrementally. Deduplicate commits by repository and SHA and shared push events by stable identity. Keep branch creation and deletion distinguishable from regular and force pushes. Preserve legacy unknown kinds and version any change to the existing Pushes definition across clients. |
@@ -41,7 +41,7 @@ Retain a single source label beside the affected number. Put collection details 
 
 1. **Read on demand.** Reuse the one loopback service and existing read-only collectors. Check on launch, wake, reconnect, app open and manual refresh. Reuse an in-flight read, coalesce bursts of changes and respect source limits. Prefer source notifications when available. Let each source succeed or fail independently. Add no scheduled jobs or monitoring automations.
 2. **Publish changes.** On a successful change, send a compact, validated public update through the existing publisher. Replace corrected values by stable key. Reject older responses arriving late. Publish atomically, retain the last good version on failure and retry on reconnect. Update freshness metadata separately so a successful unchanged check need not resend all history. Keep authentication on the machine.
-3. **Refresh the whole page.** On page open and return to the tab, revalidate both feeds. Reuse the existing visible-page refresh to check for a changed version. The current gauge fetches the primary feed but only updates allowance. Apply a consistent version to the header, charts, history, tables and exports together. Keep filters, selected day, scroll position and keyboard focus. Fetch older detail by month as needed if measurement justifies splitting the feed.
+3. **Refresh the whole page.** On page open and return to the tab, revalidate both feeds. Reuse the existing visible-page refresh to check for a changed version. Apply a consistent version to the header, charts, history, tables and exports together. Keep filters, selected day, scroll position and keyboard focus. Fetch older detail by month as needed if measurement justifies splitting the feed.
 4. **Be explicit offline.** Show the source's last reported date, last successful check and per-device availability. A recent upload does not make an older source current. Until a secondary publisher is upgraded and paired, only the Mac supplies account usage. When a computer sleeps, its local data stops advancing. The static site can still show the last publication. When both machines are offline there is no authenticated collector. Do not wake either machine, put credentials in the browser or introduce an always-on relay.
 
 ### What deserves a local copy?
@@ -56,7 +56,7 @@ For local tokens, test the optional thread index counter alongside existing evid
 
 ### Build and acceptance order
 
-1. **Define the public boundary.** Inventory existing Git names, links and subjects in both feeds. Current feeds include private repositories. Specify explicit public eligibility before expanding attribution. Test private, renamed, deleted, unknown and mixed-visibility cases, including old device feeds. Separate private matches from genuinely unknown work locally. Keep sensitive associations out of public detail.
+1. **Define the public boundary.** Inventory existing Git names, links and subjects in both feeds. Earlier feeds included private repositories. Specify explicit public eligibility before expanding attribution. Test private, renamed, deleted, unknown and mixed-visibility cases, including old device feeds. Separate private matches from genuinely unknown work locally. Keep sensitive associations out of public detail.
 2. **Wire account usage through the existing path.** Start with the collector snapshot, website projection and primary publisher, then update the existing metric views and CSV. Keep older feeds readable as labeled local observations. Test a delayed day, a corrected old date, an account switch, an absent series and an offline second device. If the account reports 100 tokens and the Mac saw 40, All shows 100 and the Mac filter shows 40. A correction to 105 replaces 100. Replaying it changes nothing.
 3. **Verify local counters and refresh.** Compare index and session evidence on a disposable copy. Prove replay safety, reset handling and recovery after sleep. Check that a changed feed updates an already-open page without reloading or losing its filters. Keep the last valid data through a failed or out-of-order refresh. Test a real Windows session when available.
 4. **Measure before simplifying storage.** Compare database and index bytes, rows written by an unchanged sync, bytes transferred and time from a source change to a visible update. Compare every closed month, including project drill-downs, before and after rebuilding the cache. Keep the existing ledger and a tested rollback path. Treat any destructive cleanup as a separate decision.
@@ -64,6 +64,20 @@ For local tokens, test the optional thread index counter alongside existing evid
 The lead owns the metric definitions, privacy review and integration. For implementation, split independent work across account projection and fixtures, local counter reconciliation, and dashboard refresh and export checks. Use the [handoff rules](#subagent-assignments). Verify the deployed state in the release record before assuming either machine has been upgraded.
 
 ## Release record
+
+### December 13, 2026
+
+| Check | Result |
+| --- | --- |
+| Source and delivery | `478b71b` added thread evidence, account projection and incremental publishing. `2a73677` connected the sync callback and verified personal account pairing. The Mac runs one service. Its old scheduled publisher was retired. |
+| Website | `d02a05a` shipped as `worklog-a27de4c6d93b`. The installer verified 15 changed files and 30 public checks. Both feeds passed checks for private Git details. |
+| Accuracy | The 258 reported provider dates summed to lifetime usage through December 12. All 120 previously measured closed local dates matched after migration. The account and Mac filters produced distinct, matching table and CSV results for December 9. |
+| Recovery | A live tab retained its report and filters while offline. On reconnect it picked up the account observation published automatically after two service syncs. The Windows report kept its original timestamp. |
+| Cost | A staged unchanged transfer reduced the update body from 1,285,072 to 2,627 bytes. This excludes SSH and installer overhead. A changed browser feed still transfers as a whole. No prior ledger history was removed. |
+| Validation | 264 workspace test results, type checking, production builds and 19 Swift tests passed. Browser checks covered 320, 390, 820 and 1280 px. Paired and mismatched device updates were tested in isolation. |
+| Remaining | Windows last reported December 10. The host rejects the legacy uploader. [Upgrade and reconcile Windows](handoff.md#next-session-priority) on the PC before relying on it for account catch-up. |
+
+### December 12, 2026
 
 | Check | Result |
 | --- | --- |
@@ -115,7 +129,7 @@ Each machine keeps its existing read-only collectors, one local service and one 
 | How many agents and tokens? | Count each top-level session and subagent once per active reporting day per device. Sum daily counts for ranges. Sum observed token increases, including resumed sessions. Never add a legacy monthly total to the daily rows or prorate it. |
 | Which project used the tokens? | Resolve repository identity locally from existing metadata. Assign each counted contribution once. Keep missing or ambiguous matches in **Unattributed**. Do not infer attribution from a nearby commit. Reconcile attributed plus unattributed subtotals to the same overall observation. |
 | How much allowance was left? | The current account snapshot is separate from local tokens. For history, sample only the primary publisher’s permitted numeric windows, timestamps and reset times after a successful refresh. Deduplicate repeats, break the series at resets or account changes, and show gaps. History starts with the first retained sample. Never sum percentages across machines or convert them into token counts. |
-| What can visitors see? | Preserve the public allowlist. Existing feeds may expose private repository names and commit subjects. Review new fields and any new associations before publishing. Group unapproved project identities anonymously. Never export local paths, account or session identifiers, prompts, responses, tool output, credentials, diffs or raw ledgers. |
+| What can visitors see? | Preserve the public allowlist. Keep private names, commit subjects and links out of both feeds. Review new fields and any new associations before publishing. Group unapproved project identities anonymously. Never export local paths, account or session identifiers, prompts, responses, tool output, credentials, diffs or raw ledgers. |
 
 ### Date and coverage rules
 

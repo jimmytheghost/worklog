@@ -1,6 +1,6 @@
 # Worklog Handoff
 
-Dashboard and Mac publisher updated December 12, 2026. [Release record](dashboard-build-plan.md#release-record)
+Dashboard and Mac publisher updated December 13, 2026. [Release record](dashboard-build-plan.md#release-record)
 
 ## Start here
 
@@ -10,7 +10,7 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Next session priority
 
-Reconcile Windows when the PC is available. Its last public report during integration was December 10 and had no daily observations. Back up its ledger and retained runtime, verify the current service and publisher together, and compare a closed Denver date before and after a second sync. Verify `tokenDays` and `projectDays` against the local minute ledger and session counts. Confirm that the secondary feed omits account history. Check both the device feed and the combined dashboard, including shared GitHub deduplication. Run the Windows tests and build in [AGENTS.md](../AGENTS.md#validation), then verify tray summaries, cached data and the website link. Preserve partial totals for dates with missing observations. [Validation and rollout](daily-token-validation.md)
+Follow the [Windows publisher migration](../apps/windows/README.md#website-publishing) when the PC is available. The old uploader is blocked on the host. Confirm that the new service refreshes shared account figures on a verified match while the Mac is offline. Its last public report during integration was December 10 and had no daily observations. Back up its ledger and retained runtime, verify the current service and publisher together, and compare a closed Denver date before and after a second sync. Verify `tokenDays` and `projectDays` against the local minute ledger and session counts. Confirm that the secondary feed omits account history. Check both the device feed and the combined dashboard, including shared GitHub deduplication. Run the Windows tests and build in [AGENTS.md](../AGENTS.md#validation), then verify tray summaries, cached data and the website link. Preserve partial totals for dates with missing observations. [Validation and rollout](daily-token-validation.md)
 
 The current website design keeps exact daily counts and navigation under the heatmap. The weekly disclosure reports measured days. The Tokens explorer starts with a daily chart and exports coverage with the numbers. Keep the GTA report, the separate allowance gauge and the selected-range chart intact.
 
@@ -46,7 +46,7 @@ The Mac release checkout at `/tmp/worklog-today-release-source` is temporary and
 - Daily counts of distinct top-level Codex sessions and spawned subagents. Range totals sum those daily counts.
 - Recent commit subjects and repository/ref push descriptions.
 - Complete monthly Work History through the local API, with daily Codex activity and GitHub links on commit rows where available.
-- Static public dashboard with Today (an exact shared 24-hour reporting window), date presets/custom ranges, a curved metric explorer with chart/table views and CSV export, persistent activity-chart scrolling, activity totals, a 90-day heatmap with All (the default), Both, and four individual metrics, a period chart, searchable project history, and per-device Sync status. Visitors can switch between green, neon blue, and grey. The header skull follows the selected palette, and each palette uses five heatmap tones with hatching for unavailable days. GitHub events are merged across machines and aggregate Codex activity is added across recording devices. [Website handoff](../WEBSITE-HANDOFF.md)
+- Static public dashboard with calendar Today, a separate rolling 24-hour explorer, date presets/custom ranges, a curved metric explorer with chart/table views and CSV export, persistent activity-chart scrolling, activity totals, a 90-day heatmap with All (the default), Both, and four individual metrics, a period chart, searchable project history, and per-device Sync status. Visitors can switch between green, neon blue, and grey. The header skull follows the selected palette, and each palette uses five heatmap tones with hatching for unavailable days. GitHub events are merged across machines and aggregate Codex activity is added across recording devices. [Website handoff](../WEBSITE-HANDOFF.md)
 - Read-only GitHub collection across accessible owned, collaborator, and organization-member repositories.
 - Experimental privacy-safe local Codex metadata/token collection.
 - Official signed-in Codex account limits, reset times, lifetime usage facts, credits, and banked-reset collection.
@@ -78,7 +78,7 @@ The Windows Core project decodes display fields, App owns tray, service, cache, 
 | Project evidence and allowance samples | `packages/storage/src/storage.ts`, `packages/storage/src/allowance-history.ts`, `packages/storage/drizzle/0003_allowance_history.sql` |
 | Curved metric explorer, qualified series, and CSV | `apps/website/src/metric-explorer.js`, `apps/website/src/metric-series.js` |
 | Persistent activity-chart scrolling | `apps/website/src/plot-scrollbar.js` |
-| Cross-device GitHub merge and Windows scheduled publisher | `apps/website/src/github-history.js`, `apps/website/publish-activity.py`, `apps/windows/scripts/register-website-publisher.ps1` |
+| Cross-device GitHub merge and Windows publisher enrollment | `apps/website/src/github-history.js`, `apps/website/publish-activity.py`, `apps/windows/scripts/register-website-publisher.ps1` |
 | Durable storage | `packages/storage` |
 | Event contracts | `packages/domain` |
 
@@ -90,7 +90,8 @@ The Windows Core project decodes display fields, App owns tray, service, cache, 
 | `GET /api/snapshot` | Current overview, the 365-day Git calendar, and the separate 90-day `heatmapDays` projection |
 | `GET /api/summary?period=day\|week\|month\|year\|all` | Selected-range totals and recent work |
 | `GET /api/history?month=YYYY-MM` | Complete monthly work history and daily observed agent counts |
-| `GET /api/website` | Per-machine public projection with Git event timestamps, monthly history, daily token and project rows, allowance history, four aligned rolling 24-hour Codex observations, and source freshness |
+| `GET /api/website` | Per-machine public projection with Git event timestamps, monthly history, account tokens, daily local token and project rows, allowance history, four aligned rolling 24-hour Codex observations, and source freshness |
+| `GET /api/website/account-binding` | Private pairing check for the enrolled publisher |
 | `GET /api/events` | Live server-sent refresh notifications |
 | `POST /api/sync` | Refresh all collectors |
 | `POST /api/sync/github` | Refresh GitHub only |
@@ -107,7 +108,7 @@ The service listens on `http://127.0.0.1:4317`. For browser development, [previe
 - The package script embeds the repository path in the app bundle. Repackage if the repository moves.
 - The packaged app starts the service if it is not healthy and reuses an existing healthy instance.
 - Windows package: `apps/windows/dist/Worklog.exe` (ignored build artifact), with checkout/Node/native Codex paths recorded in `checkout.json`.
-- Windows service and scheduled publisher checkout: `%LOCALAPPDATA%\WorklogPreviews\windows-all-source-20261117`. Update and build this checkout when changing the installed service; updating only the Dropbox source does not update its runtime.
+- Legacy Windows runtime checkout: `%LOCALAPPDATA%\WorklogPreviews\windows-all-source-20261117`. Update and build this checkout when changing the installed service; updating only the Dropbox source does not update its runtime.
 - Windows Git metadata: `%LOCALAPPDATA%\Worklog\git`, outside Dropbox. The source checkout's `.git` pointer is Dropbox-ignored; retained worktrees were repaired. [Storage layout, migration checks, and recovery](git-storage.md).
 - Windows cache: `%LOCALAPPDATA%\Worklog\snapshot.json`, containing decoded display fields only. Saved-data mode does not reuse stale totals from a different selected range.
 - Windows polls snapshots on open and every 30 seconds, or every two seconds during collection. Both native clients leave the service running when quit.

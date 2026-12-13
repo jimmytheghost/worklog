@@ -43,7 +43,11 @@ Service stdout/stderr is drained without retention by the Windows launcher. The 
 
 ## Website publishing
 
-Start with Windows launches the tray and its local collector at sign-in. The separate publisher task sends GitHub history and aggregate Codex activity at sign-in and every five minutes while signed in. Verify the task's last result before checking its timestamps in the public **Sync status** table. [Publisher registration and verification](../../WEBSITE-HANDOFF.md#windows-publisher-registration)
+The December 13 publisher runs after service syncs. The Windows PC still needs this upgrade. Keep the existing device slug and local ledger. The web host rejects the legacy uploader.
+
+1. Back up the ledger with SQLite backup and preserve the installed runtime. Build current GitHub main in a durable checkout outside Dropbox. Run the [validation checks](#validation) and [update the installed app and service](#updating). Verify one healthy service and let it sync.
+2. With Python 3.8+ on PATH and the existing SSH alias, run [publisher registration](../../WEBSITE-HANDOFF.md#windows-publisher-registration). It verifies an upload, installs the script and config under `~/.agent-dashboard/website-publisher` and disables the matching old scheduled task. Confirm it is disabled if present. No new task is created.
+3. Restart the updated service and trigger another refresh. Confirm the Windows timestamp advances and compare a closed date across the ledger, API, website and CSV after two syncs. Verify that a paired account update advances only the shared account time and leaves Mac observations unchanged.
 
 ## Updating
 

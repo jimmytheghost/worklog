@@ -30,7 +30,7 @@ Authority is assigned per fact, not per screen.
 | Codex task/session identity and hierarchy | Local Codex metadata | None | Identity and parent relationships come from observed session metadata. |
 | Codex locally observed tokens | Local Codex metadata | None | This is not interchangeable with organization API usage. |
 | Codex account limits, reset times, credits, and lifetime facts | Official local Codex app-server for the signed-in account | None | Latest snapshot only; account identity is hashed and credentials/email are not stored. |
-| Codex session repository association | Workspace's resolved GitHub remote | None | A session stays unattributed when the remote cannot be resolved to a known repository. |
+| Codex session repository association | Workspace's resolved GitHub remote | Stored Git origin metadata when unambiguous | A session stays unattributed when the remote cannot be resolved to a known repository. |
 | Calendar day | Event occurrence instant converted to configured timezone | None | The original UTC instant is always preserved. |
 
 Normalized events preserve the source, observation time, and adapter version. Project metadata, source coverage, and the current account usage snapshot can be refreshed independently.
@@ -61,6 +61,8 @@ Push totals use observations from GitHub. Historical reconstruction from commit 
 
 ### Daily observed token evidence
 
+Migration 0004 adds `codex_thread_baselines` and `codex_thread_deltas`. A complete scan advances a shared cursor and updates changed thread baselines. Only positive increases between compatible scans at most 15 minutes apart can contribute. Ignore cross-day intervals for daily totals. First observations, account changes, resets and long gaps establish a new baseline. Prefer minute evidence and existing same-day checkpoints for a session and date. Treat thread-only evidence as partial.
+
 `codex_token_minutes` stores only session ID, UTC minute, numeric token delta (or null) and a partial flag. A replay upserts the session/minute key. Resumed sessions contribute deltas on each observed date; inherited foreign-session sections are excluded. Legacy same-day checkpoints can contribute a partial lower bound when original minute evidence is unavailable. Missing evidence stays null, and a numeric measured zero stays zero.
 
 Daily `tokensKnowledge: complete` describes the represented sessions on that date: each has trustworthy nonpartial minute evidence. It does not certify exhaustive retention, source collection, device reporting, or account usage. The experimental Codex source remains partial. `partial` is a known subtotal with incomplete evidence; `unknown` has no usable numeric subtotal. Freshness is independent.
@@ -71,7 +73,7 @@ Each public month includes optional `tokenDays` containing only `localDate`, `to
 
 Each optional `months[].projectDays[]` row contains `localDate`, `name`, `agents`, `subagents`, `tokens` and `tokensKnowledge`. Count the same session roles and token evidence as the daily totals. Assign a session only when its retained links agree on one GitHub repository with public visibility and a unique owner/name. Otherwise use a null name. For each day, the named and anonymous counts must sum to the observed totals. A missing project row does not prove zero. A legacy daily feed without attribution contributes only to **Unattributed**. Monthly-only figures stay monthly.
 
-After a successful account refresh, save each valid default Codex window once per source, UTC observation instant and duration. The primary feed can include `usageHistory[]` with `observedAt` and `windows[]` containing only `durationMinutes`, `remainingPercent` and `resetsAt`. Restrict the projection to the latest account since the last different account reading. Exclude account identifiers and secondary device allowance history. Validate resets at observation time. Break charts at gaps and resets. The live gauge applies its own freshness check. Never infer a missed percentage from local token use.
+Consecutive identical allowance observations can extend `through_at` on a retained sample. Preserve both endpoints and separate changes, resets, account switches and gaps of 35 minutes or more. The primary feed can include `usageHistory[]` with `observedAt` and `windows[]` containing only `durationMinutes`, `remainingPercent` and `resetsAt`. Restrict the projection to the latest account since the last different account reading. Exclude account identifiers and secondary device allowance history. Validate resets at observation time. Break charts at gaps and resets. The live gauge applies its own freshness check. Never infer a missed percentage from local token use.
 
 ### Deferred OpenAI API usage design
 
@@ -295,7 +297,7 @@ Additional controls:
 - Hash workspace identifiers where the literal local path is unnecessary. Public exports omit local paths.
 - Exports clearly state whether they contain private repository names, identities, or local paths.
 
-The website feeds include repository names, commit subjects, exact Git event timestamps, and GitHub commit links, including rows for private repositories. They include daily and monthly activity and aggregate Codex usage. The publisher hashes repository and identified push IDs for public deduplication. Codex session identifiers and account identifiers stay local. The primary publisher may add the optional `usageRemaining` projection described below; other account facts remain local. GitHub controls access when visitors follow commit links.
+Only uniquely confirmed public repositories may expose names, commit subjects and links. Other Git activity retains anonymous labels, event times and opaque keys. Keep unconfirmed Codex associations unattributed. The publisher checks both feeds, including previously enrolled device rows. Account and session identifiers remain private.
 
 ## GitHub, local Codex, and account usage
 
@@ -359,10 +361,12 @@ type MetricResult = {
 
 ### Public activity feeds
 
-- `activity.json` contains the primary machine's `schemaVersion`, `generatedAt`, `timeZone`, `coverage`, and `months`. Coverage includes `commitsAt`, `pushesAt`, `agentsAt`, and `agentsFrom`. The publisher adds opaque GitHub keys by matching public rows to the local monthly history projection.
+- `activity.json` contains the primary machine's `schemaVersion`, `generatedAt`, `timeZone`, `coverage`, and `months`. Coverage includes `commitsAt`, `pushesAt`, `agentsAt`, and `agentsFrom`. The public projection uses opaque GitHub keys for deduplication.
 - `codex-devices.json` contains `schemaVersion`, `timeZone`, and a `devices` object indexed by stable slug. Each entry carries `generatedAt`, `syncedAt` for Codex, `agentsFrom`, Codex `months`, and `git` with `commitsAt`, `pushesAt`, and GitHub `months`. Older entries can omit `git`.
 - Public commits deduplicate by repository and SHA. Identified pushes use a hashed GitHub repository activity ID. For legacy push rows with missing IDs, the merged count preserves at least the largest observation count per repository and date without summing unknown overlaps. Codex counts and observed tokens add across recording devices, with daily session deduplication performed inside each local ledger.
-- Sync status compares each source timestamp with the time the page loads. A timestamp at least 35 minutes old is stale. Missing or invalid timestamps show unavailable. Report freshness and historical coverage are independent.
+- Optional `activity.json.accountTokens` carries `observedAt`, `lifetimeTokens`, `daily` rows with `date` and `tokens`, `peakDailyTokens`, `currentStreakDays` and `longestStreakDays` when available. Preserve provider dates exactly. Replace the series on correction. Never add local observations or copies from another machine. Keep missing days distinct from reported zeroes.
+- A secondary can update account figures and the current gauge in the primary feed only when a private pairing check matches and its observation is newer. Preserve primary machine timestamps and allowance history. Never put the pairing digest in either feed.
+- Sync status compares each source timestamp with the current browser time. A timestamp at least 35 minutes old is stale. Missing or invalid timestamps show unavailable. Report freshness and historical coverage are independent.
 - Heatmap colors reflect the highest observed value within the selected metric's 90-day window. Zero, four positive levels, and unavailable hatching have distinct treatments. Select any date for its exact available counts.
 
 ## Scope and deferred decisions
@@ -398,13 +402,13 @@ The optional schema-version-1 `rolling24Hours` field contains four aggregate win
 
 The website selects the latest shared window among fresh reporting sources. Git activity uses its normalized `occurredAt` instant; date-only legacy rows are not assigned an invented time. Missing sources and counters qualify known subtotals as partial, while wholly unknown metrics remain null. The reporting window and source freshness remain visible. Projects count distinct repositories with qualifying Git activity. Agent counts retain once-per-active-local-date-per-device semantics within the selected instant range.
 
-Updated collectors aggregate observed increases per session and UTC minute. Reporting dates use the configured timezone. Repeated observations and refreshes must not add the same increase twice. Public month entries can include `tokenDays` with `localDate`, nullable `tokens`, and `tokensKnowledge` (complete, partial, or unknown). Only the aggregate leaves the device. Older feeds can omit this field. The rolling-window CSV includes the exact UTC boundaries. Account usage and limits have their own local projection.
+Updated collectors aggregate observed increases per session and UTC minute. Reporting dates use the configured timezone. Repeated observations and refreshes must not add the same increase twice. Public month entries can include `tokenDays` with `localDate`, nullable `tokens`, and `tokensKnowledge` (complete, partial, or unknown). Only the aggregate leaves the device. Older feeds can omit this field. The rolling-window CSV includes the exact UTC boundaries. Account usage and limits have separate projections.
 
 
 ## Public usage remaining
 
-The primary website publisher reads the existing loopback `/api/snapshot` route separately from `/api/website`. It adds `usageRemaining: null | { observedAt, windows: [{ durationMinutes, remainingPercent, resetsAt }] }` to the primary `activity.json` feed. This is an explicit nested allowlist: no account hash/email, plan, bucket ID/name, credits/balance, lifetime usage facts, or credentials are exported by this projection. Additional-device feeds do not carry it. Account limits are never added across devices or inferred from local session tokens.
+The website publisher reads the existing loopback `/api/snapshot` route separately from `/api/website`. It adds `usageRemaining: null | { observedAt, windows: [{ durationMinutes, remainingPercent, resetsAt }] }` to the primary `activity.json` feed. This is an explicit nested allowlist: no account hash/email, plan, bucket ID/name, credits/balance, lifetime usage facts, or credentials are exported by this projection. Additional-device feeds do not carry it. Account limits are never added across devices or inferred from local session tokens.
 
 Only one default `codex` bucket from a connected, fresh account source is accepted. `remainingPercent` is `100 - usedPercent`, preserving zero. Numeric bounds, positive integral durations, observation timestamps, and future reset times are validated. Reports at least 35 minutes old, future observations, missing data, ambiguous buckets, and invalid windows fail closed to unavailable. A failed account read leaves activity publishing operational with `usageRemaining: null`.
 
-The browser validates the projection again, expires old reports/passed resets every minute, and re-reads the primary feed every five minutes while visible and on returning to the page. Failed refreshes show unavailable. Reset passage never implies a refilled allowance. The widget displays the reported window duration, percent remaining, reset time, and observation time in the reporting timezone, independently of the selected activity dates. Legacy feeds without this optional field remain supported.
+The browser validates the projection again, expires old reports/passed resets every minute, and revalidates both feeds every visible minute, on return and on reconnect. Failed network refreshes keep the last report with its age. The gauge expires independently. Reset passage never implies a refilled allowance. The widget displays the reported window duration, percent remaining, reset time, and observation time in the reporting timezone, independently of the selected activity dates. Legacy feeds without this optional field remain supported.

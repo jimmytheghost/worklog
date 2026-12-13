@@ -11,11 +11,17 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Source mirror published December 13, 2026
+
+The live frontend is `worklog-a27de4c6d93b` from `d02a05a`. Its private recovery tag is `worklog--20261213T180236Z-4ac9df8f`. The Mac service includes `478b71b` and `2a73677`. See [current publishers](#current-publishers) before updating either machine. Earlier dated instructions document retired configurations.
+
+For frontend rollback use the guarded command above. To suspend publication, move the local publisher config outside its directory and restart the same service. Keep the last sanitized feeds in place. Restore the saved service bundle and matching migration files together if required. Preserve new observations and keep the private pre-migration database backup separate. Never republish the old unredacted exports or reactivate the legacy jobs.
+
 ## Dashboard published December 12, 2026
 
-The current frontend is `worklog-e900da990eac` from `705ee93`. The guarded publisher verified 16 changed files and 28 HTTP checks. Its private recovery tag is `worklog--20261213T053823Z-513bd507`. Use the frontend rollback command above only for the static assets. It leaves the live feeds, ledger and collectors in place.
+The December 12 frontend was `worklog-e900da990eac` from `705ee93`. The guarded publisher verified 16 changed files and 28 HTTP checks. Its private recovery tag is `worklog--20261213T053823Z-513bd507`. Use the frontend rollback command above only for the static assets. It leaves the live feeds, ledger and collectors in place.
 
-The Mac runs `caf2609` with migration 0003 and the corresponding activity publisher. The retained private backup includes the pre-migration ledger, runtime, migration files, launch agents and publisher. For a runtime rollback restore the prior service bundle, migration directory and publisher together, restart the one service and check health. Preserve newer observations and the additive table. Keep the ledger backup for recovery. Windows has yet to verify daily and project rows.
+The Mac ran `caf2609` with migration 0003 and the corresponding activity publisher. The retained private backup includes the pre-migration ledger, runtime, migration files, launch agents and publisher. For a runtime rollback restore the prior service bundle, migration directory and publisher together, restart the one service and check health. Preserve newer observations and the additive table. Keep the ledger backup for recovery. Windows has yet to verify daily and project rows.
 
 [Release checks and measurements](docs/dashboard-build-plan.md#release-record) · [Field definitions](docs/data-contract.md#project-and-allowance-observations) · [Windows follow-up](docs/handoff.md#next-session-priority)
 
@@ -36,9 +42,9 @@ Evidence outside Git: `mobile-pass-overview.jpg` and `mobile-pass-charts.jpg` in
 
 Current production is `worklog-usage-20261129-01`. Usage remaining now works on the website, superseding the unavailable-only notes in earlier release records. At verification the official default Codex bucket reported **95% weekly remaining**, resetting December 1 at 4:45 PM Denver time. Only the returned weekly window was shown; no five-hour window was assumed.
 
-The primary publisher now reads the existing local `/api/snapshot` route and projects only observation time and numeric windows (remaining percent, duration, reset time) into optional `activity.json.usageRemaining`. It exports no account identifiers, plan, credits, credentials, or lifetime usage facts. The service, app, collectors, ledger, and additional-device feed remain unchanged. Missing/failed/old account reports do not block activity publishing. Windows at/past reset and reports at least 35 minutes old are unavailable; zero remains zero. The browser revalidates every minute and refreshes the allowance from the feed every five minutes while visible and on tab return. [Projection contract](docs/data-contract.md#public-usage-remaining)
+The November 29 publisher read the existing local `/api/snapshot` route and projects only observation time and numeric windows (remaining percent, duration, reset time) into optional `activity.json.usageRemaining`. It exports no account identifiers, plan, credits, credentials, or lifetime usage facts. The service, app, collectors, ledger, and additional-device feed remain unchanged. Missing/failed/old account reports do not block activity publishing. Windows at/past reset and reports at least 35 minutes old are unavailable; zero remains zero. The browser revalidates every minute and refreshes the allowance from the feed every five minutes while visible and on tab return. [Projection contract](docs/data-contract.md#public-usage-remaining)
 
-The existing Mac publisher label/schedule is retained (15 minutes). Its script now runs from a durable copy outside Dropbox at `~/.agent-dashboard/website-publisher/publish-activity.py`; refresh this copy deliberately when changing the publisher. Its original LaunchAgent was backed up before the path change. The first scheduled run completed with exit code 0, and both foreground and scheduled published feeds contained the current allowlisted allowance. Website operations records the backup and exact rollback. No service restart or native app change was required.
+At this release the Mac retained a 15-minute schedule. The December 13 service upgrade retired it. Its script now runs from a durable copy outside Dropbox at `~/.agent-dashboard/website-publisher/publish-activity.py`; refresh this copy deliberately when changing the publisher. Its original LaunchAgent was backed up before the path change. The first scheduled run completed with exit code 0, and both foreground and scheduled published feeds contained the current allowlisted allowance. Website operations records the backup and exact rollback. No service restart or native app change was required.
 
 Validation: workspace tests, typecheck/build, diff checks, Python compilation, and link-preview checks passed. New tests cover exported field allowlisting, unavailable account reads preserving activity publishing, stale/future/expired/malformed data, real zero/full allowances, unknown/ambiguous buckets, and labels from actual window durations. Local and live browser checks verified the 95% gauge and reset time, usage unchanged by date-range selection, retained charts, and 390 px without horizontal overflow. Four installed hashes and five public asset/content checks passed. Evidence: `usage-desktop.jpg` and `usage-mobile.jpg` in the existing outside-Git evidence directory. Messages-client preview rendering was not tested.
 
@@ -81,13 +87,13 @@ Worklog counts each top-level Codex session or spawned subagent once per reporti
 
 ## Daily tokens first
 
-The daily view uses per-device `tokenDays`. Select a heatmap date or use the previous day, Today and next day controls. Expand the week for a Monday-based subtotal through the last elapsed day. The overview, trend, explorer and CSV use the same daily data. When Windows supplies only monthly totals, its figures are excluded from daily sums and the combined counts remain partial. The last 24 hours and official usage remaining have separate sources and time boundaries.
+With all projects and devices selected, calendar totals use the provider’s dates. All uses the reported lifetime value. Device and project scopes use local evidence. Rolling 24-hour windows require timestamped activity. The daily chart, table and CSV identify their source. Missing Windows days leave local totals partial.
 
 For Windows, update both the service and activity publisher in the retained runtime checkout when the machine is available. Check the ledger, local API, published device feed and combined dashboard for the same closed date. [Daily token data contract](docs/data-contract.md#daily-observed-token-evidence) · [Project handoff](docs/handoff.md#next-session-priority)
 
 ## Build and publish
 
-1. Run `pnpm --filter @agent-dashboard/website build`. Publish only `index.html`, `styles.css`, `activity.js`, `week-recap.js`, `plot-scrollbar.js`, `date-ranges.js`, `today-range.js`, `github-history.js`, `heatmap-metrics.js`, `metric-explorer.js`, `metric-series.js`, `metric-explorer.css`, `jimmyweber-skull.svg`, and `preview.png` from `apps/website/dist` to the site's `/worklog/` directory.
+1. Use the [guarded frontend publisher](#current-frontend-publisher) for the current static file list.
 2. Run the local Worklog service and allow its GitHub and Codex syncs to finish. The loopback endpoint `GET /api/website` produces the public data feed.
 3. The primary publisher runs `python3 apps/website/publish-activity.py SSH_ALIAS ABSOLUTE_WEB_DIRECTORY`. An additional device passes `--device DEVICE-SLUG`. The static frontend reads `activity.json` and `codex-devices.json` alongside `index.html`.
 
@@ -101,7 +107,7 @@ pnpm --filter @agent-dashboard/website preview
 
 Open [Worklog on localhost](http://127.0.0.1:4177/worklog/). The preview builds the public frontend, serves it on loopback, and fetches both published feeds from JimmyWeber.com on demand. A visible preview tab checks for new reports every minute and reloads when either feed changes. For offline testing, serve the built files under `/worklog/` with schema-version-1 fixture feeds alongside them. Keep fixtures outside the static release file list.
 
-The data export carries repository names, commit subjects, and GitHub commit links, including activity from private repositories, and aggregate counts. GitHub handles repository access when visitors follow a commit link. The export excludes Codex session identifiers and account identifiers, commit bodies, and credentials. The primary publisher adds only the optional allowlisted usage-remaining windows documented above. Keep the export, database, and SSH config out of Git. The host serves static files and Worklog's collectors run locally.
+Only confirmed public repositories have names, commit subjects and links. Other Git activity uses anonymous labels. Public account figures include token totals, daily counts, peak, streaks and allowance windows. Keep identifiers, pairing details, local exports, the database and SSH configuration out of Git. [Public activity contract](docs/data-contract.md#public-activity-feeds)
 
 ## Date range picker
 
@@ -131,38 +137,30 @@ At the November 18 closing check, Windows had resumed with its existing single s
 
 ## Current publishers
 
-- **MacBook Pro, primary.** `com.jimmyweber.worklog-service` starts the service at login. `com.jimmyweber.worklog-publish` writes `activity.json` every 15 minutes while the service is reachable. To restart the service after building, run `launchctl kickstart -k "gui/$(id -u)/com.jimmyweber.worklog-service"`. To stop publishing, unload `com.jimmyweber.worklog-publish` with `launchctl bootout` and move its plist out of `~/Library/LaunchAgents/`.
-- **Windows PC, `windows-pc`.** Worklog starts at Windows sign-in. The current-user Task Scheduler job `Worklog Website Publisher (windows-pc)` runs at sign-in and every five minutes while signed in. Its script and working directory use `%LOCALAPPDATA%\WorklogPreviews\windows-all-source-20261117`, the same durable checkout as the running Windows service, built at `fc347c3`. It writes that device's entry in `codex-devices.json`. To confirm the scheduler run, use `Get-ScheduledTaskInfo -TaskName 'Worklog Website Publisher (windows-pc)'` and check `LastTaskResult` is `0`. Then confirm the corresponding source times on the site after the local collectors and publisher have both run. [Windows rollout and recovery record](apps/windows/README.md#rolling-24-hour-publisher-update-on-november-17-2026)
+The MacBook Pro is the primary publisher. The December 13 upgrade retired its separate publish LaunchAgent. Windows still needs the [publisher upgrade](#windows-publisher-registration). Its December 10 report remains available. Confirm current per-source times in [Data status](https://www.jimmyweber.com/worklog/#sync-title).
 
-At the November 17 Today release verification, both machines supplied four aligned 24-hour observations and timestamped Git events. Windows was the only additional device in the live feed. Reports continue to change independently of static releases; refer to the table for current operating status. [Live Sync status](https://www.jimmyweber.com/worklog/#sync-title)
+Each enrolled machine runs one service at `127.0.0.1:4317` with its own default ledger and the same reporting timezone. Install the current `apps/website/publish-activity.py` and a private `config.json` in `~/.agent-dashboard/website-publisher/`. The JSON object takes `host` (an existing noninteractive SSH alias with a verified host key) and `directory` (absolute remote web directory). Add `device` only on additional computers. Use a unique stable slug. Keep authentication local. Restart the existing service to load changes. On the primary Mac use `launchctl kickstart -k "gui/$(id -u)/com.jimmyweber.worklog-service"`.
 
-The closing read-only check on November 18 at 08:09 Denver found a healthy Windows service and successful scheduled publisher. The primary feed was last generated at 05:20 Denver and Windows at 08:06, leaving no exact overlap between their four-window sets. Check the Mac primary service and publisher from that machine next session; retain freshness and unavailable/partial reporting until matching reports resume. This is a reporting-state issue, not an unpublished frontend change.
+Successful and partial sync events trigger one coalesced publisher with two bounded retries. A later sync retries missed work. SSH exchanges hashes and missing blocks under a remote lock. The host installs validated files atomically and rejects older reports. The browser revalidates both feeds each visible minute, on return and on reconnect. It keeps the last verified data if a refresh fails.
 
-Keep one primary publisher for `activity.json`. Give each additional machine a unique, stable slug and the same reporting timezone (`America/Denver` for this site). Offline machines retain their last published data. The dashboard adds daily agents, subagents and observed token subtotals across recording devices. Keep Codex session stores and SQLite ledgers local to each machine so copied records cannot count twice.
+The primary establishes a private comparison digest in `~/.worklog-account-binding` outside the web root with mode `0600`. A secondary can advance shared account figures only with a matching signed-in personal account and a newer observation. Check the account time separately from Mac collection times. Only the primary contributes allowance history. No device can refresh another device’s local session data.
 
-The Sync status table shows each machine’s last successful GitHub commit, GitHub push, and Codex reports in the reporting timezone. Each source becomes stale at 35 minutes, allowing time for the regular collection and publishing intervals. Sources without a usable timestamp show Unavailable. The site evaluates freshness each time the dashboard loads.
-
-GitHub history combines the published ledgers. Commits count once per repository and SHA. Identified pushes count once per GitHub repository activity ID, preserving distinct pushes on the same day. The publisher hashes repository and push IDs from the existing local monthly history API before upload. For older push records without a matching ID, the dashboard preserves the largest reported count per repository and day as a lower bound. GitHub push history remains partial.
+The host serves `codex-devices.json` through a relative link to `codex-devices-v2.json`. This blocks the old uploader from restoring private Git details. Keep the link in place. On a new host verify link support before enabling `--guard-legacy-devices` with the primary publisher. Use `--unguard-legacy-devices` only if all legacy writers are disabled and a regular sanitized file is required for rollback.
 
 ## Windows publisher registration
 
-On Windows, enable **Start with Windows** from the tray settings, then run this from the checkout with Python 3.8+ and an existing noninteractive SSH alias with a verified host key:
+Follow the [Windows migration checks](apps/windows/README.md#website-publishing) with the upgraded service running. From that checkout use the existing verified SSH alias and device slug.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File apps/windows/scripts/register-website-publisher.ps1 `
   -SshAlias SSH_ALIAS -WebDirectory ABSOLUTE_WEB_DIRECTORY -Device windows-pc
 ```
 
-Registration verifies an initial upload before creating the scheduled task. Reuse the same slug when updating a machine's publisher.
+Registration tests the initial upload, installs the publisher and disables the matching legacy task if present. Restart the service and verify a subsequent sync reaches the site.
 
 ## Mac mini enrollment
 
-The Mac mini had no feed at the session close. When it is ready:
-
-1. Set up the [macOS source build](README.md#macos) on the Mini. Authenticate GitHub and Codex for that user, use `America/Denver`, and start one local Worklog service. Enable the packaged app's login item or use the existing macOS service launch-agent pattern. Check `http://127.0.0.1:4317/health` and let local GitHub and Codex collection finish. Local Codex reporting requires observed activity on that device.
-2. Configure Python 3.8+ and the existing noninteractive SSH connection with a verified host key. From the checkout, run `python3 apps/website/publish-activity.py SSH_ALIAS ABSOLUTE_WEB_DIRECTORY --device mac-mini` using the site's configured alias and directory. Keep credentials and machine-specific connection settings in local configuration.
-3. Add a per-user LaunchAgent in `~/Library/LaunchAgents/` with a distinct label such as `com.jimmyweber.worklog-publish-mac-mini`, `RunAtLoad` enabled, and `StartInterval` set to 900 seconds. Its `ProgramArguments` should contain the absolute Python path, absolute path to `publish-activity.py`, SSH alias, absolute remote web directory, `--device`, and `mac-mini` as separate entries. Validate the plist with `plutil -lint` and load it with `launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.jimmyweber.worklog-publish-mac-mini.plist"` if using that label.
-4. Open [Sync status](https://www.jimmyweber.com/worklog/#sync-title) and verify the **Mac mini** row alongside the MacBook Pro and Windows PC. After the next scheduled run, reload the site and confirm the Mini's report times advance. Check that a commit visible on two devices appears once in History.
+No Mini is enrolled. If added, use the [macOS build](README.md#macos), its own GitHub and Codex logins and ledger, Denver reporting time and the same service configuration above. First test `/usr/bin/python3 apps/website/publish-activity.py SSH_ALIAS ABSOLUTE_WEB_DIRECTORY --device mac-mini`. Then install the publisher with `device` set to `mac-mini` and restart that service. Verify the new device row, shared Git deduplication and independent collection times. No extra LaunchAgent is needed.
 
 ## Release history
 

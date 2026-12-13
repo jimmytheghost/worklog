@@ -20,7 +20,7 @@ There is no fleet of background agents. The packaged app starts one production s
 ## Runtime
 
 - The service binds to `127.0.0.1:4317` by default.
-- SQLite at `~/.agent-dashboard/agent-dashboard.sqlite` holds the local evidence and cached readings used by today's service. GitHub and Codex remain authoritative for the values they provide. The [proposed source selection and retention rules](dashboard-build-plan.md#which-source-answers-each-question) describe the next version.
+- SQLite at `~/.agent-dashboard/agent-dashboard.sqlite` holds the local evidence and cached readings used by today's service. GitHub and Codex remain authoritative for the values they provide. See [source selection and retention](dashboard-build-plan.md#which-source-answers-each-question).
 - The API offers server-sent refresh notifications. Windows polls snapshots on open and every 30 seconds, switching to two-second polling while collectors are running.
 - Both native apps cache the last successful snapshot so reopening remains useful during a transient service failure. Windows caches only decoded display fields at `%LOCALAPPDATA%\Worklog\snapshot.json` and leaves selected-range totals unavailable until the service responds.
 - The macOS app has no Dock icon; Windows uses a tray icon and a flyout that hides on focus loss. Both start or reuse the local service from the checkout recorded at package time, and both leave the service running when quit.
@@ -36,11 +36,11 @@ GitHub + Codex app-server + local Codex metadata
               |
     privacy allowlist + normalization
               |
-       append-only SQLite ledger
+       SQLite history and replaceable snapshots
               |
               +-- loopback API --> macOS / Windows
               |
-              +-- website projection --> scheduled SSH publisher --> static feeds --> public Worklog
+              +-- website projection --> SSH publisher on sync --> static feeds --> public Worklog
 ```
 
 Prompts, responses, terminal commands, tool output, diffs, repository contents, credentials, and commit bodies do not cross the privacy boundary. A commit's first-line subject and canonical GitHub link are allowed because they make the work ledger understandable.
@@ -56,6 +56,7 @@ The service owns configuration, migrations, collectors, scheduling, aggregation,
 | `GET /api/summary?period=…` | Day, rolling week, month, year, or all-time totals and recent work |
 | `GET /api/history?month=YYYY-MM` | Complete monthly work-history rows plus daily observed agent counts |
 | `GET /api/website` | Allowlisted public projection for the static site's activity feed |
+| `GET /api/website/account-binding` | Local pairing proof for the publisher only. Never include it in public feeds. |
 | `GET /api/events` | Live server-sent update stream |
 | `POST /api/sync` | Refresh all enabled collectors |
 | `POST /api/sync/github` | Refresh GitHub only |
@@ -77,10 +78,10 @@ Closing the service explicitly closes active event streams, so relaunches do not
 
 - Starts `codex app-server --stdio` on demand and reads account, rate-limit, banked-reset, and usage facts through its supported JSON-RPC surface.
 - Reuses the Codex CLI's sign-in state; Worklog neither requests nor stores account credentials or email addresses.
-- Keeps the latest successful account snapshot per source, including provider daily token buckets when supplied. The website currently shows local observed token totals. A separate table retains numeric allowance samples and reset times for the timeline.
+- Keeps the latest successful account snapshot per source, including provider daily token buckets when supplied. The website uses the account series for unfiltered dates and switches to local observations for project, device and rolling 24-hour requests. A separate table retains numeric allowance samples and reset times for the timeline.
 - Reads known local sources in place and stores only an explicit metadata allowlist.
 - Hashes workspace identities and resolves them to repositories when possible.
-- Stores lifecycle/model metadata and the latest cumulative observed token counters.
+- Stores lifecycle and model metadata, minute evidence and changed thread counter baselines. [Migration 0004](../packages/storage/drizzle/0004_thread_counters.sql) adds thread deltas and an end time for runs of unchanged allowance readings.
 - Records activity observations from allowlisted turn, token, and session metadata. The read model deduplicates each top-level session or spawned subagent per reporting date.
 - Treats missing counters as unknown and labels this unsupported local format experimental and partial.
 - Does not claim that locally observed tokens equal OpenAI billing or credit balances.
@@ -91,14 +92,16 @@ The macOS popover shows account usage, range totals, recent work, and a grayscal
 
 The Windows flyout uses a 360-unit charcoal/mint design shared with Tipoff. Six account facts use small inline pairs in two columns. Local tokens, commits, pushes, active days, and projects share a row, with agent and subagent range totals below. Its All (the default), Commit, Push, and Both heatmap modes use the nullable `heatmapDays` projection, with a Git-calendar fallback for older snapshots. Selected-day details show all four separate counts; individual Agents and Subagents modes remain pending. The gear page holds startup registration and explains local tokens and partial push and agent coverage. Windows uses an opt-in current-user Run registry entry and a session mutex for a single tray instance. [Windows heatmap handoff](windows-heatmap-handoff.md)
 
-The loopback monthly history API provides the complete archive for its ledger, with GitHub commit links where available and daily Codex activity. The public frontend merges the published GitHub events before calculating totals, heatmaps, and project history. It adds Codex aggregates across recording devices and displays the timestamp of each machine's last reported commit, push, and Codex collection. The public feeds carry repository names, commit subjects and links, opaque GitHub deduplication keys, and aggregate Codex usage. [Website handoff](../WEBSITE-HANDOFF.md)
+The loopback monthly history API provides the complete archive for its ledger, with GitHub commit links where available and daily Codex activity. The public frontend merges the published GitHub events before calculating totals, heatmaps, and project history. It adds only local observations across recording devices and displays the timestamp of each machine's last reported commit, push, and Codex collection. Only confirmed public Git projects carry names, subjects and links. Other projects retain opaque keys and anonymous activity. [Website handoff](../WEBSITE-HANDOFF.md)
 
 The public palette switch runs in the browser and stores only the palette name under `worklog.palette` in local storage. Selection works for the current page when storage is unavailable. The palette and heatmap intensity are display settings with no effect on the activity feeds or totals.
 
-The website's Today preset follows the reporting calendar. The explorer’s 24H view uses the latest exact 24-hour interval shared by enrolled devices. Each machine publishes four overlapping observations ending at aligned UTC quarter hours. The frontend filters timestamped Git events and uses Codex aggregates from the matching interval, preserving unavailable, partial, and stale states. Calendar ranges use observed daily tokens when available. Legacy monthly totals cannot fill daily gaps. Native Day remains a calendar-day range. The metric explorer and CSV follow the selected public range without changing the 90-day heatmap. [Today contract](../WEBSITE-HANDOFF.md#today)
+The website's Today preset follows the reporting calendar. The explorer’s 24H view uses the latest exact 24-hour interval shared by enrolled devices. Each machine publishes four overlapping observations ending at aligned UTC quarter hours. The frontend filters timestamped Git events and uses Codex aggregates from the matching interval, preserving unavailable, partial, and stale states. Unfiltered calendar ranges use provider day labels when supplied. Legacy monthly totals cannot fill daily gaps. Native Day remains a calendar-day range. The metric explorer and CSV follow the selected public range without changing the 90-day heatmap. [Today contract](../WEBSITE-HANDOFF.md#today)
 
 ## Reliability and security
 
+- Only an enrolled service using the default loopback address, port and ledger loads the publisher. Startup and normal refreshes supply the sync events. The service coalesces successful or partial results for 1.8 seconds and retries failures twice before awaiting another sync. There is no separate publishing schedule.
+- A paired device can refresh the shared account figures using a newer reading while the primary sleeps. The host compares a purpose-specific digest outside the web root. Account observations and machine reports have independent timestamps. [Enrollment and recovery](../WEBSITE-HANDOFF.md#current-publishers)
 - The local API binds to loopback by default. Each publisher reads the local API and writes its allowlisted public JSON through SSH. Additional-device writes use a lock and atomic replacement, so concurrent publishers preserve one another's entries.
 - The ledger and caches stay local. Worklog uses no telemetry or cloud database.
 - Read-only source adapters and idempotent synchronization.
