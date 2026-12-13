@@ -24,6 +24,10 @@ test("isolated preview uses only local feeds and preserves missing devices", asy
     assert.equal((await fetch(base + "codex-devices.json")).status, 404);
     assert.equal((await fetch(base + "activity.json", { method: "HEAD" })).status, 200);
     assert.equal((await fetch(base)).status, 200);
+    const font = await fetch(base + "roboto-mono-latin.woff2");
+    assert.equal(font.headers.get("content-type"), "font/woff2");
+    assert.equal(Buffer.from(await font.arrayBuffer()).toString("ascii", 0, 4), "wOF2");
+    assert.match(await (await fetch(base + "roboto-mono-license.txt")).text(), /SIL OPEN FONT LICENSE/);
     assert.equal((await fetch(base + "ledger.sqlite")).status, 404);
   } finally {
     child.kill();

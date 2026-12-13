@@ -1,3 +1,11 @@
+/* @fontsource-variable/roboto-mono 5.3.1, SIL OFL 1.1 (roboto-mono-license.txt) */
+@font-face {
+  font-family: "Roboto Mono";
+  src: url("./roboto-mono-latin.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+}
+
 .overview {
   --panel: color-mix(in srgb, var(--canvas) 38%, #0a1017);
   --divider: #b6d2e01c;
@@ -7,7 +15,8 @@
   border: 1px solid #b6d2e02b;
   border-radius: 20px;
   background: radial-gradient(80% 120% at 0 0, color-mix(in srgb, var(--accent) 5%, transparent), transparent 72%), var(--panel);
-  font: 500 .85rem/1.4 system-ui, sans-serif;
+  --overview-mono: "Roboto Mono", var(--mono);
+  font: 450 .8125rem/1.4 var(--overview-mono);
   font-variant-numeric: tabular-nums;
   margin-bottom: 20px;
 }
@@ -121,10 +130,10 @@
   background: var(--series);
   box-shadow: 0 0 9px color-mix(in srgb, var(--series) 40%, transparent);
 }
-.overview-tabs strong { font-size: clamp(1.5rem, 2.4vw, 2rem); font-weight: 575; letter-spacing: -.04em; color: #f3f7fc; line-height: 1.17; }
+.overview-tabs strong { font-family: system-ui, sans-serif; font-size: clamp(1.5rem, 2.4vw, 2rem); font-weight: 575; letter-spacing: -.04em; color: #f3f7fc; line-height: 1.17; }
 .overview-tabs [aria-selected="true"] strong { color: var(--series); }
 .overview-tabs small { font-size: .75rem; letter-spacing: normal; color: var(--soft); }
-#active-days small { margin-left: 6px; font-weight: 500; }
+#active-days small { font-family: var(--overview-mono); margin-left: 6px; font-weight: 500; }
 .overview sup { font-size: .8rem; vertical-align: top; margin-inline-start: .2em; color: var(--soft); }
 .overview-tools { margin: 12px var(--gutter) 0; gap: 0; }
 #overview-unit { color: #d3dee6; }
@@ -140,7 +149,7 @@
 #overview-help { color: var(--soft); padding: 6px var(--gutter); max-width: 90ch; }
 .overview-plot { position: relative; margin: 0 var(--gutter) 20px; }
 .overview-svg { display: block; width: 100%; height: clamp(265px, 23vw, 325px); touch-action: pan-y; cursor: crosshair; }
-.overview-svg text { font: 500 12px system-ui; fill: var(--soft); }
+.overview-svg text { font-size: 12px; fill: var(--soft); }
 .overview-grid { stroke: #b6d2e023; stroke-dasharray: 3 5; }
 .overview-columns rect { fill: url(#overview-fill); }
 .overview-columns line { stroke: var(--series); stroke-width: 2; }
@@ -190,8 +199,9 @@
   @keyframes overview-reveal { from { opacity: .2; clip-path: inset(0 90% 0 0); } to { opacity: 1; clip-path: inset(0); } }
 }
 @media (min-width: 791px) and (max-width: 1150px) {
-  .overview-tabs { grid-template-columns: 1.18fr 1fr 1fr 1fr 1.42fr .95fr 1.12fr; font-size: .78rem; }
+  .overview-tabs { grid-template-columns: 1.32fr .96fr .96fr .96fr 1.46fr .88fr 1.13fr; font-size: .78rem; }
   .overview-tabs button { padding-inline: 10px 2px; }
+  #active-days small { margin-left: 4px; }
 }
 @media (max-width: 1000px) {
   .overview { --gutter: 16px; }
@@ -206,7 +216,7 @@
   .month-picker { grid-area: 1 / 2; }
   .month-picker select { max-width: 100%; }
   .range-presets { grid-column: 1 / -1; }
-  .range-presets button { padding: 0; flex: 1; min-height: 44px; white-space: nowrap; }
+  .range-presets button { padding: 0; flex: 1 0 auto; min-height: 44px; white-space: nowrap; }
   .overview .field select, .overview-tools button, .overview .scope-clear { min-height: 44px; }
   .overview-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .overview-tabs button { padding: 10px var(--gutter); gap: 2px; }
@@ -233,7 +243,7 @@
   .overview-stale { display: block; margin: 3px 0 0; }
   .range-caption { grid-column: 1 / -1; font-size: .75rem; }
   .custom-range .field { width: 100%; justify-content: space-between; }
-  .overview-tabs { grid-template-columns: 1.28fr 1fr 1.04fr; }
+  .overview-tabs { grid-template-columns: 1.44fr .96fr 1.08fr; }
   .overview-tabs button { padding-inline: 8px 2px; }
   .overview-tabs button:first-child { padding-right: 12px; }
   .overview-tabs small { font-size: .7rem; }
@@ -251,4 +261,11 @@
   .usage-window { display: grid; grid-template-columns: auto auto minmax(55px, 1fr); }
   .usage-window time { grid-column: 1 / -1; }
   .usage-window meter { width: 100%; }
+}
+
+@media (max-width: 370px) {
+  .overview { font-size: .72rem; }
+  .scope-controls select { padding-inline: 5px 18px; letter-spacing: -.02em; }
+  .overview-tabs .overview-label { gap: 4px; letter-spacing: -.025em; }
+  .overview-tabs button { padding-left: 6px; }
 }
