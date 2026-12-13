@@ -1,6 +1,6 @@
 import { watchFeeds } from "./feed-refresh.js?v=1";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
-import { renderAI, addProjectAI } from "./ai-view.js?v=2";
+import { renderAI, addProjectAI } from "./ai-view.js?v=3";
 import { renderDevices } from "./device-view.js?v=3";
 import { initializeGtaReport } from "./gta-report.js?v=6";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
@@ -554,7 +554,7 @@ async function showDashboard() {
     currentSelection = selected;
     historyView.render(selected, refresh);
     renderAI(document.querySelector("#ai-usage"), {
-      days:selected.days, usageHistory:data.usageHistory, bounds, timeZone:data.timeZone, onDay:openDay, rolling:isToday, account:official, all:selection === "all",
+      days:selected.days, usageHistory:data.usageHistory, bounds, timeZone:data.timeZone, onDay:openDay, refresh, rolling:isToday, account:official, all:selection === "all",
     });
     renderDevices(document.querySelector("#devices"), {
       sources:full.sources, bounds, project:projectFilter.value, timeZone:data.timeZone, rolling:isToday,
@@ -633,9 +633,6 @@ async function showDashboard() {
     const openProjects = new Set([...projectsContainer.querySelectorAll("details[open]")].map(el => el.dataset.project));
     const project = focused.closest(".project")?.dataset.project;
     const draft = !custom.hidden && [startInput.value, endInput.value];
-    const windowLength = document.querySelector(".ai-allowance select")?.value;
-    const slider = document.querySelector(".ai-window-plot input");
-    const reading = slider && slider.value !== slider.max ? slider.value : null;
 
     data = next;
     devices = companions;
@@ -653,16 +650,6 @@ async function showDashboard() {
       [startInput.value, endInput.value] = draft;
       custom.hidden = false;
       document.querySelector('[data-period="custom"]').setAttribute("aria-expanded", "true");
-    }
-    const duration = document.querySelector(".ai-allowance select");
-    if (duration && windowLength && [...duration.options].some(o => o.value === windowLength)) {
-      duration.value = windowLength;
-      duration.onchange();
-    }
-    const picker = document.querySelector(".ai-window-plot input");
-    if (picker && reading !== null) {
-      picker.value = reading;
-      picker.oninput();
     }
     let replacement;
     for (const item of projectsContainer.querySelectorAll("details")) {

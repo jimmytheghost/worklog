@@ -1,9 +1,43 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allowanceSeries, dailyStats, projectStats } from "../src/ai-view.js";
+import { allowanceSeries, dailyStats, projectStats, usageTracks } from "../src/ai-view.js";
 
 const range = { start: "2026-12-01", end: "2026-12-04" };
 const zone = "America/Denver";
+
+test("daily tracks align legacy token gaps with measured agent zeroes and missing dates", () => {
+  const empty = usageTracks([], range, "day");
+  assert.deepEqual(empty.tokens.map(p => p.value), [null, null, null, null]);
+  const tracks = usageTracks([{ date: range.start, agents: 0, subagents: 2 }], range, "day");
+  for (const key of ["tokens", "agents", "subagents"]) {
+    assert.deepEqual(tracks[key].map(p => p.date), ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]);
+  }
+  assert.deepEqual(tracks.tokens.map(p => p.value), [null, null, null, null]);
+  assert.deepEqual(tracks.agents.map(p => p.value), [0, null, null, null]);
+  assert.deepEqual(tracks.subagents.map(p => p.value), [2, null, null, null]);
+});
+
+test("weekly and monthly tracks clip to the same selection and retain each metric's coverage", () => {
+  const bounds = { start: "2026-11-28", end: "2026-12-01" };
+  const days = [
+    { date: "2026-11-27", tokens: 99, tokensKnowledge: "complete" },
+    { date: "2026-11-28", tokens: 0, tokensKnowledge: "complete", agents: 1 },
+    { date: "2026-11-30", tokens: 8, tokensKnowledge: "complete", agents: 2, staleMetrics: ["agents"] },
+    { date: "2026-12-01", tokens: 4, tokensKnowledge: "partial", agents: 3, subagents: 1 },
+    { date: "2026-12-02", tokens: 99, tokensKnowledge: "complete" },
+  ];
+  const week = usageTracks(days, bounds, "week");
+  const month = usageTracks(days, bounds, "month");
+  for (const key of ["tokens", "agents", "subagents"]) {
+    const intervals = points => points.map(p => [p.date, p.endDate]);
+    assert.deepEqual(intervals(week[key]), [[bounds.start, "2026-11-29"], ["2026-11-30", bounds.end]]);
+    assert.deepEqual(intervals(month[key]), [[bounds.start, "2026-11-30"], [bounds.end, bounds.end]]);
+  }
+  assert.deepEqual(week.tokens.map(p => [p.value, p.partial, !!p.stale]), [[0, true, false], [12, true, false]]);
+  assert.deepEqual(week.agents.map(p => [p.value, p.partial, !!p.stale]), [[1, true, false], [5, false, true]]);
+  assert.deepEqual(week.subagents.map(p => p.value), [null, 1]);
+  assert.deepEqual(month.tokens.map(p => p.value), [8, 4]);
+});
 
 test("daily summaries retain measured zero, gaps, partial and stale, with the same denominator as the chart", () => {
   const rows = [
