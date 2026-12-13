@@ -1,7 +1,8 @@
 import { createReadStream } from "node:fs";
-import { open } from "node:fs/promises";
+import { open, type FileHandle } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { createZstdDecompress } from "node:zlib";
 
 import type { CodexSessionStatus, CumulativeTokenObservation, RolloutMetadata, TokenBucket } from "./types.js";
@@ -74,7 +75,9 @@ function normalizedTerminalStatus(value: string): CodexSessionStatus | undefined
 
 // Node can finish a truncated Zstandard stream without an error. Codex writes
 // a single frame with a declared content size. Reject unverifiable prefixes.
-function frameSize(header: Buffer): number {
+async function frameSize(file: FileHandle, compressed: number): Promise<number> {
+  const { buffer, bytesRead } = await file.read(Buffer.alloc(18), 0, 18, 0);
+  const header = buffer.subarray(0, bytesRead);
   if (header.readUInt32LE(0) !== 0xfd2fb528) throw new Error("Invalid Zstandard frame");
   const descriptor = header.readUInt8(4);
   // The frame header has an optional window descriptor, optional dictionary
@@ -84,6 +87,19 @@ function frameSize(header: Buffer): number {
   if (!width) throw new Error("Missing Zstandard content size");
   const dictionaryBytes = [0, 1, 2, 4][descriptor & 3]!;
   const offset = (singleSegment ? 5 : 6) + dictionaryBytes;
+  // A decoder can produce every output byte even if the final checksum
+  // is missing. Walk only block headers to verify the exact frame boundary.
+  let position = offset + width;
+  const block = Buffer.alloc(3);
+  while (true) {
+    if ((await file.read(block, 0, 3, position)).bytesRead !== 3) throw new Error("Missing block");
+    const bits = block.readUIntLE(0, 3);
+    const type = (bits >> 1) & 3;
+    if (type === 3) throw new Error("Reserved block type");
+    position += 3 + (type === 1 ? 1 : bits >> 3);
+    if (bits & 1) break;
+  }
+  if (position + (descriptor & 4 ? 4 : 0) !== compressed) throw new Error("Invalid frame boundary");
   if (width === 8) return Number(header.readBigUInt64LE(offset));
   return header.readUIntLE(offset, width) + (width === 2 ? 256 : 0);
 }
@@ -94,14 +110,16 @@ export async function readRolloutMetadata(filename: string, sessionId: string, s
   }
   const file = await open(filename, "r");
   try {
-    const { buffer, bytesRead } = await file.read(Buffer.alloc(18), 0, 18, 0);
-    const expected = frameSize(buffer.subarray(0, bytesRead));
     const compressed = (await file.stat()).size;
+    const expected = await frameSize(file, compressed);
     const decoder = createZstdDecompress();
-    const input = file.createReadStream({ start: 0 }).compose(decoder);
     let decoded = 0;
-    input.on("data", (chunk: Buffer) => { decoded += chunk.length; });
-    const metadata = await parseRollout(input, sessionId, startedAt, true);
+    decoder.on("data", (chunk: Buffer) => { decoded += chunk.length; });
+    // Observe both stream errors and parser errors, including late decoder failures.
+    const [metadata] = await Promise.all([
+      parseRollout(decoder, sessionId, startedAt, true),
+      pipeline(file.createReadStream({ start: 0 }), decoder),
+    ]);
     if (decoded !== expected || decoder.bytesWritten !== compressed) throw new Error("Incomplete Zstandard frame");
     return metadata;
   } finally {

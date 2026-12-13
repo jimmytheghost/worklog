@@ -83,6 +83,7 @@ function openReadonly(filename: string): BetterSqlite3.Database {
 interface ThreadRow {
   id: unknown;
   rollout_path: unknown;
+  archived: unknown;
   created_at: unknown;
   updated_at: unknown;
   cwd: unknown;
@@ -113,6 +114,7 @@ function readThreads(database: BetterSqlite3.Database, schema: SourceSchemaDescr
     ? "CASE WHEN json_valid(source) THEN json_extract(source, '$.subagent.thread_spawn.parent_thread_id') END"
     : "NULL";
   const sql = `SELECT id, ${optionalColumn(threadColumns, "rollout_path")}, created_at, updated_at, cwd,
+    ${optionalColumn(threadColumns, "archived")},
     ${optionalColumn(threadColumns, "model")},
     ${optionalColumn(threadColumns, "git_origin_url")},
     ${optionalColumn(threadColumns, "tokens_used")},
@@ -143,6 +145,7 @@ function readThreads(database: BetterSqlite3.Database, schema: SourceSchemaDescr
     return {
       id: row.id,
       ...(typeof row.rollout_path === "string" && row.rollout_path ? { rolloutPath: row.rollout_path } : {}),
+      ...(row.archived === 1 ? { archived: true as const } : {}),
       createdAt: instantFromEpoch(row.created_at, row.created_at_ms),
       updatedAt: instantFromEpoch(row.updated_at, row.updated_at_ms),
       workspaceIdentityHash: workspaceIdentityHash(row.cwd),

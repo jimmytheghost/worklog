@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep, toNamespacedPath } from "node:path";
+import { basename, isAbsolute, relative, resolve, sep, toNamespacedPath } from "node:path";
 
 import { deduplicateEvents, type AnyNormalizedEvent } from "@agent-dashboard/domain";
 
@@ -24,6 +24,7 @@ import type {
   CodexCollectorOptions,
   CodexSessionMetadata,
   CodexSessionStatus,
+  CodexThreadRecord,
   CodexTurnRecord,
   ResolvedCodexEdge,
   RolloutMetadata,
@@ -101,14 +102,21 @@ function insideRoot(root: string, path: string): boolean {
   return child !== "" && child !== ".." && !child.startsWith(".." + sep) && !isAbsolute(child);
 }
 
-function safeRolloutPath(root: string, indexedPath?: string): string | undefined {
+function safeRolloutPath(root: string, thread: CodexThreadRecord): string | undefined {
+  const indexedPath = thread.rolloutPath;
   if (!indexedPath) return undefined;
   const indexed = resolve(root, indexedPath);
   if (!insideRoot(root, indexed)) return undefined;
   // Codex may archive the file without changing the indexed .jsonl path.
   // Select a single source even while both copies exist.
-  if (indexed.endsWith(".jsonl") && !existsSync(indexed) && existsSync(indexed + ".zst")) {
-    return indexed + ".zst";
+  if (indexed.endsWith(".jsonl") && !existsSync(indexed)) {
+    if (existsSync(indexed + ".zst")) return indexed + ".zst";
+    // An archived thread can retain its old dated path after Codex moves it.
+    // Never search by session ID alone: earlier rollouts can reuse the ID.
+    if (thread.archived && insideRoot(resolve(root, "sessions"), indexed)) {
+      const moved = resolve(root, "archived_sessions", basename(indexed) + ".zst");
+      if (existsSync(moved)) return moved;
+    }
   }
   return indexed;
 }
@@ -183,7 +191,7 @@ export class CodexCollector {
     let sessionsMissingCounters = 0;
 
     const realRoot = realpathSync.native(paths.root);
-    const rolloutPaths = index.threads.map(thread => safeRolloutPath(paths.root, thread.rolloutPath));
+    const rolloutPaths = index.threads.map(thread => safeRolloutPath(paths.root, thread));
     const indexedPaths = new Set(rolloutPaths);
     for (const path of this.rolloutCache.keys()) {
       if (!indexedPaths.has(path)) this.rolloutCache.delete(path);

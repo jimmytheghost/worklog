@@ -16,6 +16,7 @@ export type CodexSessionStatus =
 export interface CodexThreadRecord {
   id: string;
   rolloutPath?: string;
+  archived?: true;
   createdAt: string;
   updatedAt: string;
   workspaceIdentityHash: string;

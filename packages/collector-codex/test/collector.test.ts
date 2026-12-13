@@ -167,12 +167,38 @@ describe("CodexCollector", () => {
     }));
   });
 
-  it.each(["corrupt", "truncated", "concatenated", "mismatched"] as const)(
+  it("requires an archived thread and exact basename for a moved compressed rollout", async () => {
+    const fixture = await fixtureRoot();
+    const path = join(fixture.root, "sessions", "rollout-primary.jsonl");
+    const moved = join(fixture.root, "archived_sessions");
+    mkdirSync(moved);
+    const compressed = zstdCompressSync(readFileSync(path));
+    unlinkSync(path);
+    writeFileSync(join(moved, "rollout-earlier-primary.jsonl.zst"), compressed);
+    const collector = new CodexCollector({ codexRoot: fixture.root, now: () => NOW });
+    const tokens = async () => (await collector.collect()).tokenBuckets
+      ?.filter(row => row.sessionId === "session-primary").map(row => row.tokens);
+    const db = new BetterSqlite3(fixture.stateDatabase);
+    db.exec("ALTER TABLE threads ADD COLUMN archived INTEGER DEFAULT 1");
+    expect(await tokens()).toEqual([]);
+    db.exec("UPDATE threads SET archived = 0");
+    writeFileSync(join(moved, "rollout-primary.jsonl.zst"), compressed);
+    expect(await tokens()).toEqual([]);
+    db.exec("UPDATE threads SET archived = 1");
+    db.close();
+    expect(await tokens()).toEqual([14, 13]);
+  });
+
+  it.each(["corrupt", "truncated", "missingChecksum", "badChecksum", "concatenated", "mismatched"] as const)(
     "isolates a %s archive without importing an unverified prefix", async (kind) => {
       const fixture = await fixtureRoot();
       const path = join(fixture.root, "sessions", "rollout-primary.jsonl");
       const compressed = zstdCompressSync(readFileSync(path));
+      const checksummed = Buffer.from(compressed);
+      checksummed[4] = checksummed[4]! | 4;
       const invalid = {
+        missingChecksum: checksummed,
+        badChecksum: Buffer.concat([checksummed, Buffer.alloc(4)]),
         corrupt: Buffer.concat([compressed.subarray(0, 7), Buffer.from([255, 255, 255])]),
         truncated: compressed.subarray(0, -1),
         concatenated: Buffer.concat([compressed, compressed]),
