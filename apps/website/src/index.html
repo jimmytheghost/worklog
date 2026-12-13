@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="./work-history.css?v=1">
   <link rel="stylesheet" href="./ai-view.css?v=1">
   <link rel="stylesheet" href="./device-view.css?v=1">
-  <script type="module" src="./activity.js?v=26"></script>
+  <script type="module" src="./activity.js?v=27"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -65,6 +65,50 @@
     <p id="status" role="status">Loading work history…</p>
     <noscript><p>Enable JavaScript to browse the work history.</p></noscript>
     <div id="dashboard" hidden>
+      <details id="gta-report">
+        <summary>
+          <span class="gta-title">GTA REPORT</span>
+          <span id="gta-teaser"></span>
+          <span class="gta-kicker"><span aria-hidden="true">★★★★★</span> Vacation mode</span>
+          <span class="gta-tagline">Vibe Coding Since GTA Released</span>
+        </summary>
+        <div class="gta-body">
+          <div class="gta-chart">
+            <div class="gta-result" aria-live="polite">
+              <div id="gta-headline"></div>
+              <div id="gta-peak"></div>
+            </div>
+            <div class="gta-tools">
+              <label class="gta-scale">Y-axis
+                <select id="gta-scale">
+                  <option value="sqrt">Square root</option>
+                  <option value="linear">Linear</option>
+                </select>
+              </label>
+              <button type="button" id="gta-story-open" aria-haspopup="dialog" aria-controls="gta-story">
+                <svg width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <rect x="1" y="1" width="10" height="16" rx="2"/><path d="M4 14h4"/>
+                </svg>
+                IG Story
+              </button>
+            </div>
+            <div id="gta-plot">
+              <div id="gta-ticks" aria-hidden="true"></div>
+              <div id="gta-bars" aria-hidden="true"></div>
+              <span class="gta-launch">Nov 19 · GTA VI</span>
+              <input id="gta-day" type="range" min="0" aria-label="Inspect a reporting day">
+            </div>
+            <div class="gta-axis"><span>Sep 19</span><output for="gta-day" id="gta-readout"></output><span id="gta-end"></span></div>
+          </div>
+          <div class="gta-comparison">
+            <h3>Daily averages</h3>
+            <div class="gta-legend" id="gta-periods"></div>
+            <div id="gta-metrics" role="group" aria-label="Choose a metric to chart"></div>
+          </div>
+        </div>
+        <p id="gta-status" role="status" hidden></p>
+      </details>
+
       <section class="overview" aria-labelledby="summary-title">
         <div class="section-header summary-header">
           <h2 id="summary-title" tabindex="-1">Overview</h2>
@@ -184,49 +228,8 @@
           <h2 id="reports-title">Reports</h2>
           <a class="gta-link" href="#gta-report">GTA REPORT ↗</a>
         </div>
-      <details id="gta-report">
-        <summary>
-          <span class="gta-title">GTA REPORT</span>
-          <span id="gta-teaser"></span>
-          <span class="gta-kicker"><span aria-hidden="true">★★★★★</span> Vacation mode</span>
-          <span class="gta-tagline">Vibe Coding Since GTA Released</span>
-        </summary>
-        <div class="gta-body">
-          <div class="gta-chart">
-            <div class="gta-result" aria-live="polite">
-              <div id="gta-headline"></div>
-              <div id="gta-peak"></div>
-            </div>
-            <div class="gta-tools">
-              <label class="gta-scale">Y-axis
-                <select id="gta-scale">
-                  <option value="sqrt">Square root</option>
-                  <option value="linear">Linear</option>
-                </select>
-              </label>
-              <button type="button" id="gta-story-open" aria-haspopup="dialog" aria-controls="gta-story">
-                <svg width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                  <rect x="1" y="1" width="10" height="16" rx="2"/><path d="M4 14h4"/>
-                </svg>
-                IG Story
-              </button>
-            </div>
-            <div id="gta-plot">
-              <div id="gta-ticks" aria-hidden="true"></div>
-              <div id="gta-bars" aria-hidden="true"></div>
-              <span class="gta-launch">Nov 19 · GTA VI</span>
-              <input id="gta-day" type="range" min="0" aria-label="Inspect a reporting day">
-            </div>
-            <div class="gta-axis"><span>Sep 19</span><output for="gta-day" id="gta-readout"></output><span id="gta-end"></span></div>
-          </div>
-          <div class="gta-comparison">
-            <h3>Daily averages</h3>
-            <div class="gta-legend" id="gta-periods"></div>
-            <div id="gta-metrics" role="group" aria-label="Choose a metric to chart"></div>
-          </div>
-        </div>
-        <p id="gta-status" role="status" hidden></p>
-      </details>
+        <p class="caption report-scope">All projects and devices · Sep 19 – Nov 18, 2026 compared with Nov 19 onward · Independent of dashboard filters</p>
+        <a class="device-link report-return" href="#summary-title">Back to overview ↑</a>
       </section>
       <details class="sync-status" id="data-status">
         <summary id="sync-title">Data status</summary>

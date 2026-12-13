@@ -1,5 +1,5 @@
 import { renderAI, addProjectAI } from "./ai-view.js?v=1";
-import { renderDevices, setupReports } from "./device-view.js?v=1";
+import { renderDevices } from "./device-view.js?v=2";
 import { initializeGtaReport } from "./gta-report.js?v=5";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { selectToday } from "./today-range.js?v=3";
@@ -865,7 +865,6 @@ async function showDashboard() {
   dashboard.hidden = false;
   renderPeriod();
   initializeGtaReport(fullDays, through.today, chartLabels);
-  setupReports();
   status.hidden = true;
   document.querySelectorAll("[data-dashboard-link]").forEach((link) => { link.hidden = false; });
   if (location.hash && location.hash !== "#gta-story") {

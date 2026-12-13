@@ -130,16 +130,3 @@ export function renderDevices(container, { sources, bounds, project, timeZone, r
   }
   container.append(grid);
 }
-
-export function setupReports() {
-  const section = document.querySelector("#reports");
-  if (!section || section.querySelector(".report-scope")) return;
-  const report = section.querySelector("#gta-report");
-  if (!report) return;
-  const scope = node("p", "caption report-scope",
-    "All projects and devices · Sep 19 – Nov 18, 2026 compared with Nov 19 onward · Independent of dashboard filters");
-  report.before(scope);
-  const top = node("a", "device-link report-return", "Back to overview ↑");
-  top.href = "#summary-title";
-  section.append(top);
-}
