@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { selectRange } from "../src/date-ranges.js";
-import { buildOverviewSeries } from "../src/overview-series.js";
+import { buildOverviewSeries, overviewSelection } from "../src/overview-series.js";
 
 const start = "2026-11-01", end = "2026-11-02";
 const month = { month: "2026-11", projects: [{ name: "Alpha", activity: [
@@ -13,6 +13,40 @@ const days = [
   { date: end, commits: 2, pushes: 2, agents: 4, subagents: 0, tokens: 500_000_000, tokensKnowledge: "complete" },
 ];
 const values = points => points.map(point => point.value);
+
+test("toggling lines preserves metric order and keeps Overall independent of the mix", () => {
+  const bounds = { start, end };
+  const series = buildOverviewSeries(selectRange([month], days, bounds, end), bounds, "day");
+  const enabled = new Set();
+  assert.deepEqual(overviewSelection(series, enabled), { visible: [], singleMetric: null, missing: true });
+  enabled.add("overall");
+  assert.deepEqual(overviewSelection(series, enabled), { visible: ["overall"], singleMetric: null, missing: false });
+  enabled.add("agents").add("commits");
+  assert.deepEqual(overviewSelection(series, enabled), {
+    visible: ["commits", "agents", "overall"], singleMetric: null, missing: false,
+  });
+  enabled.delete("overall");
+  assert.deepEqual(overviewSelection(series, enabled), {
+    visible: ["commits", "agents"], singleMetric: null, missing: false,
+  });
+  assert.deepEqual(values(series.overall), [50, 75]);
+});
+
+test("only enabled lines determine whether there is data, including measured zeroes", () => {
+  const bounds = { start, end };
+  const gaps = days.map(day => ({ ...day, tokens: null, tokensKnowledge: "unknown" }));
+  const series = buildOverviewSeries(selectRange([month], gaps, bounds, end), bounds, "day");
+  assert.deepEqual(overviewSelection(series, new Set(["tokens"])), {
+    visible: ["tokens"], singleMetric: "tokens", missing: true,
+  });
+  assert.deepEqual(overviewSelection(series, new Set(["tokens", "commits"])), {
+    visible: ["commits", "tokens"], singleMetric: null, missing: false,
+  });
+  assert.deepEqual(values(series.subagents), [0, 0]);
+  assert.deepEqual(overviewSelection(series, new Set(["subagents"])), {
+    visible: ["subagents"], singleMetric: "subagents", missing: false,
+  });
+});
 
 test("overall weights each metric equally at its own scale, including measured all-zero series", () => {
   const bounds = { start, end };

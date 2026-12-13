@@ -35,3 +35,14 @@ export function buildOverviewSeries(selected, bounds, group) {
   });
   return series;
 }
+
+// Visibility changes the plot, never the underlying overall calculation.
+export function overviewSelection(series, enabled) {
+  const visible = metricKeys.filter(key => enabled.has(key));
+  if (enabled.has("overall")) visible.push("overall");
+  return {
+    visible,
+    singleMetric: visible.length === 1 && visible[0] !== "overall" ? visible[0] : null,
+    missing: visible.every(key => series[key].every(point => point.value == null)),
+  };
+}

@@ -14,7 +14,7 @@
   color: #f1f6f9;
   border: 1px solid #b6d2e02b;
   border-radius: 20px;
-  background: radial-gradient(80% 120% at 0 0, color-mix(in srgb, var(--accent) 5%, transparent), transparent 72%), var(--panel);
+  background: var(--panel);
   --panel-mono: "Roboto Mono", var(--mono);
   font: 450 .8125rem/1.4 var(--panel-mono);
   font-variant-numeric: tabular-nums;
