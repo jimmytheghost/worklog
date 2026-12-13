@@ -117,10 +117,26 @@ export function initializeStory(buildData) {
       }
     };
   }
-  open.onclick = () => { location.hash = "gta-story"; };
+  const gallery = document.querySelector("#gallery-story");
+  let fromGallery = false;
+  if (gallery) {
+    gallery.hidden = false;
+    gallery.onclick = () => {
+      fromGallery = true;
+      location.hash = "gta-story";
+    };
+  }
+  open.onclick = () => { fromGallery = false; location.hash = "gta-story"; };
   dialog.querySelector("#story-close").onclick = () => dialog.close();
   dialog.addEventListener("close", () => {
+    const returnToGallery = fromGallery;
+    fromGallery = false;
     if (location.hash !== "#gta-story") return;
+    if (returnToGallery) {
+      history.replaceState(null, "", "#reports");
+      gallery.focus();
+      return;
+    }
     history.replaceState(null, "", "#gta-report");
     document.querySelector("#gta-report").open = true;
     open.focus();

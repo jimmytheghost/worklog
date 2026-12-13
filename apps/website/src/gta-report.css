@@ -1,12 +1,3 @@
-.topbar .gta-link { color: #ff94bf; font-weight: 700; }
-.gta-link::before {
-  content: "";
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: linear-gradient(#ffe38a, #ff5297);
-  mask: linear-gradient(#000 48%, transparent 48% 55%, #000 55% 68%, transparent 68% 77%, #000 77% 88%, transparent 88%);
-}
 #gta-report {
   --before: #65e7ee;
   --after: #ff80b3;
@@ -208,3 +199,69 @@ body:has(#gta-story[open]) { overflow: hidden; }
 }
 .story-toolbar button:hover { color: #ff80b3; }
 #story-error { color: #ffdc89; }
+
+/* Report gallery cover and daily activity sample */
+#gta-preview { --before: #65e7ee; --after: #ff80b3; }
+.gta-cover {
+  display: flex;
+  align-items: center;
+  padding: 7%;
+  color: #fff6fb;
+  background: linear-gradient(90deg, #170e2d9e, transparent 65%), url("./sunset.svg?v=1") 48% center / cover no-repeat, #251735;
+  container-type: inline-size;
+}
+.gta-cover-type {
+  transform: skew(-9deg);
+  font: 1000 15cqw/.95 system-ui;
+  letter-spacing: -.055em;
+  text-shadow: 0 .045em #ec498b, .015em .09em #501d59, .02em .12em .18em #190827aa;
+}
+.gta-cover-type > span {
+  display: block;
+  margin-bottom: .48em;
+  font: 750 3.5cqw/1 system-ui;
+  letter-spacing: .22em;
+  color: #ffe584;
+  text-shadow: 0 0 .7em #ff934597;
+}
+.gta-cover-type h3 { margin: 0; font: inherit; }
+.gta-cover-type h3 span { display: block; font-size: .64em; }
+.gta-sample { display: flex; width: 100%; align-items: center; gap: 6%; }
+.gta-stat { display: grid; gap: 5px; color: var(--soft); font-size: .76rem; }
+.gta-stat strong { font: 620 2.15rem/1.15 system-ui; letter-spacing: -.055em; color: var(--after); }
+.gta-trend { flex: 1; min-width: 0; }
+.gta-mini { display: flex; height: 52px; align-items: end; position: relative; z-index: 1; }
+.gta-mini span {
+  flex: 1;
+  background: var(--before);
+  transform: scaleX(.82);
+  border-radius: 2px;
+  min-height: 2px;
+  box-shadow: 0 0 6px #68eff620;
+}
+.gta-mini .after { background: var(--after); box-shadow: 0 0 6px #ff80b344; }
+.gta-mini .zero { opacity: .4; }
+.gta-mini .missing { height: 100%; background: repeating-linear-gradient(135deg, #a0afbc70 0 1px, transparent 1px 4px); }
+.gta-mini span:hover { background: white; opacity: 1; }
+@container report (min-width: 730px) {
+  /* Keep the sun to the right of the title as the cover gets narrower. */
+  .gta-cover { background-position: center, calc(60% + 5.3cqw) center; }
+}
+.gta-dates { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin-top: 8px; font-size: .69rem; color: var(--soft); }
+.gta-dates span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.gta-dates span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--before); }
+.gta-dates span:last-child::before { background: var(--after); }
+.gta-note { font-size: .71rem; color: var(--stale); }
+.gta-sample:not([hidden]) + .gta-note { margin-top: -10px; }
+@container report (max-width: 940px) {
+  .gta-dates { font-size: .63rem; }
+  .gta-sample { gap: 4%; }
+  .gta-stat strong { font-size: 1.85rem; }
+  .gta-stat { font-size: .69rem; }
+}
+@container report (max-width: 515px) {
+  .gta-sample { flex-direction: column; align-items: stretch; gap: 12px; }
+  .gta-stat { display: flex; gap: 10px; align-items: center; }
+  .gta-stat strong { font-size: 1.5rem; }
+  .gta-mini { height: 42px; }
+}

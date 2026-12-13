@@ -22,18 +22,18 @@
   <meta name="twitter:image" content="https://www.jimmyweber.com/worklog/preview.png">
   <meta name="twitter:image:alt" content="Worklog app icon and wordmark">
   <meta name="theme-color" content="#101410">
-  <link rel="stylesheet" href="./styles.css?v=23">
+  <link rel="stylesheet" href="./styles.css?v=24">
   <link rel="stylesheet" href="./metric-explorer.css?v=5">
-  <link rel="stylesheet" href="./gta-report.css?v=4">
+  <link rel="stylesheet" href="./gta-report.css?v=5">
   <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=1">
   <link rel="stylesheet" href="./work-history.css?v=2">
   <link rel="stylesheet" href="./ai-view.css?v=4">
-  <link rel="stylesheet" href="./device-view.css?v=2">
+  <link rel="stylesheet" href="./device-view.css?v=3">
   <link rel="stylesheet" href="./dashboard-panel.css?v=2">
   <link rel="stylesheet" href="./projects.css?v=2">
   <link rel="stylesheet" href="./overview.css?v=4">
   <link rel="stylesheet" href="./heatmap.css?v=3">
-  <script type="module" src="./activity.js?v=39"></script>
+  <script type="module" src="./activity.js?v=40"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -183,13 +183,53 @@
       </section>
 
       <section class="dashboard-panel" id="work-history" tabindex="-1"></section>
-      <section id="reports" tabindex="-1" aria-labelledby="reports-title">
-        <div class="section-header">
-          <h2 id="reports-title">Reports</h2>
-          <a class="gta-link" href="#gta-report">GTA REPORT ↗</a>
+      <section class="dashboard-panel" id="reports" tabindex="-1" aria-labelledby="reports-title">
+        <div class="dashboard-heading">
+          <h2 class="dashboard-title" id="reports-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            Reports
+          </h2>
+          <span id="report-count"></span>
+          <p class="gallery-scope">All projects and devices · Filters don’t apply</p>
+          <a class="report-return" href="#summary-title">Back to overview
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+          </a>
         </div>
-        <p class="caption report-scope">All projects and devices · Sep 19 – Nov 18, 2026 compared with Nov 19 onward · Independent of dashboard filters</p>
-        <a class="device-link report-return" href="#summary-title">Back to overview ↑</a>
+        <div class="report-gallery">
+          <article class="report-tile" id="gta-preview" aria-labelledby="gta-cover-title">
+            <div class="report-card">
+              <div class="report-cover gta-cover">
+                <div class="gta-cover-type">
+                  <span aria-hidden="true">★★★★★</span>
+                  <h3 id="gta-cover-title">GTA <span>REPORT</span></h3>
+                </div>
+              </div>
+              <div class="report-content">
+                <p class="report-title">Vibe coding before and after GTA VI</p>
+                <div class="gta-sample" hidden>
+                  <div class="gta-stat">
+                    <strong></strong>
+                    <span>Agents per day</span>
+                  </div>
+                  <div class="gta-trend">
+                    <div class="gta-mini" role="img"></div>
+                    <div class="gta-dates"></div>
+                  </div>
+                </div>
+                <p class="gta-note" hidden></p>
+                <div class="report-actions">
+                  <a class="report-open gta-link" href="#gta-report" aria-label="Open GTA report">Open report
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                  </a>
+                  <button type="button" id="gallery-story" aria-haspopup="dialog" aria-controls="gta-story" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>
+                    IG Story
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
       </section>
       <details class="sync-status" id="data-status">
         <summary id="sync-title">Data status</summary>

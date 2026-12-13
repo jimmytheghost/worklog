@@ -2,7 +2,7 @@ import { watchFeeds } from "./feed-refresh.js?v=1";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
 import { renderAI } from "./ai-view.js?v=5";
 import { renderDevices } from "./device-view.js?v=5";
-import { initializeGtaReport } from "./gta-report.js?v=6";
+import { initializeGtaReport } from "./gta-report.js?v=7";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { selectToday } from "./today-range.js?v=3";
 import { resolveRange, selectRange } from "./date-ranges.js?v=4";
@@ -543,6 +543,8 @@ async function showDashboard() {
   });
   dashboard.hidden = false;
   renderPeriod();
+  const reportCount = document.querySelector("#report-count");
+  if (reportCount) reportCount.textContent = document.querySelectorAll(".report-tile").length;
   const updateReport = initializeGtaReport(fullDays, calendarToday, activityLabels);
   watchFeeds(data, devices, (next, companions, reachable = true) => {
     const focused = document.activeElement;

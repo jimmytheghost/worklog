@@ -1,4 +1,4 @@
-import { initializeStory } from "./gta-story.js?v=3";
+import { initializeStory } from "./gta-story.js?v=4";
 import { selectRange } from "./date-ranges.js?v=2";
 
 const start = "2026-09-19";
@@ -107,6 +107,60 @@ export function storyData(stats, labels, scale = "sqrt") {
   };
 }
 
+// The gallery uses the same unfiltered daily agent rates as the report's opening view.
+export function galleryPreview(stats) {
+  if (!stats) return null;
+  const { before, after, change } = stats.agents;
+  const days = [...before.days, ...after.days];
+  return {
+    change,
+    partial: days.some(day => day.agents == null || day.partialMetrics?.includes("agents")),
+    stale: days.some(day => day.staleMetrics?.includes("agents")),
+    days: days.map(day => ({ date: day.date, count: day.agents ?? null })),
+    split: before.days.length,
+  };
+}
+
+function renderGallery(stats) {
+  const tile = document.querySelector("#gta-preview");
+  if (!tile) return;
+  const note = tile.querySelector(".gta-note");
+  const sample = tile.querySelector(".gta-sample");
+  const data = galleryPreview(stats);
+  sample.hidden = !data;
+  if (!data) {
+    note.textContent = "Waiting for activity from Nov 19, 2026 onward.";
+    note.hidden = false;
+    return;
+  }
+  const { change, days, split, partial, stale } = data;
+  const plot = tile.querySelector(".gta-mini");
+  const peak = Math.max(1, ...days.map(day => day.count ?? 0));
+  const dates = [days.slice(0, split), days.slice(split)].map(period => {
+    const first = period[0].date;
+    const last = period.at(-1).date;
+    const year = first.slice(0, 4) === last.slice(0, 4) ? "" : ", " + first.slice(0, 4);
+    return (first === last ? "" : dateLabel(first) + year + " – ") + dateLabel(last) + ", " + last.slice(0, 4);
+  });
+  tile.querySelector(".gta-dates").replaceChildren(...dates.map(text => span(text)));
+  tile.querySelector(".gta-stat strong").textContent = change == null ? "N/A" : delta(change);
+  plot.setAttribute("aria-label", "Daily agents before and after launch, " + dates.join(" versus "));
+  plot.replaceChildren(...days.map(({ date, count }, i) => {
+    const bar = span("", i < split ? "before" : "after");
+    bar.title = date + " · " + (count == null ? "Unavailable" : number.format(count) + (count === 1 ? " agent" : " agents"));
+    if (count == null) bar.classList.add("missing");
+    else if (count === 0) bar.classList.add("zero");
+    else bar.style.height = 100 * count / peak + "%";
+    return bar;
+  }));
+  note.textContent = [
+    change == null && "Daily change unavailable",
+    partial && "Partial data",
+    stale && "Stale report",
+  ].filter(Boolean).join(" · ");
+  note.hidden = !note.textContent;
+}
+
 export function initializeGtaReport(days, latest, labels) {
   const report = document.querySelector("#gta-report");
   const link = document.querySelector(".gta-link");
@@ -133,6 +187,7 @@ export function initializeGtaReport(days, latest, labels) {
 
   let stats = vacationStats(days, latest);
   if (!stats) {
+    renderGallery(null);
     report.querySelector(".gta-body").hidden = true;
     status.hidden = false;
     status.textContent = "Waiting for reports from November 19, 2026 onward.";
@@ -207,6 +262,7 @@ export function initializeGtaReport(days, latest, labels) {
   }
 
   function render() {
+    renderGallery(stats);
     const { before, after } = stats[defaultMetric];
     const periods = [periodLabel(before), periodLabel(after)];
     report.querySelector("#gta-periods").replaceChildren(...periods.map(text => span(text)));

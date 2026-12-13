@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chartScale, storyData, vacationStats } from "../src/gta-report.js";
+import { chartScale, galleryPreview, storyData, vacationStats } from "../src/gta-report.js";
 
 test("two calendar months end the day before GTA VI, and all days since launch count", () => {
   const days = Array.from({ length: 88 }, (_, i) => {
@@ -45,6 +45,38 @@ test("wait for the first vacation report and avoid fabricating earlier activity"
   assert.equal(commits.after.days.length, 1);
   assert.equal(commits.before.rate, null);
   assert.equal(commits.change, null);
+});
+
+test("gallery compares agent rates and flags only agent coverage issues", () => {
+  const days = Array.from({ length: 63 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 8, 19 + i)).toISOString().slice(0, 10),
+    agents: i < 61 ? 4 : 1, subagents: 8, partialMetrics: ["pushes"], staleMetrics: ["subagents"],
+  }));
+  const preview = () => galleryPreview(vacationStats(days, "2026-11-20"));
+  const expected = {
+    change: -.75, partial: false, stale: false, split: 61,
+    days: days.map(({ date, agents }) => ({ date, count: agents })),
+  };
+  assert.deepEqual(preview(), expected);
+  days[0].partialMetrics.push("agents");
+  assert.deepEqual(preview(), { ...expected, partial: true });
+  days.at(-1).staleMetrics.push("agents");
+  assert.deepEqual(preview(), { ...expected, partial: true, stale: true });
+});
+
+test("gallery preserves missing days and measured zero and waits for a valid comparison", () => {
+  assert.equal(galleryPreview(vacationStats([], "2026-11-18")), null);
+  const preview = galleryPreview(vacationStats([
+    { date: "2026-11-18", agents: 0 },
+    { date: "2026-11-20", agents: 2 },
+  ], "2026-11-20"));
+  assert.equal(preview.change, null);
+  assert.equal(preview.partial, true);
+  assert.deepEqual(preview.days.slice(-3), [
+    { date: "2026-11-18", count: 0 },
+    { date: "2026-11-19", count: null },
+    { date: "2026-11-20", count: 2 },
+  ]);
 });
 
 test("square-root and linear axes preserve zero, peak and original tick units", () => {
