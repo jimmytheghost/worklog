@@ -301,7 +301,7 @@ h1 { font-size: clamp(2.8rem, 5vw, 3.2rem); }
 }
 .day-jump:hover { text-decoration: underline; }
 .day-jump { display: block; margin: 0 0 6px; }
-#reports, #work-history { margin-top: 30px; }
+#reports { margin-top: 30px; }
 #reports .gta-link { font: .8rem var(--mono); color: var(--accent); }
 #dashboard [tabindex="-1"] { scroll-margin-top: 14px; }
 @media (max-width: 760px) {

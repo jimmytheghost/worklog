@@ -1,7 +1,7 @@
 import names from "./project-names.js?v=2";
 import { addProjectAI, projectStats } from "./ai-view.js?v=5";
 import { unassigned } from "./scope.js?v=2";
-import { gitDescription } from "./work-history.js?v=3";
+import { gitDescription } from "./work-history.js?v=4";
 import { svgNode } from "./metric-explorer.js?v=12";
 import { validDate } from "./date-ranges.js?v=4";
 
@@ -66,44 +66,8 @@ function icon(path) {
   return svg;
 }
 
-// Use only the published label to draw a stable project mark, even after renaming.
-function projectMark(name) {
-  let seed = 0;
-  for (const char of name) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) >>> 0;
-  const colors = ["#55e3da", "#ffab76", "#bc98ff", "#78b9ff", "#f48ab4", "#9de879", "#ffdb75", "#929dff"];
-  const mark = svgNode("svg", { class: "project-mark", viewBox: "-22 -22 44 44", "aria-hidden": true });
-  mark.style.color = colors[((seed ^ (seed >>> 8)) >>> 0) % colors.length];
-  const shape = seed >>> 8 & 7;
-  if (shape === 1) {
-    for (const angle of [0, 120, 240]) {
-      mark.append(svgNode("path", { d: "M0 0 16-9V9L0 18Z", transform: "rotate(" + angle + ")", "fill-opacity": .18 + angle / 700 }));
-    }
-    return mark;
-  }
-  if (shape === 6) {
-    for (const angle of [0, 120, 240]) {
-      mark.append(svgNode("ellipse", { rx: 8, ry: 18, transform: "rotate(" + angle + ")", "fill-opacity": .12 }));
-    }
-    mark.append(svgNode("circle", { r: 3 }));
-    return mark;
-  }
-  const count = [3, 5, 6, 8][seed >> 4 & 3];
-  const paths = [
-    "M0-18 11-4 0 2-4-6Z",
-    "M0-18 8-9 0 1-8-9Z",
-    "M0-19 7-8 0-4-7-8Z",
-    "M0-19 5-9 0-1-5-9Z",
-  ];
-  for (let i = 0; i < count; i++) {
-    mark.append(svgNode("path", { d: paths[seed >> 7 & 3], transform: "rotate(" + i * 360 / count + ")",
-      "fill-opacity": .14 + .52 * i / count }));
-  }
-  return mark;
-}
-
 function identity(name) {
-  const wrapper = node("span", "project-id");
-  const text = node("span");
+  const text = node("span", "project-id");
   const privateRepo = name.startsWith("Private project ");
   const [owner, repo] = name.split("/");
   const label = projectLabel(name);
@@ -113,8 +77,7 @@ function identity(name) {
   sub.append(icon(privateRepo ? "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"
     : "M4 5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0 0 4h14M4 5v14M9 6v6l2-2 2 2V6"), privateRepo ? "Private" : repo ? owner : "Public");
   text.append(title, sub);
-  wrapper.append(projectMark(name), text);
-  return wrapper;
+  return text;
 }
 
 function timeline(project, bounds, maxTotal, partial) {

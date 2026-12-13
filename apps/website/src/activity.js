@@ -10,8 +10,8 @@ import { createHeatmap } from "./heatmap.js?v=2";
 import { createOverview } from "./overview.js?v=3";
 import { previousRange, activeDays } from "./comparison.js?v=1";
 import { dashboardScope, deviceName, unassigned } from "./scope.js?v=2";
-import { createWorkHistory } from "./work-history.js?v=3";
-import { createProjects, projectLabel } from "./projects.js?v=2";
+import { createWorkHistory } from "./work-history.js?v=4";
+import { createProjects, projectLabel } from "./projects.js?v=3";
 
 import { createMetricExplorer } from "./metric-explorer.js?v=12";
 
