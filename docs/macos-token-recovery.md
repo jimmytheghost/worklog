@@ -1,8 +1,26 @@
 # MacBook Pro handoff for missing Codex token history
 
-**December 13, 2026 · Investigation pending on the Mac.** When Jimmy asks you to execute this handoff, investigate the primary MacBook Pro, backfill every verifiable local observation and verify automatic delivery to [Worklog](https://www.jimmyweber.com/worklog/?device=primary). This document alone does not authorize a deployment.
+**December 13, 2026 · Recovery applied and published.** The MacBook Pro runs [`4b9fb9a`](https://github.com/jimmytheghost/worklog/commit/4b9fb9aaf39dfb582d5f1bb63fc9f67994e14dac). [Live Mac report](https://www.jimmyweber.com/worklog/?device=primary) · [Release record](dashboard-build-plan.md#release-record)
 
-The [December 12 Mac replay](daily-token-validation.md#december-12-integration) read only 24 of 857 indexed rollouts. Of 120 activity dates, 95 had numeric subtotals and 25 were unknown. The cause of the 833 unreadable rollouts was never established. On Windows, the index still named plain files after Codex compressed them. [Shared collector fix aa3ec9d](https://github.com/jimmytheghost/worklog/commit/aa3ec9d1c2cea145500594926c9b673e12b47dce) recovered 170 archives there. Measure the Mac independently.
+## Verified outcome
+
+The [December 12 replay](daily-token-validation.md#december-12-integration) read 24 of 857 rollouts. The next day's inventory found 880 indexed paths. Only 45 plain files remained. Codex had compressed 834 in place and moved one more to `archived_sessions` while retaining its original path in the index. That thread was marked archived and the exact basename and session metadata matched. All 835 archives passed single-frame verification. Twenty additional archives reused indexed IDs under other filenames. Their numeric observations predated the corresponding indexed starts. They were excluded, as were foreign sections in forked rollouts.
+
+The private replay read 880 files and produced 15,632 session-minute buckets. It inserted 7,880 events on the disposable copy. Repeating the same input inserted zero events and left the projection unchanged. The collector skipped one malformed metadata line on August 9. One November 14 session lacked cumulative counters, so local sync remained partial. Neither gap was filled from account usage.
+
+| Closed Denver activity dates through December 12 | Before | After |
+| --- | ---: | ---: |
+| Numeric subtotals | 95 | 120 |
+| Complete for represented sessions | 5 | 71 |
+| Partial | 90 | 49 |
+| Unknown | 25 | 0 |
+| Observed tokens | 5,803,078,185 | 9,227,889,224 |
+
+Three closed subtotals decreased. On October 7, 20 and 31, one session per date had an earlier checkpoint that counted a carried balance. The first indexed total less the explicitly reported latest increment was 4,163,474, 8,485,305 and 31,049,543 respectively. The replay excluded those balances, counted later increases and preserved all original events. After other recovered sessions, the daily subtotals were 28,899,580, 80,150,629 and 26,057,129 respectively. All three remain partial.
+
+SQLite, the local projection, the primary feed, the live MacBook Pro table and its daily CSV agreed. July 28 went from unknown to 12,939,872 partial tokens across 36 minute rows. August 7 rose from a partial zero to 230,854,505 across 412 rows, three agents and 19 subagents. November 1 used the 25-hour Denver day. December 9 stayed at 1,147,800 across the same eight rows. The CSV reported `local` and matched tokens and quality on all 120 completed activity dates. No measured zero day remained. These are [observed subtotals](data-contract.md#daily-observed-token-evidence), with no claim of exhaustive coverage.
+
+## Procedure for a future authorized recovery
 
 **No scheduled tasks, new LaunchAgents, timers, reminders or monitoring.** Leave Windows, the Mac mini, login items, power settings, frontend, host configuration, pairing and credentials alone. Keep one existing Mac service and ledger. Never copy another machine’s observations or use account usage to fill gaps. Follow [AGENTS.md](../AGENTS.md), the [daily evidence rules](data-contract.md#daily-observed-token-evidence) and [current publisher operations](../WEBSITE-HANDOFF.md#current-publishers). Older scheduled publishing instructions are historical.
 
@@ -67,7 +85,7 @@ print("Indexed", sum(counts.values()), dict(counts))
 PY
 ```
 
-If the schema differs, inspect column names and the [index adapter](../packages/collector-codex/src/sqlite.ts) before adapting the count. Distinguish missing files, permissions, other formats and wrong roots. Check the installed bundle for archive support. Never bulk-import unindexed files, restore files into Codex or extract transcripts to disk. A duplicate or inherited session can appear under another filename. Keep raw identifiers, paths, account proofs, private projects and credentials out of reports and Git.
+If the schema differs, inspect column names and the [index adapter](../packages/collector-codex/src/sqlite.ts) before adapting the count. Distinguish missing files, permissions, other formats and wrong roots. For missing paths, check the indexed archive flag and exact moved basename as described in the [data contract](data-contract.md#daily-observed-token-evidence). Check the installed bundle for archive support. Never bulk-import unindexed files, restore files into Codex or extract transcripts to disk. A duplicate or inherited session can appear under another filename. Keep raw identifiers, paths, account proofs, private projects and credentials out of reports and Git.
 
 ## 2. Validate and replay offline
 

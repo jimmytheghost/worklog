@@ -10,7 +10,9 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Next session priority
 
-On the MacBook Pro, follow the [Mac token recovery handoff](macos-token-recovery.md) when asked to investigate. The December 12 audit read 24 of 857 indexed rollouts. Check for compressed siblings using the shared collector fix at `aa3ec9d` and verify a private replay before any live change. Mac archive counts and recoverable totals are still unknown.
+The [MacBook Pro recovery](macos-token-recovery.md#verified-outcome) shipped December 13 from `4b9fb9a`. The original service and ledger remain in place. Its existing publisher delivered both refreshes. The 120 completed activity dates through December 12 now have 9,227,889,224 observed tokens, with 71 complete dates for represented sessions and 49 partial dates. Preserve those gaps and the original checkpoints. Do not add earlier files solely because a session ID matches. Private online backups, the former bundle and validation evidence remain in the Mac account’s WorklogBackups folder under the December 13 mac-tokens backup.
+
+The local collector still reports one missing-counter warning. The Mac app process was ready and its main thread was waiting for events. The accessibility check timed out, so opening the menu-bar popover remains unverified. No native package, service registration, publisher configuration or schedule changed. [Release checks](dashboard-build-plan.md#release-record)
 
 The December 13 Windows migration is complete. Its durable independent checkout and package are under `%LOCALAPPDATA%\WorklogRuntime\source-mirror`; the previous runtime and Dropbox work remain preserved. Private SQLite backup and migration evidence are under `%LOCALAPPDATA%\WorklogBackups\mirror-20261213-132925`. One tray, one loopback service and the original default ledger remain. Start with Windows points to the new package; the old publisher task is disabled. No tasks, monitoring jobs or reminders were created. Use the [PC handoff](windows-pc-handoff.md) for future verification and recovery.
 
