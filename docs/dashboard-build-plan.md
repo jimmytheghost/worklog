@@ -2,7 +2,51 @@
 
 **Mac service and website live · December 12, 2026 · Windows verification pending**
 
-The [README](../README.md#website) describes the live dashboard. The original scope, sequence and subagent assignments follow the release record.
+The [README](../README.md#website) covers shipped behavior. The next version is proposed below. The [release record](#release-record) and original build sequence document the December 12 implementation.
+
+## Next version — mirror the source
+
+**Design proposal · December 13, 2026.** Worklog should read the best available source for each statistic, reflect its corrections and tell the reader how current it is. Keep the menu bar and tray quick to open. Use the same definitions on the website, with full history available on demand.
+
+**First deliverable.** Make the account total and daily chart agree with Codex. A visitor should see the same lifetime figure as in the app, the last date Codex supplied and any more recent local activity separately. This requires no new database. The collector already reads daily account buckets into the latest account snapshot. The current website projection omits them.
+
+### Which source answers each question?
+
+| Question | Source and display rule |
+| --- | --- |
+| How many tokens did my account use? | The primary publisher reads the signed-in Codex account once. Use its lifetime figure for All and its dated buckets for calendar ranges, charts, comparisons and CSV. For tokens, publish only the lifetime count, daily dates and counts, and freshness metadata. Preserve provider date labels. Never split a provider day into hours or shift it to Denver midnight. |
+| What happened recently, on this device or in this project? | Use **Observed tokens** from local counters for device and project filters and exact 24-hour windows where timestamps support them. Switch the label and export source together. Show recent local activity separately while official dates lag. Never add it to account totals, divide it by lifetime usage as a coverage score or assign an account bucket to a project. |
+| Which agents worked? | Read structured thread, turn and parent metadata in place. Keep daily active top-level sessions and subagents separate. A session active on three dates counts three times across those dates. Only offer a distinct-session metric if it can be computed for the selected scope. |
+| What changed in GitHub? | Read repository and branch history incrementally. Deduplicate commits by repository and SHA and shared push events by stable identity. Keep branch creation and deletion distinguishable from regular and force pushes. Preserve legacy unknown kinds and version any change to the existing Pushes definition across clients. |
+| What allowance is left? | Use the current account windows and resets. Expire stale readings. Keep historical observations only to support the existing allowance timeline. Test storing changes plus the last successful check for each uninterrupted period, preserving resets and gaps. Account limits, streaks and peaks each come from the account response. |
+
+Retain a single source label beside the affected number. Put collection details in Data status. Keep the current sections and controls. A missing bucket is unknown. A reported zero is measured. If daily and lifetime totals differ, show the source values with their respective coverage. Never manufacture the difference.
+
+### Freshness while machines come and go
+
+1. **Read on demand.** Reuse the one loopback service and existing read-only collectors. Check on launch, wake, reconnect, app open and manual refresh. Reuse an in-flight read, coalesce bursts of changes and respect source limits. Prefer source notifications when available. Let each source succeed or fail independently. Add no scheduled jobs or monitoring automations.
+2. **Publish changes.** On a successful change, send a compact, validated public update through the existing publisher. Replace corrected values by stable key. Reject older responses arriving late. Publish atomically, retain the last good version on failure and retry on reconnect. Update freshness metadata separately so a successful unchanged check need not resend all history. Keep authentication on the machine.
+3. **Refresh the whole page.** On page open and return to the tab, revalidate both feeds. Reuse the existing visible-page refresh to check for a changed version. The current gauge fetches the primary feed but only updates allowance. Apply a consistent version to the header, charts, history, tables and exports together. Keep filters, selected day, scroll position and keyboard focus. Fetch older detail by month as needed if measurement justifies splitting the feed.
+4. **Be explicit offline.** Show the source's last reported date, last successful check and per-device availability. A recent upload does not make an older source current. Under the current primary-publisher arrangement, the account series waits for the Mac even if Windows is online. When a computer sleeps, its local data stops advancing. The static site can still show the last publication. When both machines are offline there is no authenticated collector. Do not wake either machine, put credentials in the browser or introduce an always-on relay.
+
+### What deserves a local copy?
+
+| Data | Retention decision |
+| --- | --- |
+| Current source values and reproducible views | Read in place or replace the last successful snapshot. Keep a small cache for instant open and offline use. Rebuild derived views from a fresh read. Repeated identical reads must add no history rows. |
+| Incremental collection state | Keep only necessary cursors, deduplication keys and the previous trusted counter and observation time per device and thread. Isolate account changes. Store no raw source files. |
+| History that can disappear | Preserve existing monthly history and the minimum evidence needed for pushes, commits no longer reachable, dated local deltas, session activity and past allowance readings. Keep missing periods visible. Prove recovery on a disposable copy before considering any removal. |
+
+For local tokens, test the optional thread index counter alongside existing evidence. The first reading establishes a baseline. A reset, long gap or ambiguous cross-day increase must not create a spike on the next day. Prefer precise minute evidence when it exists and never count the same interval twice. Read session files only for otherwise missing detail. Use stored Git origin metadata as a fallback when the checkout is gone, after normalizing locally and rejecting conflicts. Never export a raw remote URL, account or thread identifier, path or session content.
+
+### Build and acceptance order
+
+1. **Define the public boundary.** Inventory existing Git names, links and subjects in both feeds. Current feeds include private repositories. Specify explicit public eligibility before expanding attribution. Test private, renamed, deleted, unknown and mixed-visibility cases, including old device feeds. Separate private matches from genuinely unknown work locally. Keep sensitive associations out of public detail.
+2. **Wire account usage through the existing path.** Start with the collector snapshot, website projection and primary publisher, then update the existing metric views and CSV. Keep older feeds readable as labeled local observations. Test a delayed day, a corrected old date, an account switch, an absent series and an offline second device. If the account reports 100 tokens and the Mac saw 40, All shows 100 and the Mac filter shows 40. A correction to 105 replaces 100. Replaying it changes nothing.
+3. **Verify local counters and refresh.** Compare index and session evidence on a disposable copy. Prove replay safety, reset handling and recovery after sleep. Check that a changed feed updates an already-open page without reloading or losing its filters. Keep the last valid data through a failed or out-of-order refresh. Test a real Windows session when available.
+4. **Measure before simplifying storage.** Compare database and index bytes, rows written by an unchanged sync, bytes transferred and time from a source change to a visible update. Compare every closed month, including project drill-downs, before and after rebuilding the cache. Keep the existing ledger and a tested rollback path. Treat any destructive cleanup as a separate decision.
+
+The lead owns the metric definitions, privacy review and integration. For implementation, split independent work across account projection and fixtures, local counter reconciliation, and dashboard refresh and export checks. Use the [handoff rules](#subagent-assignments). This plan makes no runtime, scheduling, publication or retention changes.
 
 ## Release record
 
@@ -25,6 +69,8 @@ On the same frozen feeds, the HTML, CSS and JavaScript grew from 174,845 to 226,
 The replay added about 20 KB for 158 project rows. At one sample every five minutes for 30 days, one allowance window and 120 project rows would add roughly 1.2 MB of uncompressed JSON. Local allowance storage measured about 0.9 MB for one window or 1.8 MB for two. Actual growth depends on uptime and refreshes. Check feed weight as history grows.
 
 ## Product goals
+
+The following sections describe the original December 12 build. For future changes, follow [the source selection table](#which-source-answers-each-question).
 
 The native app should answer “How am I doing right now?” in one glance. The website should answer “What happened, when, on which projects, and how does that compare?” across the entire published record.
 

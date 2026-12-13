@@ -4,7 +4,10 @@ After each completed change, run the relevant validation, commit the changes for
 
 ## Product direction
 
-Worklog is one personal work ledger with two ways to use it.
+Worklog mirrors GitHub and Codex for one person. Prefer a direct read of structured source data for each statistic. Use a replaceable cache for speed and offline access. Keep durable evidence for history that cannot reliably be fetched again. Preserve existing monthly records and verify a rebuild before proposing any deletion.
+
+- **Choose the source first.** Follow the [source selection table](docs/dashboard-build-plan.md#which-source-answers-each-question). Keep official account totals and provider dates distinct from time-stamped local observations. Show the scope and freshness. Never add overlapping sources or infer tracking coverage from their ratio.
+- **Refresh when work happens.** Prefer startup, wake, reconnect, source changes and explicit refresh. Do not create scheduled tasks or follow-up automations unless explicitly requested.
 
 - **Monitor in the app.** Keep the macOS menu bar and Windows tray quick to open and easy to scan. Show this machine’s activity, current account allowance and resets, recent work, and source health. Preserve cached and offline behavior and **View on Website**.
 - **Explore on the website.** Put deep history, comparisons, filters, exports and reports in the public dashboard. Cover the full published record across enrolled devices. A short preview must always offer a way to reach the remaining records.

@@ -20,7 +20,7 @@ There is no fleet of background agents. The packaged app starts one production s
 ## Runtime
 
 - The service binds to `127.0.0.1:4317` by default.
-- SQLite at `~/.agent-dashboard/agent-dashboard.sqlite` is the durable source of truth.
+- SQLite at `~/.agent-dashboard/agent-dashboard.sqlite` holds the local evidence and cached readings used by today's service. GitHub and Codex remain authoritative for the values they provide. The [proposed source selection and retention rules](dashboard-build-plan.md#which-source-answers-each-question) describe the next version.
 - The API offers server-sent refresh notifications. Windows polls snapshots on open and every 30 seconds, switching to two-second polling while collectors are running.
 - Both native apps cache the last successful snapshot so reopening remains useful during a transient service failure. Windows caches only decoded display fields at `%LOCALAPPDATA%\Worklog\snapshot.json` and leaves selected-range totals unavailable until the service responds.
 - The macOS app has no Dock icon; Windows uses a tray icon and a flyout that hides on focus loss. Both start or reuse the local service from the checkout recorded at package time, and both leave the service running when quit.
@@ -77,7 +77,7 @@ Closing the service explicitly closes active event streams, so relaunches do not
 
 - Starts `codex app-server --stdio` on demand and reads account, rate-limit, banked-reset, and usage facts through its supported JSON-RPC surface.
 - Reuses the Codex CLI's sign-in state; Worklog neither requests nor stores account credentials or email addresses.
-- Persists only the latest privacy-safe account snapshot and keeps the last successful result if a later refresh fails.
+- Keeps the latest successful account snapshot per source, including provider daily token buckets when supplied. The website currently shows local observed token totals. A separate table retains numeric allowance samples and reset times for the timeline.
 - Reads known local sources in place and stores only an explicit metadata allowlist.
 - Hashes workspace identities and resolves them to repositories when possible.
 - Stores lifecycle/model metadata and the latest cumulative observed token counters.
@@ -95,7 +95,7 @@ The loopback monthly history API provides the complete archive for its ledger, w
 
 The public palette switch runs in the browser and stores only the palette name under `worklog.palette` in local storage. Selection works for the current page when storage is unavailable. The palette and heatmap intensity are display settings with no effect on the activity feeds or totals.
 
-The website's Today preset uses the latest exact 24-hour interval shared by enrolled devices. Each machine publishes four overlapping observations ending at aligned UTC quarter hours. The frontend filters timestamped Git events and uses Codex aggregates from the matching interval, preserving unavailable, partial, and stale states. Calendar ranges retain their monthly token semantics; native Day remains a calendar-day range. The metric explorer and CSV follow the selected public range without changing the 90-day heatmap. [Today contract](../WEBSITE-HANDOFF.md#today)
+The website's Today preset follows the reporting calendar. The explorer’s 24H view uses the latest exact 24-hour interval shared by enrolled devices. Each machine publishes four overlapping observations ending at aligned UTC quarter hours. The frontend filters timestamped Git events and uses Codex aggregates from the matching interval, preserving unavailable, partial, and stale states. Calendar ranges use observed daily tokens when available. Legacy monthly totals cannot fill daily gaps. Native Day remains a calendar-day range. The metric explorer and CSV follow the selected public range without changing the 90-day heatmap. [Today contract](../WEBSITE-HANDOFF.md#today)
 
 ## Reliability and security
 
