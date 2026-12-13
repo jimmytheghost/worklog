@@ -129,7 +129,7 @@ export function selectToday(monthsMerged, primaryFeed, devices = [], timeZone = 
         totals[key] = (totals[key] ?? 0) + 1;
         const monthKey = date.slice(0, 7);
         const monthProjects = grouped.get(monthKey) ?? new Map();
-        const selectedProject = monthProjects.get(project.name) ?? { ...project, commits: 0, pushes: 0, activity: [] };
+        const selectedProject = monthProjects.get(project.name) ?? { name: project.name, commits: 0, pushes: 0, activity: [] };
         selectedProject[key]++;
         selectedProject.activity.push({ ...row, date });
         monthProjects.set(project.name, selectedProject);

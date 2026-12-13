@@ -96,3 +96,13 @@
   .explorer-views { width: 100%; }
   .explorer-views button { flex: 1; }
 }
+
+.explorer-period, .explorer-inspect-value, .explorer-stats dd { overflow-wrap: anywhere; }
+.explorer-stepper { flex-wrap: wrap; }
+.metric-explorer .explorer-day { color: var(--accent); }
+@media (max-width: 420px) {
+  .explorer-ranges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .explorer-ranges button { padding-inline: 4px; }
+  .explorer-custom .field, .explorer-custom input { min-width: 0; max-width: 100%; }
+  .explorer-table th, .explorer-table td { padding: 6px 4px; }
+}

@@ -148,3 +148,41 @@ test("daily token series respects selected dates and partial and missing observa
   assert.equal(week.partial, true);
   assert.match(seriesCsv(points, "tokens"), /2026-11-02,2026-11-02,30,partial/);
 });
+
+test("projects include AI-only activity, deduplicate Git matches and exclude unattributed rows from the list and CSV", () => {
+  const ai = (localDate, tokens) => ({localDate, tokens, agents: 1, subagents: 0, tokensKnowledge: "complete"});
+  const source = {months: [{projects: [
+    {name: "Example/Clock", activity: [{date: options.start, kind: "push"}], aiDays: [ai(options.start, 120)]},
+    {name: "Example/Bell", aiDays: [ai(options.start, 30), ai(options.end, 20)]},
+    {name: "Unattributed", aiDays: [ai(options.start, 25)]},
+  ]}], days: [day(options.start, 1), day(options.end, 0)]};
+  const points = buildMetricSeries(source, "projects", options);
+  assert.deepEqual(points.map(point => point.value), [2, null, 1]);
+  assert.equal(metricSummary(points, "projects").total, 2);
+  assert.doesNotMatch(seriesCsv(points, "projects"), /Example|Unattributed/);
+});
+
+test("stale and partial are independent and numeric zeros remain in exported observations", () => {
+  const days = [
+    {date: options.start, tokens: 0, tokensKnowledge: "partial", staleMetrics: ["tokens"]},
+    {date: "2026-11-02", tokens: 25, tokensKnowledge: "complete"},
+    {date: options.end, tokens: null, tokensKnowledge: "unknown", staleMetrics: ["tokens"]},
+  ];
+  const points = buildMetricSeries({days}, "tokens", options);
+  assert.equal(metricSummary(points, "tokens").average, 12.5);
+  assert.equal(seriesCsv(points, "tokens"), [
+    "date,end_date,tokens,quality,stale",
+    "2026-11-01,2026-11-01,0,partial,true",
+    "2026-11-02,2026-11-02,25,available,false",
+    "2026-11-03,2026-11-03,,unavailable,true", "",
+  ].join("\r\n"));
+  const [month] = buildMetricSeries({days}, "tokens", {...options, group: "month"});
+  assert.deepEqual([month.value, month.partial, month.stale], [25, true, true]);
+  assert.doesNotMatch(seriesCsv(buildMetricSeries({days}, "commits", options), "commits"), /stale/);
+});
+
+test("legacy monthly token quality survives a stale partial device report", () => {
+  const months = [{month: "2026-11", tokens: 300, tokensKnowledge: "partial", stale: true}];
+  const [point] = buildMetricSeries({months}, "tokens", {...options, group: "month"});
+  assert.deepEqual([point.value, point.partial, point.stale], [300, true, true]);
+});

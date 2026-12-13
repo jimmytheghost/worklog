@@ -1,0 +1,51 @@
+#devices { margin-block: 24px; scroll-margin-top: 16px; }
+#devices .section-header { margin-bottom: 4px; }
+#devices .caption, .report-scope { margin-bottom: 12px; overflow-wrap: anywhere; }
+.device-link { color: var(--muted); font: .8125rem/1.4 var(--mono); }
+.device-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 364px), 1fr));
+  gap: 12px;
+}
+.device-card {
+  min-width: 0;
+  padding: 12px 16px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.device-card[data-selected] { border-color: var(--accent); }
+.device-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.device-header h3 { margin: 0; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.device-toggle {
+  flex: none;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  color: var(--text);
+  background: var(--inset);
+  font: .8rem/1.4 var(--mono);
+}
+.device-toggle:is(:hover, :focus-visible) { border-color: var(--accent); color: var(--accent); }
+.device-stamp, .device-coverage, .device-values dt, .device-values dd span, .device-values .device-unknown {
+  color: var(--muted);
+  font: .76rem/1.4 var(--mono);
+}
+.device-stamp[data-state="Stale"] strong { color: var(--stale); }
+.device-stamp[data-state="Current"] strong { color: var(--accent); }
+.device-values { display: grid; grid-template-columns: 1.55fr 1fr 1fr; gap: 10px; margin-block: 16px; }
+.device-values dd { font: 600 1rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.device-values dd span { display: block; }
+.device-coverage { display: flex; align-items: center; gap: 12px; }
+.device-track { flex: 1; height: 5px; background: var(--line); }
+.device-track span { display: block; height: 100%; background: var(--accent); }
+@media (max-width: 640px) {
+  .device-toggle, .device-link, #reports .gta-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .device-card { padding: 10px 12px 14px; }
+}
+@media (max-width: 420px) {
+  .device-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .device-values > div:first-child { grid-column: 1 / -1; }
+  .device-coverage { display: grid; gap: 6px; }
+}

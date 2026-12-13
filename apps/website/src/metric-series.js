@@ -54,7 +54,7 @@ export function buildMetricSeries({ months = [], days = [] }, metric, { start, e
   if (start > end) return [];
 
   if (monthlyTokens) {
-    const byMonth = new Map(months.map((month) => [month.month, month.tokens]));
+    const byMonth = new Map(months.map((month) => [month.month, month]));
     const cursor = instant(`${start.slice(0, 7)}-01`);
     const result = [];
     while (iso(cursor) <= end) {
@@ -66,9 +66,12 @@ export function buildMetricSeries({ months = [], days = [] }, metric, { start, e
       // starts mid-month; they cannot be prorated into a daily subtotal.
       const date = first;
       const endDate = last > end ? end : last;
-      const value = byMonth.get(month);
+      const source = byMonth.get(month);
+      const value = source?.tokensKnowledge === "unknown" ? null : source?.tokens;
       // A current month's published observation remains a monthly observation.
-      result.push({ date, endDate, label: monthFormat.format(instant(first)), value: observed(value) ? value : null, partial: false });
+      result.push({ date, endDate, label: monthFormat.format(instant(first)), value: observed(value) ? value : null,
+        partial: observed(value) && source.tokensKnowledge === "partial",
+        ...(source?.stale ? {stale: true} : {}) });
     }
     return result;
   }
@@ -78,11 +81,17 @@ export function buildMetricSeries({ months = [], days = [] }, metric, { start, e
   if (metric === "projects") {
     for (const month of months) {
       for (const project of month.projects ?? []) {
-        for (const event of project.activity ?? []) {
-          if (event.kind !== "commit" && event.kind !== "push") continue;
-          const names = projectsByDate.get(event.date) ?? new Set();
+        if (!project.name || project.name === "Unattributed") continue;
+        const record = (date) => {
+          const names = projectsByDate.get(date) ?? new Set();
           names.add(project.name);
-          projectsByDate.set(event.date, names);
+          projectsByDate.set(date, names);
+        };
+        for (const event of project.activity ?? []) {
+          if (event.kind === "commit" || event.kind === "push") record(event.date);
+        }
+        for (const ai of project.aiDays ?? []) {
+          if ([ai.agents, ai.subagents, ai.tokens].some(value => observed(value) && value > 0)) record(ai.localDate);
         }
       }
     }
@@ -94,7 +103,8 @@ export function buildMetricSeries({ months = [], days = [] }, metric, { start, e
     const key = bucketKey(date, group);
     const bucket = buckets.get(key) ?? { date, endDate: date, values: [], projects: new Set(), partial: false };
     const source = byDate.get(date);
-    bucket.partial ||= source?.partialMetrics?.includes(metric) ?? false;
+    bucket.partial ||= source?.partialMetrics?.includes(metric) || (metric === "tokens" && source?.tokensKnowledge === "partial");
+    bucket.stale ||= source?.stale === true || source?.staleMetrics?.includes(metric);
     bucket.endDate = date;
     if (metric === "projects") {
       const names = projectsByDate.get(date) ?? new Set();
@@ -104,18 +114,19 @@ export function buildMetricSeries({ months = [], days = [] }, metric, { start, e
       bucket.values.push(names.size || (commitsKnown || pushesKnown ? 0 : null));
       bucket.partial ||= (commitsKnown || pushesKnown || names.size > 0) && (!commitsKnown || !pushesKnown);
     } else {
-      const value = source?.[metric];
+      const value = metric === "tokens" && source?.tokensKnowledge === "unknown" ? null : source?.[metric];
       bucket.values.push(observed(value) ? value : null);
     }
     buckets.set(key, bucket);
   }
 
-  return [...buckets.values()].map(({ date, endDate, values, projects, partial }) => {
+  return [...buckets.values()].map(({ date, endDate, values, projects, partial, stale }) => {
     const known = values.filter((value) => value !== null);
     const value = !known.length ? null : metric === "projects" ? projects.size : known.reduce((sum, item) => sum + item, 0);
     return {
       date, endDate, label: labelFor(date, endDate, group), value,
       partial: value !== null && (partial || known.length < values.length),
+      ...(stale ? {stale: true} : {}),
       ...(metric === "projects" ? { projects: [...projects].sort() } : {}),
     };
   });
@@ -148,9 +159,12 @@ export function seriesCsv(points, metric, window) {
       throw new RangeError("Expected an exact 24-hour UTC window");
     }
   }
+  // Freshness is independent of observation quality. Keep the original columns
+  // when the feed supplied no stale flags. Never export a project or scope label.
+  const includeStale = points.some(point => point.stale);
   const prefix = window ? `${window.startAt},${window.endAt},` : "";
   return [
-    `${window ? "window_start,window_end," : ""}date,end_date,${metric},quality`,
-    ...points.map((point) => `${prefix}${point.date},${point.endDate},${point.value ?? ""},${point.value === null ? "unavailable" : point.partial ? "partial" : "available"}`),
+    `${window ? "window_start,window_end," : ""}date,end_date,${metric},quality${includeStale ? ",stale" : ""}`,
+    ...points.map((point) => `${prefix}${point.date},${point.endDate},${point.value ?? ""},${point.value === null ? "unavailable" : point.partial ? "partial" : "available"}${includeStale ? "," + Boolean(point.stale) : ""}`),
   ].join("\r\n") + "\r\n";
 }

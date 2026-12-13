@@ -1,0 +1,58 @@
+#work-history { margin-top: 28px; scroll-margin-top: 16px; }
+.history-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: end;
+  gap: 10px;
+}
+.history-filters .field { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.history-filters input, .history-filters select { min-width: 0; width: 100%; }
+#work-history button {
+  padding: 6px 12px;
+  min-height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  font: .8125rem/1.4 var(--mono);
+  background: var(--inset);
+  color: var(--text);
+}
+#work-history button:is(:hover, :focus-visible) { color: var(--accent); border-color: var(--accent); }
+#history-zone { margin-block: 10px 16px; }
+.history-group {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 8px 14px;
+  align-items: start;
+  border-top: 1px solid var(--line);
+}
+.history-date { padding: 14px 0; margin: 0; color: var(--accent); font: 600 .86rem/1.4 var(--mono); }
+.history-events { padding: 0; margin: 0; list-style: none; }
+.history-event {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  font-size: .9rem;
+}
+.history-event + .history-event { border-top: 1px solid var(--line); }
+.history-event:is(:hover, :focus-within) { background: var(--raised); }
+.history-event:focus-visible { outline-offset: -2px; }
+.history-kind, .history-project { font: .8rem/1.55 var(--mono); color: var(--muted); }
+.history-at { margin-left: 10px; }
+.history-project { display: block; margin-bottom: 2px; }
+.history-detail { overflow-wrap: anywhere; }
+#history-more { display: block; width: 100%; margin-top: 12px; }
+@media (max-width: 900px) {
+  .history-group { grid-template-columns: minmax(0, 1fr); gap: 0; border: none; }
+  .history-date { padding-block: 12px 6px; }
+  .history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .history-event { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .history-filters input, .history-filters select { font-size: 1rem; }
+  #work-history button, .history-filters input, .history-filters select { min-height: 44px; }
+}
+@media (max-width: 470px) {
+  .history-filters { grid-template-columns: minmax(0, 1fr); }
+}

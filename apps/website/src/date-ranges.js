@@ -79,7 +79,8 @@ export function selectRange(months, days, { start, end }, latest) {
   const selectedMonths = months.filter(({ month }) => month >= start.slice(0, 7) && month <= end.slice(0, 7));
   const filtered = selectedMonths.map((month) => ({ ...month, projects: month.projects.flatMap((project) => {
     const activity = project.activity.filter((event) => event.date >= start && event.date <= end);
-    return activity.length ? [{ ...project, activity,
+    const aiDays = project.aiDays?.filter(day => day.localDate >= start && day.localDate <= end);
+    return activity.length || aiDays?.length ? [{ ...project, activity, ...(aiDays ? { aiDays } : {}),
       commits: activity.filter((event) => event.kind === "commit").length,
       pushes: activity.filter((event) => event.kind === "push").length,
     }] : [];
@@ -99,5 +100,10 @@ export function selectRange(months, days, { start, end }, latest) {
   const tokens = daily ? sum(selectedDays.map((day) => day.tokens)) : coversMonths ? sum(selectedMonths.map(({ tokens }) => tokens)) : null;
   const totals = Object.fromEntries(keys.map((key) => [key, sum(selectedDays.map((day) => day[key]))]));
   const partialMetrics = daily && tokens !== null && selectedDays.some((day) => day.tokensKnowledge !== "complete") ? ["tokens"] : [];
+  if (!daily && tokens !== null && selectedMonths.some(m => m.stale || m.tokensKnowledge === "partial")) partialMetrics.push("tokens");
+  for (const key of keys) {
+    if (totals[key] !== null && selectedDays.some(day => day[key] == null || day.partialMetrics?.includes(key))) partialMetrics.push(key);
+  }
+  if (partialMetrics.includes("pushes") || partialMetrics.includes("commits")) partialMetrics.push("projects");
   return { months: filtered, days: selectedDays, totals, tokens, coversMonths, dailyTokens: daily, partialMetrics };
 }

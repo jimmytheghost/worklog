@@ -1,4 +1,4 @@
-import { buildMetricSeries, metricDefinitions, metricSummary, rollingDateRange, seriesCsv } from "./metric-series.js?v=4";
+import { buildMetricSeries, metricDefinitions, metricSummary, rollingDateRange, seriesCsv } from "./metric-series.js?v=5";
 
 const full = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -40,7 +40,7 @@ function curvePath(points) {
   }).join(" ");
 }
 
-export function createMetricExplorer({ months, days, latestDate, metrics, charts, today }) {
+export function createMetricExplorer({ months, days, latestDate, metrics, charts, today, onRange, onDay, scopeLabel = "" }) {
   if (!charts) return { refresh() {} };
   const panel = node("section", undefined, "metric-explorer panel");
   panel.id = "metric-explorer";
@@ -67,7 +67,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     </div>
     <div class="explorer-plot"><svg class="explorer-svg" tabindex="0" role="group" aria-label="Activity line chart. Use left and right arrow keys to inspect dates, Home and End for first and last date." aria-describedby="explorer-help"></svg></div>
     <div class="explorer-table-wrap" hidden><table class="explorer-table"><caption class="explorer-table-caption"></caption><thead><tr><th scope="col">Date</th><th scope="col">Amount</th><th scope="col">Coverage</th></tr></thead><tbody></tbody></table></div>
-    <div class="explorer-inspector"><div><span class="explorer-inspect-date"></span><strong class="explorer-inspect-value"></strong><span class="explorer-inspect-quality"></span></div><div class="explorer-stepper"><button type="button" class="explorer-prev" aria-label="Inspect previous date">←</button><button type="button" class="explorer-next" aria-label="Inspect next date">→</button></div></div>
+    <div class="explorer-inspector"><div><span class="explorer-inspect-date"></span><strong class="explorer-inspect-value"></strong><span class="explorer-inspect-quality"></span></div><div class="explorer-stepper"><button type="button" class="explorer-day" hidden>View day</button><button type="button" class="explorer-prev" aria-label="Inspect previous date">←</button><button type="button" class="explorer-next" aria-label="Inspect next date">→</button></div></div>
     <div class="explorer-foot"><p class="explorer-coverage"></p><p id="explorer-help">Hover or touch to inspect · Click to pin · ← → move · Esc collapse</p></div>
     <p class="explorer-note"></p><p class="explorer-announcement" role="status"></p>`;
   charts.after(panel);
@@ -77,7 +77,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   const startControl = $(".explorer-start");
   const endControl = $(".explorer-end");
   const svg = $(".explorer-svg");
-  const earliest = [...months.map(({ month }) => `${month}-01`), ...days.map(({ date }) => date)].sort()[0] ?? latestDate;
+  let earliest = [...months.map(({ month }) => `${month}-01`), ...days.map(({ date }) => date)].sort()[0] ?? latestDate;
   let metric = "commits", range = "all", group = "month", points = [], selected = 0, open = false, pinned = false, view = "chart";
   let opener = null, crosshair, marker, coordinates = [], dimensions, currentPeriod = "all";
   for (const [key, definition] of Object.entries(metricDefinitions)) metricControl.add(new Option(definition.label, key));
@@ -104,8 +104,8 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     const target = metrics.querySelector(`[data-explorer-metric="${metric}"]`) ?? opener;
     target?.focus({ preventScroll: true });
   }
-  const legacyTokens = !days.some((day) => Object.hasOwn(day, "tokensKnowledge"));
-  function bounds() {
+  let legacyTokens = !days.some((day) => Object.hasOwn(day, "tokensKnowledge"));
+  function bounds(expandLegacy = true) {
     let start = earliest, end = latestDate;
     if (range === "today" && today) return { start: today.bounds.start, end: today.bounds.end };
     if (range === "custom") { start = startControl.value; end = endControl.value; }
@@ -116,7 +116,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
       date.setUTCMonth(date.getUTCMonth() - Number(range) + 1);
       start = dateString(date) < earliest ? earliest : dateString(date);
     }
-    if (legacyTokens && metric === "tokens") {
+    if (expandLegacy && legacyTokens && metric === "tokens") {
       start = `${start.slice(0, 7)}-01`;
       const monthEnd = utc(`${end.slice(0, 7)}-01`);
       monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1); monthEnd.setUTCDate(0);
@@ -124,7 +124,10 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     }
     return { start, end };
   }
-  function quality(point) { return point.value === null ? "Unavailable" : point.partial ? "Partial" : "Observed"; }
+  function quality(point) {
+    const status = point.value === null ? "Unavailable" : point.partial ? "Partial" : "Observed";
+    return point.stale ? status + " · Stale" : status;
+  }
   function inspect(index) {
     if (!points.length) return;
     selected = Math.max(0, Math.min(index, points.length - 1));
@@ -132,6 +135,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     $(".explorer-inspect-date").textContent = point.label;
     $(".explorer-inspect-value").textContent = `${format(point.value)}${point.value === null ? "" : ` ${metricDefinitions[metric].label.toLowerCase()}`}`;
     $(".explorer-inspect-quality").textContent = `${quality(point)}${pinned ? " · Pinned" : ""}`;
+    $(".explorer-day").hidden = !onDay || range === "today" || groupControl.value !== "day" || point.date !== point.endDate;
     $(".explorer-prev").disabled = selected === 0;
     $(".explorer-next").disabled = selected === points.length - 1;
     if (crosshair && coordinates[selected]) {
@@ -228,11 +232,14 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     const validCustom = range !== "custom" || (startControl.validity.valid && endControl.validity.valid && startControl.value <= endControl.value);
     $(".explorer-export").disabled = !validCustom;
     if (!validCustom) {
+      $(".explorer-day").hidden = true;
       $(".explorer-date-error").textContent = "Choose a valid date range within the recorded history.";
       return;
     }
     const { start, end } = bounds();
     if (!start || !end || start > end || (start < earliest && range !== "30" && range !== "today") || end > latestDate) {
+      $(".explorer-export").disabled = true;
+      $(".explorer-day").hidden = true;
       $(".explorer-date-error").textContent = "Choose a valid date range within the recorded history.";
       return;
     }
@@ -240,6 +247,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     points = windowTokens
       ? [{ date: end, endDate: end, label: "Last 24 hours", value: today.tokens, partial: today.tokensKnowledge === "partial" }]
       : buildMetricSeries(isToday ? { months: today.months, days: today.days } : { months, days }, metric, { start, end, group: groupControl.value });
+    if (isToday && today.stale) points.forEach(point => { point.stale = true; });
     selected = Math.max(0, points.findLastIndex(({ value }) => value !== null));
     pinned = false;
     const summary = metricSummary(points, metric);
@@ -249,6 +257,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     $(".explorer-period").textContent = isToday
       ? `${today.label ?? "Last 24 hours"}${windowTokens ? " · One window observation" : ` · ${groupLabel} observations`}`
       : `${start} — ${end} · ${groupLabel} observations${monthlyOnly && range === "30" ? " (full-month totals)" : ""}`;
+    if (scopeLabel) $(".explorer-period").append(" · ", scopeLabel);
     const interval = windowTokens ? "window" : groupControl.value;
     const stats = [
       [metric === "projects" ? "Distinct projects" : monthlyOnly && range === "30" ? "Published month totals" : "Observed total", summary.total],
@@ -262,7 +271,9 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
       if (name.startsWith("Peak") && summary.peak) item.append(node("span", summary.peak.label, "explorer-stat-caption"));
       return item;
     }));
-    $(".explorer-coverage").textContent = `${summary.available} observed · ${summary.partial} partial · ${summary.missing} unavailable`;
+    const stale = points.filter(point => point.stale).length;
+    $(".explorer-coverage").textContent = `${summary.available} measured (${summary.partial} partial) · ${summary.missing} unavailable`
+      + (stale ? ` · ${stale} stale` : "");
     $(".explorer-note").textContent = isToday
       ? `${today.reason ?? "Counts cover the same reported 24-hour window across reporting devices."}${today.partialMetrics?.length ? " Some reports are partial or unavailable." : ""} ${today.tokenDescription}`
       : monthlyOnly
@@ -270,8 +281,9 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
         ? "30D places monthly observations at month-end or the latest reporting date within the 30-day window. Points and stats include full published month totals; an exact 30-day token total is unavailable. Daily breakdowns are unavailable, and these counters are separate from account limits."
         : "Tokens are published as monthly observed totals. Daily and weekly breakdowns are unavailable; selected months are shown in full through their latest report. These counters are separate from account limits."
       : metric === "projects"
-        ? "Projects counts distinct repositories with recorded commits or pushes in each interval. The range total counts each project once."
-        : "Gaps mark unavailable intervals; hollow points mark partial intervals. Zero is an observed value. Pushes and Codex counts reflect available records; source freshness appears in Sync status.";
+        ? "Projects count once per interval with recorded Git or attributed AI activity. Unattributed usage is excluded. Each project counts once in the total."
+        : "Gaps mark unavailable intervals. Hollow points mark partial observations. Averages include measured zeros and skip gaps. Check Data status for source freshness.";
+    if (stale) $(".explorer-note").append(" Stale observations reflect the last available report.");
     refreshCards(); renderTable(); draw(); inspect(selected);
     $(".explorer-announcement").textContent = `${label}. ${groupLabel} view, ${start} through ${end}.`;
   }
@@ -296,8 +308,22 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   panel.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.preventDefault(); close(); } });
   metricControl.addEventListener("change", () => { metric = metricControl.value; render(); });
   groupControl.addEventListener("change", () => { group = groupControl.value; render(); });
-  for (const button of panel.querySelectorAll("[data-range]")) button.addEventListener("click", () => { range = button.dataset.range; render(); });
-  for (const input of [startControl, endControl]) input.addEventListener("change", render);
+  // Notify the dashboard only on explicit input. A refresh can replace data
+  // in the same date range, and must never dispatch another range change.
+  let requesting = false;
+  function requestRange() {
+    render();
+    if (!onRange || $(".explorer-export").disabled) return;
+    const { start, end } = bounds(false);
+    const selection = range === "today" ? "24h" : ["all", "30"].includes(range) ? range : "custom";
+    requesting = true;
+    try { onRange(selection, start, end); } finally { requesting = false; }
+  }
+  for (const button of panel.querySelectorAll("[data-range]")) button.addEventListener("click", () => {
+    range = button.dataset.range;
+    requestRange();
+  });
+  for (const input of [startControl, endControl]) input.addEventListener("change", requestRange);
   for (const checkbox of panel.querySelectorAll(".explorer-options input")) checkbox.addEventListener("change", draw);
   for (const button of panel.querySelectorAll("[data-view]")) button.addEventListener("click", () => {
     view = button.dataset.view;
@@ -313,6 +339,9 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     if (point) $(".explorer-announcement").textContent = `${point.label}: ${format(point.value)} ${metricDefinitions[metric].label.toLowerCase()}, ${quality(point)}.`;
   }
   function move(delta) { pinned = false; inspect(selected + delta); announcePoint(); }
+  $(".explorer-day").addEventListener("click", () => {
+    if (!$(".explorer-day").hidden) onDay?.(points[selected].date);
+  });
   $(".explorer-prev").addEventListener("click", () => move(-1));
   $(".explorer-next").addEventListener("click", () => move(1));
   svg.addEventListener("keydown", (event) => {
@@ -342,13 +371,31 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   const observer = new ResizeObserver(() => draw());
   observer.observe(panel);
   return {
-    refresh(period) {
+    refresh(period, data = {}) {
       refreshCards();
+      months = data.months ?? months;
+      days = data.days ?? days;
+      if (Object.hasOwn(data, "today")) today = data.today;
+      latestDate = data.latestDate ?? latestDate;
+      scopeLabel = data.scopeLabel ?? scopeLabel;
+      legacyTokens = !days.some(day => Object.hasOwn(day, "tokensKnowledge"));
+      $('[data-range="today"]').hidden = !today;
+      earliest = [period.start, ...months.map(({month}) => month + "-01"), ...days.map(({date}) => date)].sort()[0];
+      for (const input of [startControl, endControl]) {
+        input.min = earliest;
+        input.max = latestDate;
+      }
       const key = `${period.mode ?? "dates"}/${period.startAt ?? period.start}/${period.endAt ?? period.end}`;
-      if (key === currentPeriod) return;
+      if (!requesting && currentPeriod !== key) {
+        group = (+utc(period.end) - +utc(period.start)) / 86400000 > 92 ? "month" : "day";
+      }
       currentPeriod = key;
-      range = period.mode === "today" ? "today" : "custom";
-      group = (+utc(period.end) - +utc(period.start)) / 86400000 > 92 ? "month" : "day";
+      if (period.mode === "today" && today) range = "today";
+      else if (!requesting || range === "today" || bounds(false).start !== period.start || bounds(false).end !== period.end) {
+        range = data.selection === "all" && period.start === earliest && period.end === latestDate ? "all"
+          : data.selection === "30" && period.start === rollingDateRange(latestDate).start && period.end === latestDate ? "30"
+          : "custom";
+      }
       startControl.value = period.start;
       endControl.value = period.end;
       if (open) render();

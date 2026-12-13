@@ -22,11 +22,14 @@
   <meta name="twitter:image" content="https://www.jimmyweber.com/worklog/preview.png">
   <meta name="twitter:image:alt" content="Worklog app icon and wordmark">
   <meta name="theme-color" content="#101410">
-  <link rel="stylesheet" href="./styles.css?v=17">
-  <link rel="stylesheet" href="./metric-explorer.css?v=3">
+  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./metric-explorer.css?v=4">
   <link rel="stylesheet" href="./gta-report.css?v=4">
   <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=1">
-  <script type="module" src="./activity.js?v=25"></script>
+  <link rel="stylesheet" href="./work-history.css?v=1">
+  <link rel="stylesheet" href="./ai-view.css?v=1">
+  <link rel="stylesheet" href="./device-view.css?v=1">
+  <script type="module" src="./activity.js?v=26"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -41,9 +44,12 @@
       <button type="button" data-palette-option="grey" aria-pressed="false" aria-label="Grey" title="Grey"></button>
     </div>
     <nav aria-label="Worklog">
-      <a class="gta-link" href="#gta-report" data-dashboard-link hidden>GTA REPORT</a>
       <a href="#summary-title" data-dashboard-link hidden>Overview</a>
+      <a href="#activity" data-dashboard-link hidden>Activity</a>
+      <a href="#ai-usage" data-dashboard-link hidden>AI usage</a>
       <a href="#history-title" data-dashboard-link hidden>Projects</a>
+      <a href="#work-history" data-dashboard-link hidden>Work history</a>
+      <a href="#reports" data-dashboard-link hidden>Reports</a>
       <a href="#sync-title" data-dashboard-link hidden>Data status</a>
       <a href="https://www.jimmyweber.com/pages/projects/worklog/">About Worklog</a>
     </nav>
@@ -59,6 +65,125 @@
     <p id="status" role="status">Loading work history…</p>
     <noscript><p>Enable JavaScript to browse the work history.</p></noscript>
     <div id="dashboard" hidden>
+      <section class="overview" aria-labelledby="summary-title">
+        <div class="section-header summary-header">
+          <h2 id="summary-title" tabindex="-1">Overview</h2>
+          <div class="range-picker">
+            <div class="range-presets" role="group" aria-label="Activity date range">
+              <button type="button" data-period="today" aria-pressed="false">Today</button>
+              <button type="button" data-period="7" aria-pressed="false">7 days</button>
+              <button type="button" data-period="30" aria-pressed="false">30 days</button>
+              <button type="button" data-period="all" aria-pressed="true">All</button>
+              <button type="button" data-period="custom" aria-pressed="false" aria-controls="custom-range" aria-expanded="false">Custom</button>
+            </div>
+            <label class="field month-picker"><span class="month-label">Month</span> <select id="period" aria-label="Choose a recorded month"></select></label>
+          </div>
+        </div>
+        <form id="custom-range" class="custom-range" hidden>
+          <label class="field" for="range-start">From <input id="range-start" type="date" required aria-describedby="range-error"></label>
+          <label class="field" for="range-end">To <input id="range-end" type="date" required aria-describedby="range-error"></label>
+          <button type="submit">Apply range</button>
+          <span id="range-error" role="status"></span>
+        </form>
+        <div class="scope-controls">
+          <label class="field">Project <select id="project-filter"><option value="">All projects</option></select></label>
+          <label class="field">Codex device <select id="device-filter"><option value="">All devices</option></select></label>
+          <button class="scope-clear" id="clear-scope" type="button">Reset</button>
+          <span id="active-days"></span>
+        </div>
+        <p id="range-caption" class="caption range-caption" role="status"></p>
+        <dl class="metrics" id="metrics"></dl>
+        <div class="usage-inline" id="usage-remaining" role="group" aria-label="Codex usage remaining"><span>Usage remaining</span><span>Unavailable</span></div>
+      </section>
+
+      <div id="activity" class="charts" tabindex="-1">
+      <section class="panel heatmap" aria-labelledby="heatmap-title">
+        <div class="section-header">
+          <div>
+            <h2 id="heatmap-title">Activity heatmap</h2>
+            <p class="caption">Last 90 days</p>
+          </div>
+          <div class="heatmap-metrics" role="group" aria-label="Heatmap metric">
+            <button type="button" data-metric="all" aria-pressed="true">All</button>
+            <button type="button" data-metric="commits" aria-pressed="false">Commits</button>
+            <button type="button" data-metric="pushes" aria-pressed="false">Pushes</button>
+            <button type="button" data-metric="both" aria-pressed="false">Both</button>
+            <button type="button" data-metric="agents" aria-pressed="false">Agents</button>
+            <button type="button" data-metric="subagents" aria-pressed="false">Subagents</button>
+          </div>
+        </div>
+        <div class="plot-scroll">
+          <div class="heatmap-grid" id="heatmap-grid" role="group" aria-label="Daily activity, Monday through Sunday"></div>
+        </div>
+        <div class="heatmap-legend" role="group" aria-label="Heatmap shading from zero to highest activity, with hatching for unavailable data">
+          <span>0</span>
+          <i data-level="0" aria-hidden="true"></i><i data-level="1" aria-hidden="true"></i><i data-level="2" aria-hidden="true"></i><i data-level="3" aria-hidden="true"></i><i data-level="4" aria-hidden="true"></i>
+          <span>Most</span><i class="heatmap-missing" aria-hidden="true"></i><span>Unavailable</span>
+        </div>
+        <div class="heatmap-detail">
+          <div class="day-header">
+            <time id="day-date"></time>
+            <div class="day-controls" role="group" aria-label="Inspect a heatmap date">
+              <button type="button" id="day-previous" aria-label="Previous day">←</button>
+              <button type="button" id="day-today">Today</button>
+              <button type="button" id="day-next" aria-label="Next day">→</button>
+            </div>
+          </div>
+          <button id="view-day" type="button" class="day-jump">View day in history →</button>
+          <div id="heatmap-detail" aria-live="polite" aria-atomic="true"></div>
+          <details class="week-recap">
+            <summary>Week of <span id="week-dates"></span></summary>
+            <p id="week-tokens"></p>
+            <p id="week-coverage" class="caption"></p>
+          </details>
+        </div>
+      </section>
+
+      <section class="panel activity" aria-labelledby="chart-title">
+        <div class="section-header">
+          <div>
+            <h2 id="chart-title">Activity over time</h2>
+            <p class="caption" id="chart-period"></p>
+          </div>
+          <label class="field"><span class="chart-metric-label">Metric</span>
+            <select id="chart-metric" aria-label="Activity chart metric">
+              <option value="commits">Commits</option>
+              <option value="pushes">Pushes</option>
+              <option value="agents">Agents</option>
+              <option value="subagents">Subagents</option>
+            </select>
+          </label>
+        </div>
+        <div class="plot-scroll">
+          <div class="chart" id="chart" role="group" aria-label="Choose a date to inspect"></div>
+        </div>
+        <div class="chart-detail" id="chart-detail" aria-live="polite" aria-atomic="true"></div>
+      </section>
+      </div>
+
+      <section id="ai-usage" tabindex="-1"></section>
+      <section id="devices" tabindex="-1"></section>
+      <section class="history" aria-labelledby="history-title">
+        <div class="section-header">
+          <div>
+            <h2 id="history-title" tabindex="-1">Projects</h2>
+            <p class="caption" id="project-count" aria-live="polite"></p>
+          </div>
+          <label class="field">Sort by <select id="project-order"><option value="commits">Commits</option><option value="pushes">Pushes</option><option value="tokens">Observed tokens</option><option value="agents">Agents</option><option value="subagents">Subagents</option></select></label>
+          <label class="field search">Search <input id="search" type="search" placeholder="Find a project or commit"></label>
+        </div>
+        <p class="caption" id="attribution-note"></p>
+        <div class="project-legend"><span><i></i> Commits</span><span><i></i> Pushes</span></div>
+        <div id="projects"></div>
+        <button type="button" id="show-projects" class="show-projects" hidden>Show all projects</button>
+      </section>
+
+      <section id="work-history" tabindex="-1"></section>
+      <section id="reports" tabindex="-1" aria-labelledby="reports-title">
+        <div class="section-header">
+          <h2 id="reports-title">Reports</h2>
+          <a class="gta-link" href="#gta-report">GTA REPORT ↗</a>
+        </div>
       <details id="gta-report">
         <summary>
           <span class="gta-title">GTA REPORT</span>
@@ -102,108 +227,7 @@
         </div>
         <p id="gta-status" role="status" hidden></p>
       </details>
-      <section class="overview" aria-labelledby="summary-title">
-        <div class="section-header summary-header">
-          <h2 id="summary-title" tabindex="-1">Overview</h2>
-          <div class="range-picker">
-            <div class="range-presets" role="group" aria-label="Activity date range">
-              <button type="button" data-period="today" aria-pressed="false">Today</button>
-              <button type="button" data-period="7" aria-pressed="false">7 days</button>
-              <button type="button" data-period="30" aria-pressed="false">30 days</button>
-              <button type="button" data-period="all" aria-pressed="true">All</button>
-              <button type="button" data-period="custom" aria-pressed="false" aria-controls="custom-range" aria-expanded="false">Custom</button>
-            </div>
-            <label class="field month-picker"><span class="month-label">Month</span> <select id="period" aria-label="Choose a recorded month"></select></label>
-          </div>
-        </div>
-        <form id="custom-range" class="custom-range" hidden>
-          <label class="field" for="range-start">From <input id="range-start" type="date" required aria-describedby="range-error"></label>
-          <label class="field" for="range-end">To <input id="range-end" type="date" required aria-describedby="range-error"></label>
-          <button type="submit">Apply range</button>
-          <span id="range-error" role="status"></span>
-        </form>
-        <p id="range-caption" class="caption range-caption" role="status"></p>
-        <dl class="metrics" id="metrics"></dl>
-        <div class="usage-inline" id="usage-remaining" role="group" aria-label="Codex usage remaining"><span>Usage remaining</span><span>Unavailable</span></div>
       </section>
-
-      <div class="charts">
-      <section class="panel heatmap" aria-labelledby="heatmap-title">
-        <div class="section-header">
-          <div>
-            <h2 id="heatmap-title">Activity heatmap</h2>
-            <p class="caption">Last 90 days</p>
-          </div>
-          <div class="heatmap-metrics" role="group" aria-label="Heatmap metric">
-            <button type="button" data-metric="all" aria-pressed="true">All</button>
-            <button type="button" data-metric="commits" aria-pressed="false">Commits</button>
-            <button type="button" data-metric="pushes" aria-pressed="false">Pushes</button>
-            <button type="button" data-metric="both" aria-pressed="false">Both</button>
-            <button type="button" data-metric="agents" aria-pressed="false">Agents</button>
-            <button type="button" data-metric="subagents" aria-pressed="false">Subagents</button>
-          </div>
-        </div>
-        <div class="plot-scroll">
-          <div class="heatmap-grid" id="heatmap-grid" role="group" aria-label="Daily activity, Monday through Sunday"></div>
-        </div>
-        <div class="heatmap-legend" role="group" aria-label="Heatmap shading from zero to highest activity, with hatching for unavailable data">
-          <span>0</span>
-          <i data-level="0" aria-hidden="true"></i><i data-level="1" aria-hidden="true"></i><i data-level="2" aria-hidden="true"></i><i data-level="3" aria-hidden="true"></i><i data-level="4" aria-hidden="true"></i>
-          <span>Most</span><i class="heatmap-missing" aria-hidden="true"></i><span>Unavailable</span>
-        </div>
-        <div class="heatmap-detail">
-          <div class="day-header">
-            <time id="day-date"></time>
-            <div class="day-controls" role="group" aria-label="Inspect a heatmap date">
-              <button type="button" id="day-previous" aria-label="Previous day">←</button>
-              <button type="button" id="day-today">Today</button>
-              <button type="button" id="day-next" aria-label="Next day">→</button>
-            </div>
-          </div>
-          <div id="heatmap-detail" aria-live="polite" aria-atomic="true"></div>
-          <details class="week-recap">
-            <summary>Week of <span id="week-dates"></span></summary>
-            <p id="week-tokens"></p>
-            <p id="week-coverage" class="caption"></p>
-          </details>
-        </div>
-      </section>
-
-      <section class="panel activity" aria-labelledby="chart-title">
-        <div class="section-header">
-          <div>
-            <h2 id="chart-title">Activity over time</h2>
-            <p class="caption" id="chart-period"></p>
-          </div>
-          <label class="field"><span class="chart-metric-label">Metric</span>
-            <select id="chart-metric" aria-label="Activity chart metric">
-              <option value="commits">Commits</option>
-              <option value="pushes">Pushes</option>
-              <option value="agents">Agents</option>
-              <option value="subagents">Subagents</option>
-            </select>
-          </label>
-        </div>
-        <div class="plot-scroll">
-          <div class="chart" id="chart" role="group" aria-label="Choose a date to inspect"></div>
-        </div>
-        <div class="chart-detail" id="chart-detail" aria-live="polite" aria-atomic="true"></div>
-      </section>
-      </div>
-
-      <section class="history" aria-labelledby="history-title">
-        <div class="section-header">
-          <div>
-            <h2 id="history-title" tabindex="-1">Projects</h2>
-            <p class="caption" id="project-count" aria-live="polite"></p>
-          </div>
-          <label class="field search">Search <input id="search" type="search" placeholder="Find a project or commit"></label>
-        </div>
-        <div class="project-legend"><span><i></i> Commits</span><span><i></i> Pushes</span></div>
-        <div id="projects"></div>
-        <button type="button" id="show-projects" class="show-projects" hidden>Show all projects</button>
-      </section>
-
       <details class="sync-status" id="data-status">
         <summary id="sync-title">Data status</summary>
         <table class="sync-table">
