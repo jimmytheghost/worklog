@@ -13,7 +13,7 @@ release history. The separate activity publisher maintains the live feeds.
 
 ## Source mirror published December 13, 2026
 
-The live frontend is `worklog-a27de4c6d93b` from `d02a05a`. Its private recovery tag is `worklog--20261213T180236Z-4ac9df8f`. The Mac service runs `4b9fb9a` with [verified archive recovery](docs/macos-token-recovery.md#verified-outcome) and the sync-driven publisher from `2a73677`. See [current publishers](#current-publishers) before updating either machine. Earlier dated instructions document retired configurations.
+The live frontend is `worklog-a27de4c6d93b` from `d02a05a`. Its private recovery tag is `worklog--20261213T180236Z-4ac9df8f`. The Mac service runs `6cb3eb1` with [verified token recovery and duplicate corrections](docs/macos-token-recovery.md#verified-outcome) and the sync-driven publisher from `2a73677`. See [current publishers](#current-publishers) before updating either machine. Earlier dated instructions document retired configurations.
 
 For frontend rollback use the guarded command above. To suspend publication, move the local publisher config outside its directory and restart the same service. Keep the last sanitized feeds in place. Restore the saved service bundle and matching migration files together if required. Preserve new observations and keep the private pre-migration database backup separate. Never republish the old unredacted exports or reactivate the legacy jobs.
 

@@ -10,7 +10,9 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Next session priority
 
-The [MacBook Pro recovery](macos-token-recovery.md#verified-outcome) shipped December 13 from `4b9fb9a`. The original service and ledger remain in place. Its existing publisher delivered both refreshes. The 120 completed activity dates through December 12 now have 9,227,889,224 observed tokens, with 71 complete dates for represented sessions and 49 partial dates. Preserve those gaps and the original checkpoints. Do not add earlier files solely because a session ID matches. Private online backups, the former bundle and validation evidence remain in the Mac account’s WorklogBackups folder under the December 13 mac-tokens backup.
+The [MacBook Pro recovery](macos-token-recovery.md#verified-outcome) shipped December 13 in two passes. The installed service runs `6cb3eb1` with migration 0005. After recovering verified readings and removing copies, the 120 closed Denver activity dates through December 12 total 9,039,480,584 observed tokens. Of those dates, 82 are complete for represented sessions and 38 remain partial. The existing publisher delivered both refreshes automatically.
+
+Preserve original checkpoints and correction records. Three child sessions have mismatched file positions. Six earlier archives still lack usable evidence. Review the [rules for accepting readings](data-contract.md#daily-observed-token-evidence) before revisiting them. The Mac account’s WorklogBackups folder contains both December 13 backups. The mac-corrections backup includes the previous service, migrations, SQLite copies and a daily comparison.
 
 The local collector still reports one missing-counter warning. The Mac app process was ready and its main thread was waiting for events. The accessibility check timed out, so opening the menu-bar popover remains unverified. No native package, service registration, publisher configuration or schedule changed. [Release checks](dashboard-build-plan.md#release-record)
 
