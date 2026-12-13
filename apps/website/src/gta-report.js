@@ -1,4 +1,4 @@
-import { initializeStory } from "./gta-story.js?v=2";
+import { initializeStory } from "./gta-story.js?v=3";
 import { selectRange } from "./date-ranges.js?v=2";
 
 const start = "2026-09-19";
@@ -131,7 +131,7 @@ export function initializeGtaReport(days, latest, labels) {
     }
   });
 
-  const stats = vacationStats(days, latest);
+  let stats = vacationStats(days, latest);
   if (!stats) {
     report.querySelector(".gta-body").hidden = true;
     status.hidden = false;
@@ -140,14 +140,11 @@ export function initializeGtaReport(days, latest, labels) {
   }
 
   const defaultMetric = metricOrder[0];
-  const { before, after } = stats[defaultMetric];
-  const periods = [periodLabel(before), periodLabel(after)];
-  report.querySelector("#gta-periods").replaceChildren(...periods.map(text => span(text)));
-  report.querySelector("#gta-end").textContent = dateLabel(latest);
-
-  initializeStory(() => storyData(stats, labels, scale.value));
+  let currentMetric = defaultMetric;
+  const refreshStory = initializeStory(() => storyData(stats, labels, scale.value));
 
   function draw(key, { before, after, change }) {
+    currentMetric = key;
     const label = labels[key].toLowerCase();
     const series = [...before.days, ...after.days];
     const maximum = Math.max(1, ...series.map(day => day[key] ?? 0));
@@ -209,36 +206,56 @@ export function initializeGtaReport(days, latest, labels) {
     status.hidden = !status.textContent;
   }
 
-  for (const key of metricOrder) {
-    const label = labels[key];
-    const comparison = stats[key];
-    const { before, after, change } = comparison;
-    const button = document.createElement("button");
-    button.type = "button";
-    const maximum = Math.max(before.rate, after.rate) || 1;
-    button.append(span(label), span(delta(change), "gta-delta"));
-    for (const [index, { rate, observed, days, total }] of [before, after].entries()) {
-      const bar = span("", "gta-rate");
-      bar.style.width = 100 * (rate ?? 0) / maximum + "%";
-      const value = span(rateLabel(rate));
-      if (observed && observed < days.length) {
-        value.className = "gta-partial";
-        value.textContent += "*";
+  function render() {
+    const { before, after } = stats[defaultMetric];
+    const periods = [periodLabel(before), periodLabel(after)];
+    report.querySelector("#gta-periods").replaceChildren(...periods.map(text => span(text)));
+    report.querySelector("#gta-end").textContent = dateLabel(latest);
+    controls.replaceChildren();
+    for (const key of metricOrder) {
+      const label = labels[key];
+      const comparison = stats[key];
+      const { before, after, change } = comparison;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.gtaMetric = key;
+      const maximum = Math.max(before.rate, after.rate) || 1;
+      button.append(span(label), span(delta(change), "gta-delta"));
+      for (const [index, { rate, observed, days, total }] of [before, after].entries()) {
+        const bar = span("", "gta-rate");
+        bar.style.width = 100 * (rate ?? 0) / maximum + "%";
+        const value = span(rateLabel(rate));
+        if (observed && observed < days.length) {
+          value.className = "gta-partial";
+          value.textContent += "*";
+        }
+        const count = observed ? number.format(total) + " over " + observed + " days" : "Unavailable";
+        value.title = periods[index] + " · " + count;
+        value.setAttribute("aria-label", value.title + " · " + value.textContent + " per day");
+        button.append(bar, value);
       }
-      const count = observed ? number.format(total) + " over " + observed + " days" : "Unavailable";
-      value.title = periods[index] + " · " + count;
-      value.setAttribute("aria-label", value.title + " · " + value.textContent + " per day");
-      button.append(bar, value);
+      button.addEventListener("click", () => {
+        for (const option of controls.children) option.setAttribute("aria-pressed", String(option === button));
+        draw(key, comparison);
+      });
+      button.setAttribute("aria-pressed", String(key === currentMetric));
+      controls.append(button);
+      if (key === defaultMetric) {
+        teaser.textContent = change == null ? "Vacation mode" : delta(change) + " " + label.toLowerCase() + " per day";
+      }
     }
-    button.addEventListener("click", () => {
-      for (const option of controls.children) option.setAttribute("aria-pressed", String(option === button));
-      draw(key, comparison);
-    });
-    button.setAttribute("aria-pressed", String(key === defaultMetric));
-    controls.append(button);
-    if (key === defaultMetric) {
-      teaser.textContent = change == null ? "Vacation mode" : delta(change) + " " + label.toLowerCase() + " per day";
-    }
+    draw(currentMetric, stats[currentMetric]);
   }
-  draw(defaultMetric, stats[defaultMetric]);
+  render();
+  return (nextDays, nextDate) => {
+    const next = vacationStats(nextDays, nextDate);
+    if (!next) return;
+    const previous = slider.value;
+    stats = next;
+    latest = nextDate;
+    render();
+    slider.value = previous;
+    slider.oninput();
+    refreshStory?.();
+  };
 }

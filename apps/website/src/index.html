@@ -22,14 +22,14 @@
   <meta name="twitter:image" content="https://www.jimmyweber.com/worklog/preview.png">
   <meta name="twitter:image:alt" content="Worklog app icon and wordmark">
   <meta name="theme-color" content="#101410">
-  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./styles.css?v=19">
   <link rel="stylesheet" href="./metric-explorer.css?v=4">
   <link rel="stylesheet" href="./gta-report.css?v=4">
   <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=1">
   <link rel="stylesheet" href="./work-history.css?v=1">
   <link rel="stylesheet" href="./ai-view.css?v=1">
   <link rel="stylesheet" href="./device-view.css?v=1">
-  <script type="module" src="./activity.js?v=27"></script>
+  <script type="module" src="./activity.js?v=28"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -136,6 +136,7 @@
           <span id="active-days"></span>
         </div>
         <p id="range-caption" class="caption range-caption" role="status"></p>
+        <p id="token-source" class="caption"></p>
         <dl class="metrics" id="metrics"></dl>
         <div class="usage-inline" id="usage-remaining" role="group" aria-label="Codex usage remaining"><span>Usage remaining</span><span>Unavailable</span></div>
       </section>
@@ -154,6 +155,7 @@
             <button type="button" data-metric="both" aria-pressed="false">Both</button>
             <button type="button" data-metric="agents" aria-pressed="false">Agents</button>
             <button type="button" data-metric="subagents" aria-pressed="false">Subagents</button>
+            <button type="button" data-metric="tokens" aria-pressed="false">Tokens</button>
           </div>
         </div>
         <div class="plot-scroll">

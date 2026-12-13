@@ -1,5 +1,5 @@
 import { mergeTokenDays, validDate } from "./date-ranges.js?v=4";
-import { deviceName, projectRows, unassigned } from "./scope.js?v=1";
+import { deviceName, projectRows, unassigned } from "./scope.js?v=2";
 
 const measured = value => Number.isSafeInteger(value) && value >= 0;
 const number = new Intl.NumberFormat("en-US");
@@ -78,7 +78,7 @@ export function renderDevices(container, { sources, bounds, project, timeZone, r
   }
   const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const range = date.formatRange(Date.parse(bounds.start), Date.parse(bounds.end));
-  caption.textContent = [range, project, "GitHub counts are shared across devices"].filter(Boolean).join(" · ");
+  caption.textContent = [range, project, "Local observations", "GitHub counts are shared across devices"].filter(Boolean).join(" · ");
   const time = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
   const grid = node("div", "device-grid");
   for (const source of sources) {

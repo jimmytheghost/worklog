@@ -8,6 +8,7 @@ export function heatmapValue(day, metric) {
     const observed = activityKeys.map((key) => day[key]).filter((value) => value != null);
     return observed.length ? observed.reduce((total, value) => total + value, 0) : null;
   }
+  if (metric === "tokens" && day.tokensKnowledge === "unknown") return null;
   return day[metric] ?? null;
 }
 

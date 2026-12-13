@@ -226,7 +226,10 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .range-presets button[aria-pressed="true"], .custom-range button, .custom-range button:hover { background: var(--accent); border-color: var(--accent); color: var(--canvas); }
 .custom-range { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 10px 16px; margin-bottom: 12px; }
 #range-error { color: var(--stale); font: .76rem/1.4 var(--mono); }
-.range-caption { margin-bottom: 12px; }
+.range-caption { margin-bottom: 6px; }
+#token-source { margin: 0 0 12px; line-height: 1.55; }
+#token-source strong { color: var(--text); }
+#token-source .recent-usage { color: var(--accent); }
 @media (max-width: 640px) {
   .range-picker, .month-picker { width: 100%; }
   .month-picker select { flex: 1; min-width: 0; }
@@ -618,6 +621,7 @@ h1 { font-size: clamp(2.8rem, 5vw, 3.2rem); }
   .usage-checked { font-size: .75rem; }
   .charts { gap: 14px; }
   .heatmap-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 4px; }
+  .heatmap-metrics [data-metric="tokens"] { grid-column: 1 / -1; }
   .heatmap-metrics button { min-height: 44px; font-size: .875rem; }
   .heatmap-grid { min-width: 0; grid-template-columns: 29px repeat(var(--weeks), minmax(0, 1fr)); gap: 3px; }
   .heatmap-day { height: 24px; }

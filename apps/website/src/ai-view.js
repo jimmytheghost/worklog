@@ -1,4 +1,4 @@
-import { buildMetricSeries, metricSummary } from "./metric-series.js?v=5";
+import { buildMetricSeries, metricSummary } from "./metric-series.js?v=6";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 
 const labels = { tokens: "Tokens", agents: "Agents", subagents: "Subagents" };
@@ -20,15 +20,18 @@ export function dailyStats(days, key, bounds) {
   return { ...stats, stale: points.some(point => point.stale) };
 }
 
-function metricBlock(days, key, bounds, onDay) {
+function metricBlock(days, key, bounds, onDay, account) {
   const stats = dailyStats(days, key, bounds);
   const block = node("div", null, "ai-stat");
-  const title = node("h3", labels[key]);
+  const title = node("h3", key === "tokens" ? (account ? "Account tokens" : "Observed tokens") : labels[key]);
   const flags = [];
   if (stats.stale) flags.push("Stale");
-  if (stats.available && (stats.partial || stats.missing)) flags.push("Partial");
+  if (stats.available && (stats.partial || stats.missing)) {
+    flags.push(account && key === "tokens" ? "Daily gaps" : "Partial");
+  }
   if (flags.length) title.append(node("span", flags.join(" · "), "ai-flags"));
-  const coverage = node("p", `${stats.available} of ${stats.available + stats.missing} days measured`, "caption");
+  const daysLabel = account && key === "tokens" ? "days reported" : "days measured";
+  const coverage = node("p", `${stats.available} of ${stats.available + stats.missing} ${daysLabel}`, "caption");
   block.append(title, node("strong", format(stats.total), "ai-total"), coverage);
   if (stats.peak) {
     block.append(node("p", `${format(stats.average)} per measured day`, "ai-average"));
@@ -150,7 +153,7 @@ function renderAllowance(history, bounds, timeZone) {
   return section;
 }
 
-export function renderAI(container, { days, usageHistory, bounds, timeZone, onDay, rolling }) {
+export function renderAI(container, { days, usageHistory, bounds, timeZone, onDay, rolling, account, all }) {
   if (!container) return;
   const title = node("h2", "AI usage");
   title.id = "ai-title";
@@ -160,11 +163,19 @@ export function renderAI(container, { days, usageHistory, bounds, timeZone, onDa
     grid.append(node("p", "Choose a calendar range for daily peaks and averages.", "ai-empty"));
   } else {
     const metrics = node("div", null, "ai-stats");
-    for (const key of Object.keys(labels)) metrics.append(metricBlock(days, key, bounds, onDay));
+    for (const key of Object.keys(labels)) metrics.append(metricBlock(days, key, bounds, onDay, account));
     grid.append(metrics);
   }
   grid.append(renderAllowance(usageHistory, bounds, timeZone));
-  container.replaceChildren(title, grid);
+  const facts = [];
+  if (account && all) {
+    if (account.lifetime !== null) facts.unshift("Lifetime " + format(account.lifetime) + " tokens");
+    if (account.peak !== null) facts.push("Peak day " + format(account.peak));
+    if (account.streak !== null) facts.push("Current streak " + format(account.streak) + (account.streak === 1 ? " day" : " days"));
+    if (account.best !== null) facts.push("Best streak " + format(account.best) + (account.best === 1 ? " day" : " days"));
+  }
+  facts.push("Agents and subagents count once per active day");
+  container.replaceChildren(title, node("p", facts.join(" · "), "caption"), grid);
 }
 
 export function projectStats({ aiDays = [], aiPartial = false, aiStale = false }) {

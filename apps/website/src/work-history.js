@@ -7,6 +7,15 @@ const dateLabel = new Intl.DateTimeFormat("en-US", {
 });
 const commitUrl = /^https:\/\/github\.com\/[a-z0-9-]+\/[a-z0-9_.-]+\/commit\/[0-9a-f]{40,64}$/i;
 const labels = { commit: "Commit", push: "Push", codex: "Codex" };
+export function gitDescription(event) {
+  if (event.kind === "commit") return event.subject || "Commit";
+  switch (event.gitKind) {
+    case "force_push": return "Force push";
+    case "branch_creation": return "Branch created";
+    case "branch_deletion": return "Branch deleted";
+    default: return event.subject || "Push observed";
+  }
+}
 const measures = [["tokens", "Tokens"], ["agents", "Agents"], ["subagents", "Subagents"]];
 const measured = value => Number.isSafeInteger(value) && value >= 0;
 
@@ -14,7 +23,8 @@ function dailySummary(day) {
   const counts = measures.map(([key, label]) => {
     const partial = day.partialMetrics?.includes(key) || (key === "tokens" && day.tokensKnowledge === "partial");
     const value = measured(day[key]) ? number.format(day[key]) + (partial ? " (partial)" : "") : "unavailable";
-    return label + " " + value;
+    const description = key === "tokens" && day.tokenSource === "account" ? "Account tokens" : label;
+    return description + " " + value;
   });
   if (day.staleMetrics?.length) counts.push("Stale report");
   return counts.join(" · ");
@@ -31,7 +41,7 @@ export function historyRows({ months, days }) {
         const instant = typeof occurredAt === "string" && /T.*Z$/.test(occurredAt)
           && validDate(occurredAt.slice(0, 10)) ? Date.parse(occurredAt) : NaN;
         const row = {
-          date, kind, project: project.name, subject: event.subject || labels[kind],
+          date, kind, project: project.name, subject: gitDescription(event),
           at: Number.isFinite(instant) ? instant : null,
         };
         if (kind === "commit" && typeof url === "string" && commitUrl.test(url)) row.url = url;
@@ -93,13 +103,12 @@ export function createWorkHistory(container, timeZone) {
   const $ = selector => container.querySelector(selector);
   const query = $("#history-query"), date = $("#history-day"), kind = $("#history-kind");
   const groups = $(".history-groups"), more = $("#history-more");
-  $("#history-zone").textContent = timeZone + " · Newest first · GitHub events and daily Codex totals";
   let rows = [], matches = [], shown = 0;
 
-  function appendPage() {
+  function appendPage(limit = pageSize) {
     const start = shown;
     let first;
-    for (const row of matches.slice(start, start + pageSize)) {
+    for (const row of matches.slice(start, start + limit)) {
       let group = groups.lastElementChild;
       if (group?.dataset.date !== row.date) {
         group = node("div", "history-group");
@@ -140,12 +149,13 @@ export function createWorkHistory(container, timeZone) {
     }
   }
 
-  function refresh() {
+  function refresh(keepPage = false) {
+    const limit = keepPage === true ? Math.max(shown, pageSize) : pageSize;
     matches = filterHistory(rows, { query: query.value, date: date.value, kind: kind.value });
     shown = 0;
     groups.replaceChildren();
     if (!matches.length) groups.append(node("p", "empty", "No published entries for these filters."));
-    appendPage();
+    appendPage(limit);
   }
 
   function resetFilters(day) {
@@ -154,7 +164,7 @@ export function createWorkHistory(container, timeZone) {
     refresh();
   }
 
-  more.addEventListener("click", appendPage);
+  more.addEventListener("click", () => appendPage());
   query.addEventListener("input", refresh);
   kind.addEventListener("change", refresh);
   date.addEventListener("change", () => {
@@ -167,14 +177,16 @@ export function createWorkHistory(container, timeZone) {
     resetFilters("");
   });
   return {
-    render(scope) {
+    render(scope, keepPage = false) {
+      const source = scope.days.some(day => day.tokenSource === "account") ? "Codex account dates" : "Local token observations";
+      $("#history-zone").textContent = timeZone + " · Newest first · GitHub events · " + source + " · Daily active sessions";
       rows = historyRows(scope);
       date.min = scope.days[0]?.date ?? "";
       date.max = scope.days.at(-1)?.date ?? "";
       const day = new URL(location.href).searchParams.get("day");
       date.value = validDate(day) && day >= date.min && day <= date.max ? day : "";
       if (day && !date.value) history.replaceState(history.state, "", historyUrl(location.href, ""));
-      refresh();
+      refresh(keepPage);
     },
     openDate(day) {
       if (!validDate(day)) return;

@@ -149,7 +149,7 @@ export function metricSummary(points, metric) {
 }
 
 /** Exports only the selected aggregate, never project names or event subjects. */
-export function seriesCsv(points, metric, window) {
+export function seriesCsv(points, metric, window, tokenSource) {
   if (!Object.hasOwn(metricDefinitions, metric)) throw new RangeError("Unknown metric");
   if (window) {
     const validInstants = [window.startAt, window.endAt].every((value) => typeof value === "string"
@@ -161,10 +161,13 @@ export function seriesCsv(points, metric, window) {
   }
   // Freshness is independent of observation quality. Keep the original columns
   // when the feed supplied no stale flags. Never export a project or scope label.
+  if (tokenSource != null && (metric !== "tokens" || !["account", "local"].includes(tokenSource))) {
+    throw new RangeError("Unknown token source");
+  }
   const includeStale = points.some(point => point.stale);
   const prefix = window ? `${window.startAt},${window.endAt},` : "";
   return [
-    `${window ? "window_start,window_end," : ""}date,end_date,${metric},quality${includeStale ? ",stale" : ""}`,
-    ...points.map((point) => `${prefix}${point.date},${point.endDate},${point.value ?? ""},${point.value === null ? "unavailable" : point.partial ? "partial" : "available"}${includeStale ? "," + Boolean(point.stale) : ""}`),
+    `${window ? "window_start,window_end," : ""}date,end_date,${metric},quality${includeStale ? ",stale" : ""}${tokenSource ? ",source" : ""}`,
+    ...points.map((point) => `${prefix}${point.date},${point.endDate},${point.value ?? ""},${point.value === null ? "unavailable" : point.partial ? "partial" : "available"}${includeStale ? "," + Boolean(point.stale) : ""}${tokenSource ? "," + tokenSource : ""}`),
   ].join("\r\n") + "\r\n";
 }

@@ -103,7 +103,7 @@ export function initializeStory(buildData) {
     const data = buildData();
     renderStory(dialog, data);
     error.hidden = true;
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     save.onclick = async () => {
       save.disabled = true;
       error.hidden = true;
@@ -127,4 +127,5 @@ export function initializeStory(buildData) {
   });
   window.addEventListener("hashchange", sync);
   sync();
+  return sync;
 }

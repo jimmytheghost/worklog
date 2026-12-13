@@ -44,3 +44,15 @@ test("malformed duplicate timestamps cannot hide a trustworthy observation", () 
   const exact = { name: "owner/repo", activity: [{ ...commit("owner/repo", "a"), occurredAt: "2026-11-16T12:00:00.000Z" }] };
   assert.equal(mergeGitHubHistory([feed(malformed), feed(exact)]).get(month)[0].activity[0].occurredAt, "2026-11-16T12:00:00.000Z");
 });
+
+test("anonymous commits stay deduplicated and redacted even beside named older observations", () => {
+  const name = "example/clock";
+  const old = { name, key: "repo", activity: [{ ...commit(name, "a"), subject: "Synthetic subject" }] };
+  const current = { name: "Private project xyz", key: "repo", activity: [{date, kind: "commit", key: "xyz"}] };
+  for (const sources of [[feed(old), feed(current)], [feed(current), feed(old)]]) {
+    const [merged] = mergeGitHubHistory(sources).get(month);
+    assert.equal(merged.name, current.name);
+    assert.equal(merged.commits, 1);
+    assert.doesNotMatch(JSON.stringify(merged), /example|Synthetic|https:/);
+  }
+});

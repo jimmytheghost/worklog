@@ -12,7 +12,7 @@ export function mergeGitHubHistory(sources) {
   for (const months of sources) {
     for (const { projects } of months) {
       for (const { key, name } of projects) {
-        if (key && !names.has(key)) names.set(key, name);
+        if (key && (!names.has(key) || name.startsWith("Private project "))) names.set(key, name);
         if (key && !keysByName.has(name.toLowerCase())) keysByName.set(name.toLowerCase(), key);
       }
     }
@@ -25,10 +25,14 @@ export function mergeGitHubHistory(sources) {
         const slug = project.name.toLowerCase();
         const key = project.key ?? keysByName.get(slug) ?? slug;
         const name = names.get(key) ?? project.name;
-        const repo = repositories.get(key) ?? { name, commits: new Map(), days: new Map(), pushDates: new Map() };
+        const repo = repositories.get(key) ?? { name, commits: new Map(), days: new Map(), eventDates: new Map() };
         repositories.set(key, repo);
         const counts = new Map();
-        for (const row of project.activity) {
+        for (const event of project.activity) {
+          // The anonymized projection wins if an older companion still names this repository.
+          const row = name.startsWith("Private project ")
+            ? { kind: event.kind, key: event.key, date: event.date, occurredAt: event.occurredAt, gitKind: event.gitKind }
+            : event;
           const sha = row.kind === "commit" && commitSha.exec(row.url ?? "")?.[1].toLowerCase();
           if (sha) {
             repo.commits.set(sha, preferTimestamp(repo.commits.get(sha), row));
@@ -36,9 +40,9 @@ export function mergeGitHubHistory(sources) {
           }
           const bucket = `${row.date}:${row.kind}`;
           if (row.key) {
-            const previous = repo.pushDates.get(row.key);
+            const previous = repo.eventDates.get(row.key);
             if (previous && previous !== bucket) continue;
-            repo.pushDates.set(row.key, bucket);
+            repo.eventDates.set(row.key, bucket);
           }
           const day = repo.days.get(bucket) ?? { identified: new Map(), largest: [] };
           repo.days.set(bucket, day);

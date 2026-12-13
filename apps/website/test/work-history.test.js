@@ -50,3 +50,11 @@ test("history date links preserve shared filters and reject impossible dates", (
   assert.equal(historyUrl(url, "").href, base + "#work-history");
   assert.equal(historyUrl(url, "2026-02-30").href, base + "#work-history");
 });
+
+test("the existing pushes filter retains branch activity with accurate descriptions", () => {
+  const activity = ["branch_creation", "branch_deletion", "force_push", "push", undefined]
+    .map(gitKind => ({date, kind: "push", gitKind}));
+  const rows = historyRows({months:[{projects:[{name:"example/repo", activity}]}], days:[]});
+  assert.deepEqual(filterHistory(rows, { kind: "push" }).map(r => r.subject),
+    ["Branch created", "Branch deleted", "Force push", "Push observed", "Push observed"]);
+});

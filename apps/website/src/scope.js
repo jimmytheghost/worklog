@@ -1,4 +1,4 @@
-import { mergeGitHubHistory } from "./github-history.js?v=2";
+import { mergeGitHubHistory } from "./github-history.js?v=3";
 import { mergeTokenDays, validDate } from "./date-ranges.js?v=4";
 
 const amount = value => Number.isSafeInteger(value) && value >= 0;

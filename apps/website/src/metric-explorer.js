@@ -1,4 +1,4 @@
-import { buildMetricSeries, metricDefinitions, metricSummary, rollingDateRange, seriesCsv } from "./metric-series.js?v=5";
+import { buildMetricSeries, metricDefinitions, metricSummary, rollingDateRange, seriesCsv } from "./metric-series.js?v=6";
 
 const full = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -86,6 +86,10 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   endControl.value = latestDate;
   for (const input of [startControl, endControl]) { input.min = earliest; input.max = latestDate; }
 
+  let account = null;
+  const accountMode = () => metric === "tokens" && range !== "today" && account;
+  const metricLabel = () => accountMode() ? "Account tokens" : metricDefinitions[metric].label;
+
   function refreshCards() {
     for (const button of metrics.querySelectorAll("[data-explorer-metric]")) {
       button.setAttribute("aria-expanded", String(open && button.dataset.explorerMetric === metric));
@@ -133,7 +137,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     selected = Math.max(0, Math.min(index, points.length - 1));
     const point = points[selected];
     $(".explorer-inspect-date").textContent = point.label;
-    $(".explorer-inspect-value").textContent = `${format(point.value)}${point.value === null ? "" : ` ${metricDefinitions[metric].label.toLowerCase()}`}`;
+    $(".explorer-inspect-value").textContent = `${format(point.value)}${point.value === null ? "" : ` ${metricLabel().toLowerCase()}`}`;
     $(".explorer-inspect-quality").textContent = `${quality(point)}${pinned ? " · Pinned" : ""}`;
     $(".explorer-day").hidden = !onDay || range === "today" || groupControl.value !== "day" || point.date !== point.endDate;
     $(".explorer-prev").disabled = selected === 0;
@@ -144,7 +148,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
       marker.setAttribute("cx", x); marker.setAttribute("cy", y ?? dimensions.bottom);
       marker.setAttribute("data-missing", String(y === null));
     }
-    svg.setAttribute("aria-label", `${point.label}: ${format(point.value)} ${metricDefinitions[metric].label.toLowerCase()}, ${quality(point)}. Use arrow keys to inspect dates.`);
+    svg.setAttribute("aria-label", `${point.label}: ${format(point.value)} ${metricLabel().toLowerCase()}, ${quality(point)}. Use arrow keys to inspect dates.`);
   }
   function draw() {
     if (!open || view !== "chart") return;
@@ -176,7 +180,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
       const value = ceiling * i / 4, cy = y(value);
       svg.append(svgNode("line", { x1: left, x2: right, y1: cy, y2: cy, class: "explorer-guide" }), svgNode("text", { x: left - 10, y: cy + 4, "text-anchor": "end", class: "explorer-axis" }, short(value)));
     }
-    svg.append(svgNode("text", { x: left, y: 12, class: "explorer-axis" }, metricDefinitions[metric].label));
+    svg.append(svgNode("text", { x: left, y: 12, class: "explorer-axis" }, metricLabel()));
     const tickCount = rollingTokens ? (width < 550 ? 3 : 6) : Math.min(width < 550 ? 3 : 6, points.length);
     const ticks = new Set(Array.from({ length: tickCount }, (_, i) => rollingTokens ? i : Math.round(i * (points.length - 1) / Math.max(1, tickCount - 1))));
     for (const i of ticks) {
@@ -211,7 +215,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   }
   function renderTable() {
     $(".explorer-table-caption").textContent = range === "today" && metric === "tokens"
-      ? "Observed tokens · Last 24 hours" : `${metricDefinitions[metric].label} by ${groupControl.value}`;
+      ? "Observed tokens · Last 24 hours" : `${metricLabel()} by ${groupControl.value}`;
     const rows = points.map((point) => {
       const row = node("tr");
       const heading = node("th", point.label); heading.scope = "row";
@@ -226,6 +230,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     const monthlyOnly = legacyTokens && metric === "tokens" && !isToday;
     groupControl.disabled = monthlyOnly || windowTokens;
     groupControl.value = windowTokens ? "day" : monthlyOnly ? "month" : group;
+    metricControl.querySelector('[value="tokens"]').textContent = range !== "today" && account ? "Account tokens" : "Observed tokens";
     metricControl.value = metric;
     for (const button of panel.querySelectorAll("[data-range]")) button.setAttribute("aria-pressed", String(button.dataset.range === range));
     $(".explorer-custom").hidden = range !== "custom";
@@ -251,16 +256,18 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     selected = Math.max(0, points.findLastIndex(({ value }) => value !== null));
     pinned = false;
     const summary = metricSummary(points, metric);
-    const label = metricDefinitions[metric].label;
+    const official = accountMode();
+    const label = metricLabel();
     $("#explorer-title").textContent = label;
     const groupLabel = { day: "Daily", week: "Weekly", month: "Monthly" }[groupControl.value];
     $(".explorer-period").textContent = isToday
       ? `${today.label ?? "Last 24 hours"}${windowTokens ? " · One window observation" : ` · ${groupLabel} observations`}`
       : `${start} — ${end} · ${groupLabel} observations${monthlyOnly && range === "30" ? " (full-month totals)" : ""}`;
-    if (scopeLabel) $(".explorer-period").append(" · ", scopeLabel);
+    if (official) $(".explorer-period").append(" · Codex account dates" + (account.last ? " · Latest " + account.last : " · No daily reports"));
+    else if (scopeLabel) $(".explorer-period").append(" · ", scopeLabel);
     const interval = windowTokens ? "window" : groupControl.value;
     const stats = [
-      [metric === "projects" ? "Distinct projects" : monthlyOnly && range === "30" ? "Published month totals" : "Observed total", summary.total],
+      [official ? "Reported total" : metric === "projects" ? "Distinct projects" : monthlyOnly && range === "30" ? "Published month totals" : "Observed total", summary.total],
       [`Average / ${interval}`, summary.average],
       [`Peak ${interval}`, summary.peak?.value ?? null],
       ["Observed points", `${summary.available} / ${points.length}`],
@@ -283,6 +290,12 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
       : metric === "projects"
         ? "Projects count once per interval with recorded Git or attributed AI activity. Unattributed usage is excluded. Each project counts once in the total."
         : "Gaps mark unavailable intervals. Hollow points mark partial observations. Averages include measured zeros and skip gaps. Check Data status for source freshness.";
+    if (official) {
+      $(".explorer-note").textContent = "Dates follow Codex. Gaps are unavailable. Averages use reported intervals only.";
+      if (range === "all" && account.lifetime !== null && summary.total !== account.lifetime) {
+        $(".explorer-note").append(" Codex reports " + format(account.lifetime) + " lifetime tokens separately from this series.");
+      }
+    }
     if (stale) $(".explorer-note").append(" Stale observations reflect the last available report.");
     refreshCards(); renderTable(); draw(); inspect(selected);
     $(".explorer-announcement").textContent = `${label}. ${groupLabel} view, ${start} through ${end}.`;
@@ -336,7 +349,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   });
   function announcePoint() {
     const point = points[selected];
-    if (point) $(".explorer-announcement").textContent = `${point.label}: ${format(point.value)} ${metricDefinitions[metric].label.toLowerCase()}, ${quality(point)}.`;
+    if (point) $(".explorer-announcement").textContent = `${point.label}: ${format(point.value)} ${metricLabel().toLowerCase()}, ${quality(point)}.`;
   }
   function move(delta) { pinned = false; inspect(selected + delta); announcePoint(); }
   $(".explorer-day").addEventListener("click", () => {
@@ -361,7 +374,8 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   svg.addEventListener("pointermove", (event) => { if (!pinned) inspect(pointAt(event)); });
   svg.addEventListener("click", (event) => { inspect(pointAt(event)); pinned = !pinned; inspect(selected); });
   $(".explorer-export").addEventListener("click", () => {
-    const url = URL.createObjectURL(new Blob([seriesCsv(points, metric, range === "today" ? today?.bounds : undefined)], { type: "text/csv;charset=utf-8" }));
+    const source = metric === "tokens" ? (accountMode() ? "account" : "local") : undefined;
+    const url = URL.createObjectURL(new Blob([seriesCsv(points, metric, range === "today" ? today?.bounds : undefined, source)], { type: "text/csv;charset=utf-8" }));
     const link = node("a"); link.href = url;
     const { start, end } = bounds();
     link.download = `worklog-${metric}-${start}-${end}.csv`;
@@ -372,7 +386,13 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   observer.observe(panel);
   return {
     refresh(period, data = {}) {
+      const inspected = data.refresh && open ? points[selected]?.date : null;
+      const wasPinned = pinned;
+      const previousRange = range;
+      const previousCustom = [startControl.value, endControl.value];
+      const priorPeriod = currentPeriod;
       refreshCards();
+      account = data.account ?? null;
       months = data.months ?? months;
       days = data.days ?? days;
       if (Object.hasOwn(data, "today")) today = data.today;
@@ -391,14 +411,26 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
       }
       currentPeriod = key;
       if (period.mode === "today" && today) range = "today";
-      else if (!requesting || range === "today" || bounds(false).start !== period.start || bounds(false).end !== period.end) {
+      else if (!(data.refresh && open && currentPeriod === priorPeriod) && (!requesting || range === "today" || bounds(false).start !== period.start || bounds(false).end !== period.end)) {
         range = data.selection === "all" && period.start === earliest && period.end === latestDate ? "all"
           : data.selection === "30" && period.start === rollingDateRange(latestDate).start && period.end === latestDate ? "30"
           : "custom";
       }
       startControl.value = period.start;
       endControl.value = period.end;
-      if (open) render();
+      if (data.refresh && open && previousRange === "custom" && priorPeriod === key && range === "custom") {
+        [startControl.value, endControl.value] = previousCustom;
+      }
+      if (open) {
+        render();
+        if (inspected) {
+          const index = points.findIndex(point => point.date === inspected);
+          if (index >= 0) {
+            pinned = wasPinned;
+            inspect(index);
+          }
+        }
+      }
     },
   };
 }
