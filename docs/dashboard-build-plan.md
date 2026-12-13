@@ -1,0 +1,107 @@
+# Worklog dashboard build plan
+
+**Draft for review · December 12, 2026**
+
+This document proposes a build. The [README](../README.md) describes what works today. Implementation and deployment are outside this planning pass.
+
+The native app should answer “How am I doing right now?” in one glance. The website should answer “What happened, when, on which projects, and how does that compare?” across the entire published record.
+
+## What a finished dashboard should do
+
+Imagine selecting September, narrowing the view to one project and comparing it with August. The totals, charts, history and CSV should use the same dates and filters. Selecting a peak day should reveal the work behind it. Clearing the filters should restore the whole record. If part of September is missing, the comparison should say how many days were observed.
+
+| Area | Keep | Build next |
+| --- | --- | --- |
+| **Overview** | Range picker, totals, small trend charts, current allowance | Add active days, previous-period changes and a brief explanation of which devices contributed. Keep the current allowance independent of historical filters. |
+| **Activity** | Heatmap, daily details, weekly subtotal, chart, table and CSV | Compare periods and eligible devices. Choose a date to open its history. Keep the 90-day heatmap clearly labeled and make older dates reachable through the range picker. |
+| **AI usage** | Daily token observations, top-level sessions and subagents | Show peaks, averages per measured day and coverage. Give official allowance and reset observations their own timeline. |
+| **Projects** | Searchable projects with separate commit and push histories | Show attributed tokens, agents and subagents, including projects with only AI activity. Keep unattributed usage visible. |
+| **Work history** | All published project events and daily Codex counts | Add one searchable timeline with date, project, activity type and applicable device filters. Group daily aggregates by date, without inventing individual actions or times. |
+| **Reports** | GTA Report, Story, share links and downloads | Give special reports a home separate from the main statistics. Preserve their own date ranges and label exactly what each comparison measures. |
+
+Keep **Data status** accessible from all sections. Retain the existing visual style, palette controls, mobile layout and keyboard navigation. Use a single static dashboard with linkable sections. The first screen should stay readable without opening a chart.
+
+## Data boundaries
+
+Each machine keeps its existing read-only collectors, one local service and one SQLite ledger. The app reads local summaries. The website reads the public `activity.json` and `codex-devices.json` feeds. It must work while the recording machines are offline. Preserve complete local monthly history and make every published entry reachable, even with collapsed lists or pagination.
+
+| Question | Evidence and rule |
+| --- | --- |
+| How many commits and pushes? | Merge shared GitHub records before counting. Use repository identity and SHA for commits and stable event keys for identified pushes. Preserve the existing lower bound for legacy pushes. A push containing three commits is still one push. |
+| Which computer did the work? | Compare local Codex observations by recording device. A copy of the same GitHub event on two machines establishes visibility, not authorship by a device. Label Git totals as shared or show device attribution as unavailable. |
+| How many agents and tokens? | Count each top-level session and subagent once per active reporting day per device. Sum daily counts for ranges. Sum observed token increases, including resumed sessions. Never add a legacy monthly total to the daily rows or prorate it. |
+| Which project used the tokens? | Resolve repository identity locally from existing metadata. Assign each counted contribution once. Keep missing or ambiguous matches in **Unattributed**. Do not infer attribution from a nearby commit. Reconcile attributed plus unattributed subtotals to the same overall observation. |
+| How much allowance was left? | The current account snapshot is separate from local tokens. For history, sample only the primary publisher’s permitted numeric windows, timestamps and reset times after a successful refresh. Deduplicate repeats, break the series at resets or account changes, and show gaps. History starts with the first retained sample. Never sum percentages across machines or convert them into token counts. |
+| What can visitors see? | Preserve the public allowlist. Existing feeds may expose private repository names and commit subjects. Review new fields and any new associations before publishing. Group unapproved project identities anonymously. Never export local paths, account or session identifiers, prompts, responses, tool output, credentials, diffs or raw ledgers. |
+
+### Date and coverage rules
+
+- Use the configured reporting timezone, currently `America/Denver`. Today is a calendar day. Last 24 hours uses exact timestamps. The weekly recap starts Monday. The rolling seven-day preset includes today and six prior dates.
+- Compare a complete calendar month with the prior calendar month. Compare rolling and custom ranges with the preceding equal number of calendar days. For an open period, label it in progress and compare matching elapsed time only when available. Let All stand alone.
+- Show absolute differences. Show percentage change only with a positive, comparable baseline and sufficient coverage. For example, a rise from zero to four pushes is **+4 pushes**. For incomplete periods, show observed values and coverage side by side and suppress misleading rankings or percentages.
+- A measured zero counts toward averages. A missing date does not. State the denominator. Distinguish an absent field, an unavailable value, a partial subtotal and a stale report. Preserve freshness independently from completeness in charts, tables and downloads.
+
+## Build sequence
+
+### 1. Agree on the numbers
+
+Inventory the existing fields in `packages/domain`, `packages/storage`, `apps/service/src` and both publishers’ projections. Record which values are available now, which can be derived and which require new observations. Align the [product brief](product-brief.md), [data contract](data-contract.md) and [website handoff](../WEBSITE-HANDOFF.md) with current calendar-day and daily-token behavior before using older examples.
+
+Create synthetic Mac and Windows fixtures with a shared commit and push, a resumed session crossing midnight, a subagent, an unattributed project, a measured zero, an unknown day, a stale machine and a legacy monthly feed. Write expected totals by hand for one date, a week and a month.
+
+**Exit check.** Every number has a source, unit, time boundary, privacy classification and expected result. The fixtures prove replay safety and cross-device deduplication. Windows daily reporting remains a separate reconciliation task while the PC is unavailable.
+
+### 2. Deliver the first useful website update
+
+Build shared date, comparison and filter state around the existing website modules. Start with Overview and Activity. Reuse the current metric explorer and CSV. Connect a selected date to a first chronological view using the published Git events and daily AI aggregates already available. Keep existing range URLs and GTA links working.
+
+**Exit check.** Select a completed month, compare it with the previous month, open a peak date, find a commit and export the same interval. The values agree end to end on desktop and mobile. This step needs no new collection or live database migration.
+
+### 3. Add the missing evidence
+
+Prototype project attribution and allowance samples separately. Measure how many observations can be linked reliably, estimate storage and feed growth from a representative sample, and document the oldest trustworthy date. Use additive migrations, idempotent writes and optional feed fields. Keep older publishers and clients working. Validate on disposable copies before a live rollout.
+
+**Exit check.** Repeated syncs do not change closed dates. A project with AI work and no Git events is represented. Ambiguous work stays unattributed. Reset boundaries and missing snapshots stay visible. A public-field test rejects private input fields. Record what cannot be reconstructed.
+
+### 4. Complete the dashboard
+
+Connect the new projections to AI usage, Projects and Work history. Add device comparisons only where the source supports them. Preserve active filters across links, charts, tables and exports. Move special comparisons into Reports without breaking existing shared URLs. Make source freshness, unsupported filters and incomplete data understandable at the point of use.
+
+**Exit check.** A visitor can answer “Which project used the most observed tokens last month?” and “What happened on this day?” or see exactly why the evidence is insufficient. Searching and loading more results reaches the last record of a busy month. The interface handles a single device, mixed publisher versions and an offline device.
+
+### 5. Verify and roll out
+
+Run the checks in [AGENTS.md](../AGENTS.md#validation). Test the dashboard at 320, 390, 768 and 1280 pixels, with keyboard navigation, all palettes, long project names and empty ranges. Check page weight and interaction time against the existing site using the same fixtures. Verify the native clients still read summaries, open cached data and link to the website.
+
+For an authorized release, back up each affected ledger and runtime, validate one machine at a time and keep one service per machine. Compare a closed date across the ledger, local API, public feed, dashboard and CSV after two syncs. Follow the [Windows instructions](../apps/windows/README.md) when that machine is available. Use the [website publisher and rollback procedure](../WEBSITE-HANDOFF.md) separately from feed updates. A frontend rollback must leave live ledgers and feeds intact.
+
+**Exit check.** Record tested revisions, platform results, remaining gaps and rollback evidence. Mark Windows verified only after an actual Windows check. Update public documentation only for shipped behavior.
+
+## Subagent assignments
+
+The lead owns scope, shared definitions, fixture expectations, integration, user updates and release decisions. Plan for up to three concurrent subagents to keep related changes easy to review. Assign a single writer to each file in a wave. The lead owns `index.html`, `activity.js`, `styles.css`, shared URL state and final wiring. Feature owners return isolated modules, tests and a short integration note.
+
+| Wave | Subagent | Task and handoff |
+| --- | --- | --- |
+| 1 | Data audit | Trace each metric from collector to screen. Return the field inventory, double-counting risks and gaps. Read-only. |
+| 1 | UX audit | Map the six areas to the current page. Return desktop and mobile flows, deep links and keyboard behavior. Read-only. |
+| 1 | Test design | Create synthetic fixtures and independent expected results in a dedicated test directory. Identify legacy and privacy cases. |
+| 2 | Comparisons | Own range and comparison helpers and focused tests. Cover daylight saving, unequal months, zero baselines and incomplete periods. |
+| 2 | History | Own timeline grouping, filtering and pagination modules and tests. Prove every published event remains reachable exactly once. |
+| 2 | Explorer | Own metric series, explorer and CSV code and tests. Keep values, scope and quality consistent across formats. |
+| 3 | Project attribution | Own local repository attribution queries and tests. Return a reconciled aggregate and unattributed remainder. |
+| 3 | Account history | Own allowance observation logic, its dedicated storage module and tests. Show replay, reset, account-change and gap behavior. |
+| 3 | Feed compatibility | Own synthetic publisher and consumer contract tests for current, extended and legacy feeds. Check the allowlist and payload size. |
+| 4 | AI and Projects | Own isolated AI and project detail views and tests using the integrated projections. |
+| 4 | Reports and devices | Own special-report navigation, compatible links and device comparison views and tests. |
+| 4 | Independent review | Trace fixture totals independently, review privacy and accessibility, and report reproducible defects. Recheck after integration. |
+
+The lead freezes the contract after wave 1, integrates and validates wave 2 before expanding collection, and owns shared schemas, migration order, service routes and publisher wiring after wave 3. When a Windows session is available, assign a subagent the Windows model tests, native build and fixture checks. The lead handles live reconciliation. The lead verifies the integrated result and records any untested platform.
+
+### Example acceptance test
+
+Both feeds report the same three commits and one identified push. The Mac reports 120 tokens for a known project and 30 unattributed tokens. Windows has only a monthly figure. The site must show **3 commits, 1 push and 150 observed tokens (partial)** for the day. The project gets 120 tokens. The remaining 30 stay unattributed. When Windows supplies 50 measured tokens for that project on the same day, the combined subtotal becomes 200 and the project subtotal becomes 170. Replaying either feed leaves those values unchanged. The two Git totals never change.
+
+### Handoff and review
+
+Each handoff lists changed files, tests run, example input and expected output, unresolved risks and dependencies. Subagents must not stage unrelated work, push competing changes, touch live ledgers or publish. The lead validates, commits and pushes each completed task under the [repository workflow](../AGENTS.md).

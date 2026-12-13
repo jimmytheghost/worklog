@@ -1,6 +1,11 @@
 # Worklog
 
-A local macOS menu-bar and Windows tray app for keeping track of GitHub commits, pushes, and Codex usage.
+I use Worklog to keep track of my GitHub commits and pushes, Codex tokens, agents and subagents. I check the app while I work and use the [website](https://www.jimmyweber.com/worklog/) to look back across projects and machines.
+
+| Where | What I check |
+| --- | --- |
+| **macOS menu bar or Windows tray** | What have I done on this machine? How much Codex usage do I have left, and when does it reset? |
+| **[Worklog dashboard](https://www.jimmyweber.com/worklog/)** | How has my activity changed over time? Which projects did I work on? What do the published records show across devices? |
 
 This was inspired by [CodexBar](https://github.com/steipete/CodexBar), but I also wanted to keep track of my GitHub commits and pushes. Mostly, I wanted to try building my own menu-bar app. This is my first one, and it seemed like a good opportunity to learn.
 
@@ -12,10 +17,12 @@ The macOS menu-bar app with my current data, captured October 20, 2026.
 
 ## What it does today
 
-- Keeps a local SQLite ledger of commits and push activity across repositories accessible to your GitHub CLI account.
+Each machine runs one background service and keeps its history in a local SQLite database. The service supplies the native app with local activity and the signed-in account’s current limits. My website combines selected activity data published separately from my MacBook Pro and Windows PC. Installing the app keeps your data local. **View on Website** opens my public dashboard.
+
+- Tracks commits and pushes separately across repositories accessible to your GitHub CLI account.
 - Shows Day, rolling Week, rolling Month, Year, and All summaries in a native macOS menu-bar popover or Windows tray flyout.
 - Includes a clickable 90-day heatmap. All is the default and sums observed commits, pushes, agents, and subagents. Both combines commits and pushes. macOS also has individual Commit, Push, Agents, and Subagents modes; Windows has Commit and Push. Both apps show all four selected-day counts, with unavailable values kept separate from zero.
-- Opens the public Worklog dashboard with **View on Website**. The local API retains complete monthly history at `GET /api/history?month=YYYY-MM`.
+- Keeps every recorded project and Git event available by month through the local API at `GET /api/history?month=YYYY-MM`.
 - Records local Codex session metadata and observed token counters, with repository attribution when a GitHub remote can be resolved.
 - Counts top-level Codex sessions and spawned subagents once per active local day. Range totals sum those daily counts, with historical backfill from retained records.
 - Shows the signed-in Codex account's available rate-limit windows, reset countdowns, usage facts, credits, and banked resets.
@@ -106,17 +113,28 @@ The path can be overridden with `GITHUB_IDENTITIES_PATH`. Restart the local serv
 
 ## Website
 
+[Open the dashboard](https://www.jimmyweber.com/worklog/). Start with **Overview** and choose Today, 7 days, 30 days, All, a month or a custom range. The fixed 90-day heatmap gives you a quick way to inspect individual dates. Use the range controls and explorer to go further back.
+
+| To find out… | Where to look |
+| --- | --- |
+| How many tokens did I use on a particular day? | Choose **Tokens** for the daily chart, data table and CSV export. Under the heatmap, use the arrows to inspect recent dates or expand the week for a subtotal and the number of measured days. |
+| Which projects did I work on? | Search **Projects** by repository or commit subject. **Show all** reveals the remaining projects. Expand a project for recorded commits, GitHub links where available and separate push entries. |
+| How busy were my agents? | Compare **Sessions** (top-level agents) and **Subagents** over the same dates. A session active on three days contributes three to the range total. |
+| How current are the numbers? | Open **Data status** for each machine’s collection times. **Usage remaining** shows the primary publisher’s current account allowance and reset time, independently of the selected dates. |
+
+**Reading the totals.** Today follows the reporting calendar, which defaults to Denver time. The explorer’s **24H** view uses a rolling 24-hour interval. Shared GitHub commits and identified pushes count once across devices. Local Codex observations add across recording devices. A resumed session contributes the token increase observed on each day. Monthly-only reports cannot fill daily gaps. A partial count is a known subtotal. Unavailable means there is no usable value. [Daily validation and rollout](https://github.com/jimmytheghost/worklog/blob/main/docs/daily-token-validation.md)
+
+Only the current allowance percentages, window durations, reset times and observation time are published from the account snapshot. Expired windows and reports at least 35 minutes old show unavailable. The header squares switch between green, neon blue and grey palettes. The browser remembers the selection. Each palette uses five heatmap tones and hatching for unavailable days.
+
+**Public data.** The published feeds include repository names and commit subjects, including those from private repositories, and aggregate Codex counts. GitHub applies repository access rules when visitors follow a commit link. [Live Worklog](https://www.jimmyweber.com/worklog/) · [Website operations and Mac mini setup](WEBSITE-HANDOFF.md)
+
+### Special report
+
 Open **GTA REPORT** above Overview for my GTA VI vacation graph. It compares September 19–November 18, 2026 with November 19 through the latest published day, independently of the date picker. Choose commits, pushes, agents, or subagents to see the daily chart. The Y-axis defaults to a square-root scale to make smaller counts easier to see. Choose Linear for bar heights proportional to daily counts. Averages include recorded zeros and skip unavailable days. [IG Story](https://www.jimmyweber.com/worklog/#gta-story) opens a 9:16 HTML report with all four comparisons. Daily OpenAI Usage measures observed Codex agents plus subagents per day. Only days with both counts contribute to the combined average. The Story uses the current chart scale. **Save HTML** downloads a self-contained copy with the displayed data and artwork.
 
-The public dashboard combines GitHub history and observed Codex usage from the MacBook Pro and Windows PC. Totals, small trend graphs, the 90-day heatmap, and the activity chart lead the page. Project comparison bars expand into searchable commit history. Shared GitHub events count once across devices.
+## Dashboard build plan
 
-Choose a total for its detailed chart and CSV export. **Today** follows the reporting calendar (Denver by default). **Data status** shows when each source last reported. **Usage remaining** shows the primary publisher's current official Codex allowance and reset time, independently of the selected activity range. Missing reports, reports at least 35 minutes old, and windows past their reset time show unavailable. Only window percentages, durations, reset times, and the observation time are published; account identifiers and credentials stay local.
-
-Updated publishers provide daily observed token totals. A resumed session contributes the increase recorded on that day. Days with incomplete evidence show the observed subtotal as partial, and days without usable observations can be unavailable. Older feeds may provide only a monthly figure. Local session counters and official account limits remain separate. Use the arrows under the heatmap to check a date and expand the week to see how many days have observations. Choose **Tokens** in Overview to inspect the daily series or export a CSV. A device that reports only monthly totals cannot contribute to the daily breakdown. [Validation and rollout record](docs/daily-token-validation.md).
-
-The header squares switch between green, neon blue, and grey. The browser remembers your choice. The heatmap uses five tones from zero to highest activity, and hatching marks unavailable days.
-
-The published feeds include repository names and commit subjects, including those from private repositories, and aggregate Codex counts. GitHub applies repository access rules when visitors follow a commit link. [Live Worklog](https://www.jimmyweber.com/worklog/) · [Website operations and Mac mini setup](WEBSITE-HANDOFF.md)
+The [proposed dashboard build](docs/dashboard-build-plan.md) keeps the native apps focused on quick checks. It lays out period and device comparisons, project-level AI activity, account allowance history and a searchable chronological view of published work. These are planned additions. The plan also covers the data each feature needs, privacy limits, subagent assignments and acceptance checks.
 
 ## Make it yours
 
