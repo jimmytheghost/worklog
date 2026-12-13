@@ -10,7 +10,7 @@ $root = (Resolve-Path "$PSScriptRoot\..\..\..").Path
 $publisher = Join-Path $root 'apps\website\publish-activity.py'
 # The service uses python.exe from PATH. Exercise that exact interpreter and
 # projection before replacing an existing installation or disabling its old job.
-$python = (Get-Command python.exe -CommandType Application -ErrorAction Stop).Source
+$python = (Get-Command python.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 & $python -c 'import sys; assert sys.version_info >= (3, 8)'
 if ($LASTEXITCODE -ne 0) { throw 'Python 3.8 or newer must be on PATH.' }
 & $python $publisher $SshAlias $WebDirectory --device $Device
