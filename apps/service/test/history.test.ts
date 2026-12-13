@@ -16,7 +16,7 @@ function store() {
   stores.push(storage);
   storage.upsertSource({ id: "github:primary", system: "github", immutableSourceId: "42" });
   for (const [id, name] of [["github:1", "alpha"], ["github:2", "beta"], ["github:3", "quiet"]] as const) {
-    storage.upsertProject({ id, sourceId: "github:primary", immutableSourceId: id, name, owner: "jimmy", defaultBranch: "main" });
+    storage.upsertProject({ id, sourceId: "github:primary", immutableSourceId: id, name, owner: "jimmy", defaultBranch: "main", visibility: id === "github:1" ? "public" : "private" });
   }
   return storage;
 }
@@ -75,14 +75,29 @@ describe("monthly work history", () => {
     storage.insertEvents([commit("github:1", "1", "2026-08-02T02:00:00.000Z", "Build the dashboard")]);
     const snapshot = buildPublicActivity(storage, "America/Denver", new Date("2026-08-10T12:00:00.000Z"));
     expect(snapshot.months[0]?.projects).toEqual([{
-      name: "jimmy/alpha",
+      key: expect.stringMatching(/^[a-f0-9]{64}$/), name: "jimmy/alpha",
       commits: 1,
       pushes: 0,
       activity: [{
-        date: "2026-08-01", occurredAt: "2026-08-02T02:00:00.000Z", kind: "commit", subject: "Build the dashboard",
+        key: expect.stringMatching(/^[a-f0-9]{64}$/), date: "2026-08-01", occurredAt: "2026-08-02T02:00:00.000Z", kind: "commit", subject: "Build the dashboard",
         url: `https://github.com/jimmy/alpha/commit/${"1".padStart(40, "a")}`,
       }],
     }]);
   });
 });
 
+
+it("keeps private commit details local and gives anonymous rows stable identities", () => {
+  const db = store();
+  db.insertEvents([commit("github:2", "a", "2026-08-02T02:00:00.000Z", "PRIVATE_SUBJECT")]);
+  const now = new Date("2026-08-10T12:00:00.000Z");
+  const snapshot = buildPublicActivity(db, "UTC", now);
+  expect(snapshot.publicProjectionVersion).toBe(2);
+  expect(JSON.stringify(snapshot)).not.toMatch(/jimmy|beta|PRIVATE_SUBJECT|github:2|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|https:/);
+  expect(snapshot.months[0]?.projects[0]).toMatchObject({
+    name: expect.stringMatching(/^Private project [a-f0-9]{12}$/), commits: 1,
+    activity: [{ kind: "commit", subject: "Private commit", key: expect.stringMatching(/^[a-f0-9]{64}$/) }],
+  });
+  expect(buildPublicActivity(db, "UTC", now)).toEqual(snapshot);
+  expect(JSON.stringify(buildMonthlyHistory(db, { month: "2026-08", timeZone: "UTC" }))).toContain("PRIVATE_SUBJECT");
+});

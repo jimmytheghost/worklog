@@ -16,7 +16,7 @@ const EXPECTED_SYNC_INTERVAL_MS = 15 * 60 * 1_000;
 
 type StoragePort = Pick<
   Storage,
-  "upsertTokenBuckets" | "upsertSource" | "insertEvents" | "getCoverage" | "upsertCoverage" | "listProjects"
+  "recordThreadIndex" | "upsertTokenBuckets" | "upsertSource" | "insertEvents" | "getCoverage" | "upsertCoverage" | "listProjects"
 >;
 
 export type CodexCollectorPort = Pick<CodexCollector, "collect">;
@@ -115,6 +115,23 @@ export class CodexSyncCoordinator {
       });
       const inserted = this.storage.insertEvents(associatedEvents);
       if (result.tokenBuckets?.length) this.storage.upsertTokenBuckets(result.tokenBuckets);
+      const latestMinute = new Map<string, string>();
+      for (const { sessionId, instant } of result.tokenBuckets ?? []) {
+        if ((latestMinute.get(sessionId) ?? "") < instant) latestMinute.set(sessionId, instant);
+      }
+      this.storage.recordThreadIndex(CODEX_SOURCE_ID, result.coverage.observedAt, result.sessions.map(session => {
+        const sessionId = session.sourceSessionId;
+        const repositoryId = repositoryBySession.get(sessionId);
+        const minute = latestMinute.get(sessionId);
+        return {
+          sessionId, startedAt: session.startedAt, role: session.agentRole,
+          ...(session.indexedTokens === undefined ? {} : { tokens: session.indexedTokens }),
+          ...(minute === undefined ? {} : { latestMinute: minute }),
+          ...(repositoryId === undefined ? {} : { repositoryId }),
+          repositoryConflict: Boolean(session.repositoryConflict),
+          repositoryUnresolved: Boolean(session.repositorySlug && !repositoryId),
+        };
+      }));
       const previousAgents = this.storage.getCoverage(CODEX_AGENT_COVERAGE_KEY, this.now());
       const firstActivity = associatedEvents.reduce(
         (earliest, event) => event.eventType === "codex.session.activity_observed" && event.occurredAt < earliest

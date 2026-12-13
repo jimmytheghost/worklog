@@ -201,6 +201,61 @@ describe("CodexCollector", () => {
     expect(after.mtimeMs).toBe(before.mtimeMs);
   });
 
+  it("reads a thread baseline and normalized origin even without the rollout or checkout", async () => {
+    const fixture = await fixtureRoot();
+    unlinkSync(join(fixture.root, "sessions", "rollout-primary.jsonl"));
+    const db = new BetterSqlite3(fixture.stateDatabase);
+    db.exec("ALTER TABLE threads ADD COLUMN git_origin_url TEXT");
+    const set = db.prepare("UPDATE threads SET git_origin_url = ?, tokens_used = ? WHERE id = ?");
+    set.run("git@github.com:example/work.git", 945, "session-primary");
+    set.run("https://FORBIDDEN_FIXTURE_CONTENT@github.com/example/work", -5, "session-child");
+    set.run("https://github.com/example/work?secret=FORBIDDEN_FIXTURE_CONTENT", 0, "session-missing");
+    db.close();
+    const result = await new CodexCollector({ codexRoot: fixture.root, now: () => NOW }).collect();
+    expect(result.sessions[0]).toMatchObject({ indexedTokens: 945, repositorySlug: "example/work" });
+    expect(result.sessions[1]?.indexedTokens).toBeUndefined();
+    expect(result.sessions[2]?.indexedTokens).toBe(0);
+    for (const session of result.sessions.slice(1)) {
+      expect(session.repositoryConflict).toBe(true);
+      expect(session.repositorySlug).toBeUndefined();
+    }
+    expect(JSON.stringify(result)).not.toMatch(/FORBIDDEN_FIXTURE_CONTENT|github.com/);
+    expect(result.events.some(event => event.sessionId === "session-primary"
+      && event.eventType === "codex.usage.recorded")).toBe(false);
+  });
+
+  it("can observe structured counters when the optional session file column is gone", async () => {
+    const fixture = await fixtureRoot();
+    const db = new BetterSqlite3(fixture.stateDatabase);
+    db.exec("ALTER TABLE threads DROP COLUMN rollout_path");
+    db.close();
+    const result = await new CodexCollector({ codexRoot: fixture.root, now: () => NOW }).collect();
+    expect(result.sessions.map(row => row.indexedTokens)).toEqual([27, 0, 11]);
+    expect(result.tokenBuckets).toEqual([]);
+    expect(result.coverage.rolloutFilesRead).toBe(0);
+    expect(result.events.some(row => row.eventType === "codex.session.activity_observed")).toBe(true);
+  });
+
+  it("suppresses conflicting repository hints and works without the optional columns", async () => {
+    const fixture = await fixtureRoot();
+    const db = new BetterSqlite3(fixture.stateDatabase);
+    db.exec("ALTER TABLE threads DROP COLUMN tokens_used");
+    const legacy = readCodexIndex(fixture.stateDatabase);
+    expect(legacy.threads[0]?.indexedTokens).toBeUndefined();
+    const checkout = join(fixture.root, "repo");
+    mkdirSync(join(checkout, ".git", "objects"), { recursive: true });
+    mkdirSync(join(checkout, ".git", "refs"));
+    writeFileSync(join(checkout, ".git", "HEAD"), "ref: refs/heads/main\n");
+    writeFileSync(join(checkout, ".git", "config"), '[remote "origin"]\nurl = https://github.com/example/public.git\n');
+    db.exec("ALTER TABLE threads ADD COLUMN git_origin_url TEXT");
+    db.prepare("UPDATE threads SET cwd = ?, git_origin_url = ? WHERE id = ?")
+      .run(checkout, "git@github.com:example/private.git", "session-primary");
+    db.close();
+    const result = await new CodexCollector({ codexRoot: fixture.root, now: () => NOW }).collect();
+    expect(result.sessions[0]?.repositoryConflict).toBe(true);
+    expect(JSON.stringify(result)).not.toMatch(/example\/(public|private)/);
+  });
+
   it("reuses unchanged metadata, rereads edits, and invalidates missing files", async () => {
     const fixture = await fixtureRoot();
     const collector = new CodexCollector({ codexRoot: fixture.root, now: () => NOW });

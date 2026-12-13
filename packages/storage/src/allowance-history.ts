@@ -26,6 +26,7 @@ export function recordAllowance(
   db: BetterSqlite3.Database,
   sourceId: string,
   snapshot: CodexAccountUsageSnapshot,
+  previousObservedAt?: string,
 ): void {
   const observedAt = utcInstant(snapshot.observedAt);
   if (!observedAt || !Array.isArray(snapshot.rateLimits)) return;
@@ -47,24 +48,47 @@ export function recordAllowance(
   }
   if (!windows.length) return;
   const insert = db.prepare(`
-    INSERT INTO codex_allowance_history(source_id, observed_at, duration_minutes, remaining_percent, resets_at)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO codex_allowance_history(source_id, observed_at, duration_minutes, remaining_percent, resets_at, through_at)
+    VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(source_id, observed_at, duration_minutes) DO NOTHING
   `);
   db.transaction(() => {
+    // Keep both real endpoint readings. Split before the chart's 35-minute
+    // disconnect threshold. Never compact old rows or bridge an account switch.
+    if (previousObservedAt && previousObservedAt < observedAt) {
+      const prior = db.prepare<[string, string], AllowanceWindow & { start: string; end: string | null }>(`
+        SELECT observed_at AS start, through_at AS end, duration_minutes AS durationMinutes,
+          remaining_percent AS remainingPercent, resets_at AS resetsAt
+        FROM codex_allowance_history WHERE source_id = ?
+          AND observed_at = (SELECT MAX(observed_at) FROM codex_allowance_history WHERE source_id = ?)
+      `).all(sourceId, sourceId);
+      const start = prior[0]?.start;
+      if (start && Date.parse(observedAt) - Date.parse(start) < 35 * 60_000
+        && prior.length === windows.length && prior.every(row =>
+          row.end === previousObservedAt && windows.some(window =>
+            row.durationMinutes === window.durationMinutes && row.remainingPercent === window.remainingPercent
+            && row.resetsAt === window.resetsAt))) {
+        db.prepare("UPDATE codex_allowance_history SET through_at = ? WHERE source_id = ? AND observed_at = ?")
+          .run(observedAt, sourceId, start);
+        return;
+      }
+    }
     for (const window of windows) {
-      insert.run(sourceId, observedAt, window.durationMinutes, window.remainingPercent, window.resetsAt);
+      insert.run(sourceId, observedAt, window.durationMinutes, window.remainingPercent, window.resetsAt, observedAt);
     }
   })();
 }
 
 export function readAllowance(db: BetterSqlite3.Database, sourceId: string): AllowanceObservation[] {
-  const rows = db.prepare<[string], AllowanceWindow & { observedAt: string }>(`
+  const rows = db.prepare<{ sourceId: string }, AllowanceWindow & { observedAt: string }>(`
     SELECT observed_at AS observedAt, duration_minutes AS durationMinutes,
       remaining_percent AS remainingPercent, resets_at AS resetsAt
-    FROM codex_allowance_history WHERE source_id = ?
-    ORDER BY observed_at, duration_minutes
-  `).iterate(sourceId);
+    FROM codex_allowance_history WHERE source_id = @sourceId
+    UNION ALL
+    SELECT through_at, duration_minutes, remaining_percent, resets_at
+    FROM codex_allowance_history WHERE source_id = @sourceId AND through_at > observed_at
+    ORDER BY observedAt, durationMinutes
+  `).iterate({ sourceId });
   const samples: AllowanceObservation[] = [];
   for (const { observedAt, durationMinutes, remainingPercent, resetsAt } of rows) {
     let sample = samples.at(-1);

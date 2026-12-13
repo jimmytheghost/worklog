@@ -6,7 +6,8 @@ import { GitHubCollector } from "@agent-dashboard/collector-github";
 import { openStorage } from "@agent-dashboard/storage";
 
 import { buildApp } from "./app.js";
-import { readConfig } from "./config.js";
+import { installedPublisher } from "./website-publisher.js";
+import { DEFAULT_DATABASE_PATH, readConfig } from "./config.js";
 import { readGitHubAuthorIdentities } from "./github-identities.js";
 
 async function start(): Promise<void> {
@@ -19,7 +20,16 @@ async function start(): Promise<void> {
     filename: config.databasePath,
     migrationsFolder: config.migrationsPath,
   });
+  let publish;
+  if (config.databasePath === DEFAULT_DATABASE_PATH && config.port === 4317 && config.host === "127.0.0.1") {
+    try {
+      publish = installedPublisher();
+    } catch {
+      console.warn("Website publisher configuration is invalid. Local collection will continue.");
+    }
+  }
   const app = buildApp({
+    ...(publish ? { publish } : {}),
     logger: { level: config.logLevel },
     sseHeartbeatMs: config.sseHeartbeatMs,
     storage,

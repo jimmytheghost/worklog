@@ -273,6 +273,36 @@ describe("Codex service integration", () => {
     expect(collector.calls).toBe(2);
   });
 
+  it("reports incremental thread-only observations on a resumed day without inventing baseline usage", async () => {
+    const store = storage();
+    store.upsertSource({ id: "github", system: "github", immutableSourceId: "fixture" });
+    store.upsertProject({ id: "project", name: "project", owner: "example", visibility: "public",
+      sourceId: "github", immutableSourceId: "example" });
+    const result = collection();
+    const session = { ...result.sessions[1]!, sourceSessionId: "example", indexedTokens: 100,
+      startedAt: "2026-08-30T10:00:00.000Z", repositorySlug: "example/project" };
+    result.sessions = [session];
+    result.tokenBuckets = [];
+    result.events = [event("codex.session.started", session.startedAt, {
+      sourceSessionId: session.sourceSessionId, agentRole: session.agentRole, reasoningEffort: "medium",
+    }, { sessionId: session.sourceSessionId })];
+    result.coverage.observedAt = "2026-08-31T11:50:00.000Z";
+    const app = integratedApp(store, new FixtureCollector(result));
+    const sync = async () => expect((await app.inject({ method: "POST", url: "/api/sync/codex" })).statusCode).toBe(200);
+    await sync();
+    const summary = async () => (await app.inject({ method: "GET", url: "/api/summary?period=day" })).json().metrics;
+    expect((await summary()).tokens).toBeNull();
+    session.indexedTokens = 175;
+    result.coverage.observedAt = "2026-08-31T11:55:00.000Z";
+    await sync();
+    await sync();
+    expect(await summary()).toMatchObject({ agents: 1, tokens: 75, tokensKnowledge: "partial" });
+    const website = (await app.inject({ method: "GET", url: "/api/website" })).json();
+    expect(website.months[0].projectDays).toContainEqual({
+      name: "example/project", localDate: "2026-08-31", agents: 1, subagents: 0, tokens: 75, tokensKnowledge: "partial",
+    });
+  });
+
   it("counts each role once per local date for the heatmap and website", async () => {
     const store = storage();
     const result = collection();

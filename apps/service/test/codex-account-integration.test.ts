@@ -104,3 +104,55 @@ describe("Codex account usage integration", () => {
     expect(snapshot.codexAccount.bankedResetCount).toBe(1);
   });
 });
+
+it("keeps pairing private and reports corrected account dates independently of the local ledger", async () => {
+  const db = openStorage({ filename: ":memory:" });
+  stores.push(db);
+  const source = accountSnapshot();
+  source.pairingEligible = true;
+  source.tokenUsage.daily = [
+    { date: "2026-01-25", tokens: 0 }, { date: "2026-02-30", tokens: 1 },
+    { date: "2026-05-05", tokens: 1 }, { date: "2026-05-05", tokens: 2 },
+    { date: "2026-05-06", tokens: -1 }, { date: "2026-09-01", tokens: 105 },
+  ];
+  const app = buildApp({ storage: db, codexAccountCollector: { collect: async () => source },
+    fixtureMode: false, now: () => new Date(observedAt) });
+  apps.push(app);
+  const get = async (url: string) => (await app.inject({ method: "GET", url })).json();
+  expect(await get("/api/website/account-binding")).toEqual({ binding: null, observedAt: null });
+  await app.inject({ method: "POST", url: "/api/sync/codex" });
+  const binding = await get("/api/website/account-binding");
+  expect(binding.binding).toMatch(/^[a-f0-9]{64}$/);
+  const feed = await get("/api/website");
+  expect(feed.accountTokens).toEqual({ observedAt, lifetimeTokens: 1_234_567, peakDailyTokens: 45_678,
+    currentStreakDays: 8, longestStreakDays: 14,
+    daily: [{ date: "2026-01-25", tokens: 0 }, { date: "2026-09-01", tokens: 105 }] });
+  expect(feed.months.at(-1).month).toBe("2026-01");
+  expect(feed.months[0].tokenDays).toEqual([]);
+  expect(JSON.stringify(feed)).not.toMatch(/sourceInstance|pairingEligible|credits|bankedResetCount|planType|longestRunningTurnSeconds/);
+  expect(JSON.stringify(feed)).not.toContain(binding.binding);
+});
+
+it("refreshes an enrolled machine after idle without starting duplicate account syncs on app open", async () => {
+  const storage = openStorage({ filename: ":memory:" });
+  stores.push(storage);
+  let reads = 0;
+  let instant = Date.parse(observedAt);
+  const app = buildApp({
+    storage, codexSyncIntervalMs: 300000, publish: async () => {},
+    codexAccountCollector: { collect: async () => {
+      reads++;
+      return { ...accountSnapshot(), observedAt: new Date(instant).toISOString() };
+    } },
+    now: () => new Date(instant),
+  });
+  apps.push(app);
+  const open = () => app.inject({ method: "GET", url: "/api/snapshot" });
+  await open();
+  await open();
+  expect(reads).toBe(1);
+  instant += 3_600_000;
+  await open();
+  await open();
+  expect(reads).toBe(2);
+});

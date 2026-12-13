@@ -28,6 +28,7 @@ import {
   sources,
   syncCursors,
 } from "./schema.js";
+import { recordThreadScan, threadDeltas, type ThreadReading } from "./thread-counters.js";
 import { buildCodexReadModels } from "./codex-read-models.js";
 import type {
   CodexSessionReadModel,
@@ -276,7 +277,7 @@ function sumSessionTokens(observations: Iterable<TokenEvidence>) {
   let tokens: number | null = null;
   let partial = false;
   for (const observation of observations) {
-    const subtotal = observation.minute ? observation.tokens : observation.legacy;
+    const subtotal = observation.minute ? observation.tokens : observation.tokens ?? observation.legacy;
     if (subtotal !== null) tokens = (tokens ?? 0) + subtotal;
     if (observation.partial || !observation.minute || subtotal === null) partial = true;
   }
@@ -392,8 +393,17 @@ export class Storage {
     events.forEach(assertEventUsesUtc);
     let inserted = 0;
 
+    // Replaying an unchanged ledger should not execute thousands of INSERTs
+    // and Git payload UPDATEs. Still enrich missing links and revised metadata.
+    const existing = this.sqlite.prepare<[string], { repository_id: string | null; payload_json: string }>(
+      "SELECT repository_id, payload_json FROM normalized_events WHERE idempotency_key = ?",
+    );
     this.db.transaction((transaction) => {
       for (const event of events) {
+        const prior = existing.get(event.idempotencyKey);
+        const git = event.eventType === "git.commit.discovered" || event.eventType === "github.push.observed";
+        if (prior && (prior.repository_id !== null || event.repositoryId === undefined)
+          && (!git || prior.payload_json === JSON.stringify(event.payload))) continue;
         const result = transaction
           .insert(normalizedEvents)
           .values({
@@ -436,10 +446,7 @@ export class Storage {
             ))
             .run();
         }
-        if (
-          result.changes === 0 &&
-          (event.eventType === "git.commit.discovered" || event.eventType === "github.push.observed")
-        ) {
+        if (result.changes === 0 && git) {
           // Adapter upgrades may add privacy-safe descriptive metadata (commit subject/URL
           // or push kind) to an event whose identity is already in the ledger.
           transaction
@@ -542,6 +549,13 @@ export class Storage {
       });
       sessionsByDay.set(date, sessions);
     }
+    // Indexed increases can be the only evidence of a resumed session.
+    for (const { sessionId, role, localDate } of threadDeltas(this.sqlite, query)) {
+      if (role === "unknown") continue;
+      const sessions = sessionsByDay.get(localDate) ?? new Map<string, ActiveSession>();
+      if (!sessions.has(sessionId)) sessions.set(sessionId, { sessionId, role });
+      sessionsByDay.set(localDate, sessions);
+    }
     return sessionsByDay;
   }
 
@@ -550,6 +564,11 @@ export class Storage {
       const subagents = Array.from(sessions.values()).filter(({ role }) => role === "subagent").length;
       return { localDate, agents: sessions.size - subagents, subagents };
     }).sort((left, right) => left.localDate.localeCompare(right.localDate));
+  }
+
+  recordThreadIndex(sourceId: string, observedAt: string, readings: readonly ThreadReading[]): void {
+    assertUtcInstant(observedAt, "observedAt");
+    recordThreadScan(this.sqlite, sourceId, new Date(observedAt).toISOString(), readings);
   }
 
   /** Replay-safe numeric observations; one row per active session minute. */
@@ -626,13 +645,26 @@ export class Storage {
       sessions.set(row.session_id, observation);
       days.set(date, sessions);
     }
+    // Use a single evidence stream per thread/day. Recovered minute or legacy
+    // evidence replaces the fallback on replay, never adding it a second time.
+    for (const { sessionId, tokens, localDate } of threadDeltas(this.sqlite, query)) {
+      const sessions = days.get(localDate) ?? new Map<string, TokenEvidence>();
+      const observation = sessions.get(sessionId) ?? {
+        tokens: null, partial: false, minute: false, checkpoint: null, legacy: null,
+      };
+      if (observation.minute || observation.legacy !== null) continue;
+      observation.tokens = (observation.tokens ?? 0) + tokens;
+      observation.partial = true;
+      sessions.set(sessionId, observation);
+      days.set(localDate, sessions);
+    }
     return days;
   }
 
   queryDailyObservedTokens(query: CodexObservedTokenQuery & { timeZone: string }) {
     return Array.from(this.dailyTokenEvidence(query), ([localDate, sessions]) => ({
       localDate, ...sumSessionTokens(sessions.values()),
-    }));
+    })).sort((a, b) => a.localDate.localeCompare(b.localDate));
   }
 
   /** Only one unambiguous public repository may be named for a session, including
@@ -655,6 +687,8 @@ export class Storage {
       JOIN unique_names ON unique_names.id = p.id
       JOIN sources s ON s.id = p.source_id
       WHERE p.visibility = 'public' AND s.system = 'github'
+        AND NOT EXISTS (SELECT 1 FROM codex_thread_baselines b WHERE b.session_id = linked.session_id
+          AND (b.repository_conflict <> 0 OR (b.repository_id IS NOT NULL AND b.repository_id <> p.id)))
     `).iterate() as Iterable<{ session_id: string; name: string | null }>;
     const names = new Map<string, string>();
     for (const { session_id, name } of links) {
@@ -826,9 +860,12 @@ export class Storage {
       updatedAt: at,
     };
     this.sqlite.transaction(() => {
+      const previous = this.db.select({ id: codexAccountState.sourceId, at: codexAccountState.observedAt })
+        .from(codexAccountState).orderBy(desc(codexAccountState.observedAt)).limit(1).get();
+      if (previous && Date.parse(snapshot.observedAt) <= Date.parse(previous.at)) return;
       this.db.insert(codexAccountState).values(row)
         .onConflictDoUpdate({ target: codexAccountState.sourceId, set: row }).run();
-      recordAllowance(this.sqlite, sourceId, snapshot);
+      recordAllowance(this.sqlite, sourceId, snapshot, previous?.id === sourceId ? previous.at : undefined);
     })();
   }
 

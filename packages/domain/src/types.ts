@@ -301,6 +301,8 @@ export interface CodexRateLimitBucket {
 }
 
 export interface CodexAccountUsageSnapshot {
+  /** Only a personal signed-in account with an identity can pair device publishers. */
+  pairingEligible?: boolean;
   sourceInstanceId: string;
   observedAt: string;
   planType: string | null;

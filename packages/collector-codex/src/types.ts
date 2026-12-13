@@ -15,11 +15,14 @@ export type CodexSessionStatus =
 
 export interface CodexThreadRecord {
   id: string;
-  rolloutPath: string;
+  rolloutPath?: string;
   createdAt: string;
   updatedAt: string;
   workspaceIdentityHash: string;
   repositorySlug?: string;
+  repositoryConflict?: true;
+  /** Local-only cumulative reading. Never publish or assign a first reading to a date. */
+  indexedTokens?: number;
   model?: string;
   reasoningEffort: ReasoningEffort;
   indexedParentSessionId?: string;
@@ -106,6 +109,9 @@ export interface CodexSessionMetadata {
   parentSessionId?: string;
   workspaceIdentityHash: string;
   repositorySlug?: string;
+  repositoryConflict?: true;
+  /** Local-only cumulative reading. Never publish or assign a first reading to a date. */
+  indexedTokens?: number;
 }
 
 export type ResolvedEdgeStatus = "open" | "closed" | "stale" | "unknown";

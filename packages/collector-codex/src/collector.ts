@@ -96,7 +96,8 @@ function chooseTerminal(
   return { status: turnStatus };
 }
 
-function safeRolloutPath(root: string, indexedPath: string): string | undefined {
+function safeRolloutPath(root: string, indexedPath?: string): string | undefined {
+  if (!indexedPath) return undefined;
   const candidate = resolve(isAbsolute(indexedPath) ? indexedPath : resolve(root, indexedPath));
   const normalizedRoot = resolve(root);
   return candidate === normalizedRoot || candidate.startsWith(`${normalizedRoot}${sep}`)
@@ -181,9 +182,11 @@ export class CodexCollector {
       const rolloutPath = safeRolloutPath(paths.root, thread.rolloutPath);
       if (rolloutPath === undefined) {
         warnings.push({
-          code: "rollout_outside_root",
+          code: thread.rolloutPath ? "rollout_outside_root" : "rollout_missing",
           sessionId: thread.id,
-          message: "Indexed rollout path is outside the configured Codex data root",
+          message: thread.rolloutPath
+            ? "Indexed rollout path is outside the configured Codex data root"
+            : "Indexed rollout metadata file is unavailable",
         });
         rolloutBySession.set(thread.id, {
           malformedMetadataLines: 0,
@@ -281,6 +284,8 @@ export class CodexCollector {
         ...(parentSessionId === undefined ? {} : { parentSessionId }),
         workspaceIdentityHash: thread.workspaceIdentityHash,
         ...(thread.repositorySlug === undefined ? {} : { repositorySlug: thread.repositorySlug }),
+        ...(thread.repositoryConflict ? { repositoryConflict: true as const } : {}),
+        ...(thread.indexedTokens === undefined ? {} : { indexedTokens: thread.indexedTokens }),
       };
     });
     const sessionMap = new Map(sessions.map((session) => [session.sourceSessionId, session]));

@@ -66,6 +66,32 @@ describe("official Codex allowance observations", () => {
     expect(readAllowance(storage.sqlite, "one").map(row => row.observedAt)).toEqual([first, third]);
   });
 
+  it("keeps endpoints of an uninterrupted flat run and preserves gaps, changes and resets", () => {
+    const at = (time: string) => `2026-12-01T${time}:00.000Z`;
+    const same = { ...window, resetsAt: at("21:00") };
+    for (const time of ["14:00", "14:05", "14:10", "14:30", "14:35", "15:11"]) {
+      storage.upsertCodexAccountUsage("one", snapshot(same, at(time)));
+    }
+    storage.upsertCodexAccountUsage("one", snapshot({ ...same, usedPercent: 30 }, at("15:12")));
+    storage.upsertCodexAccountUsage("one", snapshot({ ...same, usedPercent: 30, resetsAt: at("22:00") }, at("15:14")));
+    expect(storage.sqlite.prepare("SELECT COUNT(*) FROM codex_allowance_history").pluck().get()).toBe(5);
+    expect(storage.queryAllowanceHistory().map(row => row.observedAt)).toEqual(
+      ["14:00", "14:30", "14:35", "15:11", "15:12", "15:14"].map(at),
+    );
+  });
+
+  it("rejects a late or replayed account response without changing the current window or series", () => {
+    const second = "2026-12-01T14:15:00.000Z";
+    storage.upsertCodexAccountUsage("one", snapshot(window, second));
+    storage.upsertCodexAccountUsage("one", snapshot({ ...window, usedPercent: 100 }, second));
+    storage.upsertCodexAccountUsage("one", snapshot());
+    storage.upsertCodexAccountUsage("two", snapshot());
+    expect(storage.getCodexAccountUsage()).toEqual(snapshot(window, second));
+    expect(storage.queryAllowanceHistory()).toEqual([{ observedAt: second, windows: [
+      { durationMinutes: 300, remainingPercent: 77.5, resetsAt: reset },
+    ] }]);
+  });
+
   it("ignores missing, non-default or ambiguous buckets and conflicting series", () => {
     const data = snapshot();
     const bucket = data.rateLimits[0]!;

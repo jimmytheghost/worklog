@@ -29,6 +29,13 @@
       "when": 1797090000000,
       "tag": "0003_allowance_history",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797177600000,
+      "tag": "0004_thread_counters",
+      "breakpoints": true
     }
   ]
 }

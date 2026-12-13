@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { gzipSync, gunzipSync } from "node:zlib";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -10,26 +11,26 @@ const python = process.platform === "win32" ? "python" : "python3";
 // No local API, GitHub, or SSH calls. Exercise the real publisher on synthetic data.
 function project(snapshot, operation) {
   const result = spawnSync(python, ["-B", "-c", `
-import importlib.util, json, sys
+import gzip, importlib.util, json, sys
 from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("publisher", sys.argv[1])
 p = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p)
-snapshot = json.load(sys.stdin)
+snapshot = json.loads(gzip.decompress(sys.stdin.buffer.read()))
 if sys.argv[2] == "primary":
     with patch.object(sys, "argv", ["publisher", "test-host", "/fixture"]), \\
          patch.object(p, "read_local", side_effect=lambda path, **kw: snapshot if path == "/api/website" else {}), \\
-         patch.object(p, "add_github_keys"), patch.object(p.subprocess, "run") as install:
+         patch.object(p, "publish") as install:
         p.main()
-        output = json.loads(install.call_args.kwargs["input"])
+        output = install.call_args.args[1]
 elif sys.argv[2] == "device":
     output = p.device_activity(snapshot)
 else:
     output = p.primary_history(snapshot)
-print(json.dumps(output))
-`, publisher, operation], { input: JSON.stringify(snapshot), encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
-  assert.equal(result.status, 0, result.stderr || result.error?.message);
-  return JSON.parse(result.stdout);
+sys.stdout.buffer.write(gzip.compress(json.dumps(output).encode()))
+`, publisher, operation], { input: gzipSync(JSON.stringify(snapshot)), timeout: 15000, maxBuffer: 4 * 1024 * 1024 });
+  assert.equal(result.status, 0, result.stderr?.toString() || result.error?.message);
+  return JSON.parse(gunzipSync(result.stdout).toString());
 }
 
 const projectDays = [
@@ -44,8 +45,15 @@ const history = [{
             {durationMinutes: 10080, remainingPercent: 82, resetsAt: "2026-11-21T20:00:00Z"}],
 }];
 
-function extended() {
+function syntheticProjection() {
   const {primary} = dashboardFeeds();
+  primary.publicProjectionVersion = 2;
+  primary.months[0].projects[0].key = "d".repeat(64);
+  return primary;
+}
+
+function extended() {
+  const primary = syntheticProjection();
   primary.months[0].projectDays = projectDays.map(day => ({...day, sessionId: "EXCLUDED", localPath: "EXCLUDED"}));
   primary.usageHistory = history.map(row => ({
     ...row, accountHash: "EXCLUDED", windows: row.windows.map(window => ({...window, extra: "EXCLUDED"})),
@@ -54,7 +62,7 @@ function extended() {
 }
 
 test("legacy feeds omit project rows and have no historical allowance", () => {
-  const {primary} = dashboardFeeds();
+  const primary = syntheticProjection();
   assert.equal("projectDays" in project(primary, "device").months[0], false);
   assert.deepEqual(project(primary, "history"), []);
 });
@@ -72,7 +80,7 @@ test("only primary publishes allowance history and both projections strip extra 
 });
 
 test("measure the synthetic cost of 30 days with four project rows daily and one allowance window at five-minute intervals", t => {
-  const {primary} = dashboardFeeds();
+  const primary = syntheticProjection();
   const rows = [];
   const samples = [];
   for (let day = 1; day <= 30; day++) {

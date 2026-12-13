@@ -94,6 +94,22 @@ describe("daily project activity", () => {
     });
   });
 
+  it("keeps a former public link anonymous after conflicting thread evidence", () => {
+    storage.upsertSource({ id: "local", system: "codex_local", immutableSourceId: "synthetic" });
+    storage.insertEvents([activity("conflict", midnight, "public-id")]);
+    const thread = { sessionId: "conflict", startedAt: before, role: "primary" as const };
+    storage.recordThreadIndex("local", midnight, [{ ...thread, tokens: 10, repositoryId: "public-id" }]);
+    expect(storage.queryDailyProjectActivity(range)[0]?.name).toBe("example/ai-only");
+    storage.recordThreadIndex("local", after, [{ ...thread, tokens: 26, repositoryConflict: true }]);
+    expect(storage.queryDailyProjectActivity(range)).toEqual([
+      { localDate: "2026-11-18", name: null, agents: 1, subagents: 0, tokens: 16, tokensKnowledge: "partial" },
+    ]);
+    storage.recordThreadIndex("local", "2026-11-18T07:02:00.000Z", [
+      { ...thread, tokens: 26, repositoryId: "public-id" },
+    ]);
+    expect(storage.queryDailyProjectActivity(range)[0]?.name).toBeNull();
+  });
+
   it("uses same-day legacy differences only when minutes are missing and preserves null evidence", () => {
     const checkpoint = (instant: string, totalTokens: number) => ({
       ...activity("legacy", instant, "public-id"),

@@ -102,7 +102,10 @@ describe("Storage", () => {
   it("validates a batch first and inserts events transactionally and idempotently", () => {
     const commit = event("git.commit.discovered", "2026-08-31T06:00:00.000Z", "1");
     expect(storage.insertEvents([commit, commit])).toEqual({ inserted: 1, ignored: 1 });
+    const changes = storage.sqlite.prepare("SELECT total_changes()").pluck();
+    const beforeReplay = changes.get();
     expect(storage.insertEvents([commit])).toEqual({ inserted: 0, ignored: 1 });
+    expect(changes.get()).toBe(beforeReplay);
     expect(storage.countEvents()).toBe(1);
 
     expect(() => storage.insertEvents([commit, { unsafe: "prompt content" }])).toThrow();

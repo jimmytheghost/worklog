@@ -40,6 +40,7 @@ describe("Codex account App Server normalization", () => {
       limitId: "codex",
       primary: { usedPercent: 44, windowDurationMinutes: 10080, resetsAt: "2026-09-07T02:28:17.000Z" },
     });
+    expect(snapshot.pairingEligible).toBe(true);
     expect(snapshot.tokenUsage.daily).toEqual([{ date: "2026-08-31", tokens: 12_345 }]);
     expect(JSON.stringify(snapshot)).not.toContain("private@example.com");
     expect(snapshot.sourceInstanceId).toMatch(/^[a-f0-9]{64}$/);
@@ -56,6 +57,7 @@ describe("Codex account App Server normalization", () => {
     expect(snapshot.rateLimits).toHaveLength(1);
     expect(snapshot.rateLimits[0]).toMatchObject({ limitId: "codex", primary: { usedPercent: 20 } });
     expect(snapshot.bankedResetCount).toBeNull();
+    expect(snapshot.pairingEligible).toBe(false);
     expect(snapshot.tokenUsage.daily).toBeNull();
   });
 });

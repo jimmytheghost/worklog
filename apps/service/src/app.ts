@@ -4,6 +4,7 @@ import type { Storage } from "@agent-dashboard/storage";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { ServerResponse } from "node:http";
 
+import { publishAfterSync } from "./website-publisher.js";
 import { ServiceEventHub } from "./events.js";
 import { CodexAccountSyncCoordinator } from "./codex-account-sync.js";
 import { CodexSyncCoordinator } from "./codex-sync.js";
@@ -11,7 +12,7 @@ import { snapshotFixture } from "./fixtures/snapshot.js";
 import { GitHubSyncCoordinator } from "./github-sync.js";
 import { buildMonthlyHistory } from "./history.js";
 import { buildPeriodSummary, PERIODS, type SummaryPeriod } from "./period-summary.js";
-import { buildPublicActivity } from "./public-activity.js";
+import { accountBinding, buildPublicActivity } from "./public-activity.js";
 import { buildStorageSnapshot } from "./snapshot.js";
 
 type LogLevel = "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
@@ -26,6 +27,7 @@ type BuildAppOptions = {
   codexCollector?: Pick<CodexCollector, "collect">;
   codexAccountCollector?: Pick<CodexAccountCollector, "collect">;
   eventHub?: ServiceEventHub;
+  publish?: () => Promise<void>;
   fixtureMode?: boolean;
   githubSyncOnStart?: boolean;
   codexSyncOnStart?: boolean;
@@ -72,6 +74,9 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     if (options.storage === undefined) {
       return reply.code(503).send({ error: "Storage is unavailable" });
     }
+    // An app may reconnect after a long sleep before the next regular refresh.
+    // Return the cached summary immediately. The existing SSE stream signals completion.
+    if (options.publish) refreshAfterIdle();
     return buildStorageSnapshot(options.storage, {
       timeZone: options.timeZone ?? "America/Denver",
       now: now(),
@@ -114,6 +119,11 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       timeZone: options.timeZone ?? "America/Denver",
       now: now(),
     });
+  });
+
+  app.get("/api/website/account-binding", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+    return accountBinding(options.storage?.getCodexAccountUsage());
   });
 
   app.get("/api/website", async (_request, reply) => {
@@ -272,6 +282,19 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
         collectGarbage?.();
       });
   };
+
+  function refreshAfterIdle() {
+    const elapsed = (startedAt?: string) => startedAt ? now().getTime() - Date.parse(startedAt) : Infinity;
+    if (githubCoordinator && options.githubSyncIntervalMs && elapsed(githubCoordinator.state.startedAt) >= options.githubSyncIntervalMs) {
+      runInBackground("GitHub", () => githubCoordinator.sync());
+    }
+    if (codexCoordinator && options.codexSyncIntervalMs && elapsed(codexCoordinator.state.startedAt) >= options.codexSyncIntervalMs) {
+      runInBackground("Codex", () => codexCoordinator.sync());
+    }
+    if (codexAccountCoordinator && options.codexSyncIntervalMs && elapsed(codexAccountCoordinator.state.startedAt) >= options.codexSyncIntervalMs) {
+      runInBackground("Codex", () => codexAccountCoordinator.sync());
+    }
+  }
 
   const scheduleRefresh = (
     name: "GitHub" | "Codex",

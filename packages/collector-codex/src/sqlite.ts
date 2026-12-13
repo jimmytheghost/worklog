@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 
 import BetterSqlite3 from "better-sqlite3";
 
@@ -14,20 +15,28 @@ import type {
 
 const REQUIRED_THREAD_COLUMNS = ["id", "rollout_path", "created_at", "updated_at", "cwd"];
 
-function githubRepositorySlug(workspace: string): string | undefined {
-  let remote: string;
+// Undefined means no remote. Null means a remote exists but cannot be trusted.
+// Never pass a raw URL, path, query string or embedded credential to the ledger.
+function repositorySlug(remote: unknown): string | undefined | null {
+  if (remote == null || remote === "") return undefined;
+  if (typeof remote !== "string") return null;
+  const match = /^(?:https?:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([a-z0-9-]+)\/([a-z0-9_.-]+?)(?:\.git)?$/i.exec(remote);
+  if (!match || match[2] === "." || match[2] === "..") return null;
+  return `${match[1]}/${match[2]}`;
+}
+
+function checkoutSlug(workspace: string): string | undefined | null {
+  if (!workspace || !existsSync(workspace)) return undefined;
   try {
-    remote = execFileSync("git", ["-C", workspace, "config", "--get", "remote.origin.url"], {
+    return repositorySlug(execFileSync("git", ["-C", workspace, "config", "--local", "--get", "remote.origin.url"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
       timeout: 1_000,
       windowsHide: true,
-    }).trim();
+    }).trim());
   } catch {
     return undefined;
   }
-  const match = /^(?:https?:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([^/\s]+)\/([^/\s]+?)(?:\.git)?$/i.exec(remote);
-  return match === null ? undefined : `${match[1]}/${match[2]}`;
 }
 
 function schemaDescription(database: BetterSqlite3.Database): SourceSchemaDescription {
@@ -77,6 +86,8 @@ interface ThreadRow {
   created_at: unknown;
   updated_at: unknown;
   cwd: unknown;
+  git_origin_url: unknown;
+  tokens_used: unknown;
   model: unknown;
   reasoning_effort: unknown;
   parent_thread_id: unknown;
@@ -87,7 +98,8 @@ interface ThreadRow {
 
 function readThreads(database: BetterSqlite3.Database, schema: SourceSchemaDescription): CodexThreadRecord[] {
   const threadColumns = new Set(schema.tables.threads ?? []);
-  const missing = REQUIRED_THREAD_COLUMNS.filter((column) => !threadColumns.has(column));
+  const missing = REQUIRED_THREAD_COLUMNS.filter((column) =>
+    !threadColumns.has(column) && !(column === "rollout_path" && threadColumns.has("tokens_used")));
   if (missing.length > 0) {
     throw new CodexCollectorError(
       "unsupported_schema",
@@ -100,8 +112,10 @@ function readThreads(database: BetterSqlite3.Database, schema: SourceSchemaDescr
   const parent = threadColumns.has("source")
     ? "CASE WHEN json_valid(source) THEN json_extract(source, '$.subagent.thread_spawn.parent_thread_id') END"
     : "NULL";
-  const sql = `SELECT id, rollout_path, created_at, updated_at, cwd,
+  const sql = `SELECT id, ${optionalColumn(threadColumns, "rollout_path")}, created_at, updated_at, cwd,
     ${optionalColumn(threadColumns, "model")},
+    ${optionalColumn(threadColumns, "git_origin_url")},
+    ${optionalColumn(threadColumns, "tokens_used")},
     ${optionalColumn(threadColumns, "reasoning_effort")},
     (${parent}) AS parent_thread_id,
     (${subagent}) AS internal_subagent,
@@ -109,26 +123,32 @@ function readThreads(database: BetterSqlite3.Database, schema: SourceSchemaDescr
     ${optionalColumn(threadColumns, "updated_at_ms")}
     FROM threads ORDER BY created_at ASC, id ASC`;
   const rows = database.prepare(sql).all() as ThreadRow[];
-  const repositoryByWorkspace = new Map<string, string | undefined>();
+  const repositoryByWorkspace = new Map<string, string | undefined | null>();
   return rows.map((row) => {
     if (
       typeof row.id !== "string" ||
-      typeof row.rollout_path !== "string" ||
+      (typeof row.rollout_path !== "string" && !(row.rollout_path == null && threadColumns.has("tokens_used"))) ||
       typeof row.cwd !== "string"
     ) {
       throw new CodexCollectorError("unsupported_schema", "Codex thread index has invalid metadata");
     }
     if (!repositoryByWorkspace.has(row.cwd)) {
-      repositoryByWorkspace.set(row.cwd, githubRepositorySlug(row.cwd));
+      repositoryByWorkspace.set(row.cwd, checkoutSlug(row.cwd));
     }
-    const repositorySlug = repositoryByWorkspace.get(row.cwd);
+    const current = repositoryByWorkspace.get(row.cwd);
+    const indexed = repositorySlug(row.git_origin_url);
+    const conflict = current === null || indexed === null
+      || (current && indexed && current.toLowerCase() !== indexed.toLowerCase());
+    const slug = current ?? indexed;
     return {
       id: row.id,
-      rolloutPath: row.rollout_path,
+      ...(typeof row.rollout_path === "string" && row.rollout_path ? { rolloutPath: row.rollout_path } : {}),
       createdAt: instantFromEpoch(row.created_at, row.created_at_ms),
       updatedAt: instantFromEpoch(row.updated_at, row.updated_at_ms),
       workspaceIdentityHash: workspaceIdentityHash(row.cwd),
-      ...(repositorySlug === undefined ? {} : { repositorySlug }),
+      ...(conflict ? { repositoryConflict: true as const } : slug ? { repositorySlug: slug } : {}),
+      ...(typeof row.tokens_used === "number" && Number.isSafeInteger(row.tokens_used) && row.tokens_used >= 0
+        ? { indexedTokens: row.tokens_used } : {}),
       ...(typeof row.model === "string" && row.model.length > 0 ? { model: row.model } : {}),
       reasoningEffort:
         typeof row.reasoning_effort === "string"
