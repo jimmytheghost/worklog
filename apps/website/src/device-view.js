@@ -4,6 +4,29 @@ import { deviceName, projectRows, unassigned } from "./scope.js?v=2";
 const measured = value => Number.isSafeInteger(value) && value >= 0;
 const number = new Intl.NumberFormat("en-US");
 const day = 86_400_000;
+const colors = ["#58ddff", "#b297ff", "#4de2bb", "#ffab81"];
+export const staleAfterMinutes = 35;
+
+export function reportState(instant, now = Date.now()) {
+  const timestamp = Date.parse(instant);
+  if (!Number.isFinite(timestamp) || timestamp > now) return "Unavailable";
+  return now - timestamp >= staleAfterMinutes * 60_000 ? "Stale" : "Current";
+}
+
+// Git timestamps identify the machine that reported an observation, not where it happened.
+export function deviceReports(coverage, devices, now = Date.now()) {
+  function card(id, git, codex) {
+    const times = { commits: git?.commitsAt, pushes: git?.pushesAt, codex };
+    const reports = Object.entries(times).map(([key, instant]) => ({
+      key, instant: instant ?? null, state: reportState(instant, now),
+    }));
+    return { id, reports };
+  }
+  const cards = [card("primary", coverage, coverage.agentsAt),
+    ...devices.map(([id, device]) => card(id, device.git, device.syncedAt))];
+  if (!cards.some(item => item.id === "windows-pc")) cards.push(card("windows-pc"));
+  return cards;
+}
 
 function localDate(at, timeZone) {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
@@ -15,8 +38,7 @@ function localDate(at, timeZone) {
 function deviceReader(source, { bounds, project, timeZone, now = Date.now() }) {
   const { start, end } = bounds;
   const synced = Date.parse(source.syncedAt);
-  const state = !Number.isFinite(synced) || synced > now ? "Unavailable"
-    : now - synced >= 35 * 60_000 ? "Stale" : "Current";
+  const state = reportState(source.syncedAt, now);
   const through = state === "Unavailable" ? "" : localDate(synced, timeZone);
   const months = source.months.filter(m => m.month >= start.slice(0, 7) && m.month <= end.slice(0, 7))
     .map(m => {
@@ -350,7 +372,6 @@ export function renderDevices(container, { sources, bounds, project, displayProj
   if (bounds.start !== bounds.end) controls.append(node("span", "", period));
   controls.append(group);
   header.append(node("span", "device-range", [rangeLabel(bounds), displayProject].filter(Boolean).join(" · ")), controls);
-  const colors = ["#58ddff", "#b297ff", "#4de2bb", "#ffab81"];
   const rows = sources.map((source, i) => {
     const totals = deviceTotals(source, options);
     const item = deviceRow(source, totals, device === source.id, time, next => {
@@ -386,4 +407,91 @@ export function renderDevices(container, { sources, bounds, project, displayProj
     group.append(option);
   }
   change(container.dataset.metric || "agents", saved);
+}
+
+const statusSources = {
+  commits: ["GitHub commits", "M2 12h5m10 0h5M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0"],
+  pushes: ["GitHub pushes", "M12 16V3m-6 6 6-6 6 6M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"],
+  codex: ["Codex", "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 5 3 3-3 3m6 0h4"],
+  account: ["Codex account", "M20 21a8 8 0 0 0-16 0M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0"],
+};
+
+function sourceLabel(tag, key) {
+  const [text, path] = statusSources[key];
+  const label = node(tag, "sync-label");
+  label.dataset.series = key === "codex" ? "agents" : key === "account" ? "tokens" : key;
+  label.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+  label.append(text);
+  return label;
+}
+
+function statusLabel(state, text = state) {
+  const label = node("span", "sync-state", text);
+  label.dataset.state = state.toLowerCase();
+  return label;
+}
+
+function reportTime(instant, state, format) {
+  if (state === "Unavailable") return node("span", "sync-time", "—");
+  const timestamp = Date.parse(instant);
+  const time = node("time", "sync-time", format.format(timestamp));
+  time.dateTime = instant;
+  time.title = new Date(timestamp).toISOString();
+  return time;
+}
+
+function statusCard({ id, reports }, index, format) {
+  const card = node("article", "sync-card");
+  card.style.setProperty("--device", colors[index % colors.length]);
+  const stage = node("div", "sync-stage");
+  stage.append(deviceArt(id));
+  const list = node("dl", "sync-sources");
+  for (const { key, instant, state } of reports) {
+    const row = node("div", "sync-source");
+    const value = node("dd", "");
+    value.append(reportTime(instant, state, format), statusLabel(state));
+    row.append(sourceLabel("dt", key), value);
+    list.append(row);
+  }
+  card.append(stage, node("h3", "", deviceName(id)), list);
+  return card;
+}
+
+export function renderDataStatus(container, coverage, devices, timeZone, account, now = Date.now()) {
+  const overall = container?.querySelector("#sync-overall");
+  if (!overall) return false;
+  const format = new Intl.DateTimeFormat("en-US", {
+    timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  });
+  const zone = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longGeneric" })
+    .formatToParts(now).find(({ type }) => type === "timeZoneName")?.value ?? timeZone;
+  container.querySelector("#sync-caption").textContent = `Last reports in ${zone} · Stale after ${staleAfterMinutes} min`;
+  const cards = deviceReports(coverage, devices, now);
+  container.querySelector("#sync-devices").replaceChildren(...cards.map((card, i) => statusCard(card, i, format)));
+
+  // The provider's daily date is separate from the time a machine checked the account.
+  const accountState = reportState(account?.checked, now);
+  const info = container.querySelector("#sync-account");
+  info.replaceChildren(sourceLabel("strong", "account"), statusLabel(accountState));
+  if (accountState !== "Unavailable") {
+    const checked = node("span", "", "Checked ");
+    checked.append(reportTime(account.checked, accountState, format));
+    info.append(checked);
+  }
+  const through = node("span", "", account?.last ? "Daily data through " : "Daily dates unavailable");
+  if (account?.last) {
+    const latest = node("time", "", date.format(Date.parse(account.last)));
+    latest.dateTime = account.last;
+    through.append(latest);
+  }
+  info.append(through);
+
+  const states = [accountState, ...cards.flatMap(card => card.reports.map(report => report.state))];
+  const stale = states.filter(state => state === "Stale").length;
+  const missing = states.filter(state => state === "Unavailable").length;
+  overall.replaceChildren();
+  if (stale) overall.append(statusLabel("Stale", stale + " stale"));
+  if (missing) overall.append(statusLabel("Unavailable", missing + " unavailable"));
+  if (!stale && !missing) overall.append(statusLabel("Current", "All current"));
+  return stale > 0;
 }

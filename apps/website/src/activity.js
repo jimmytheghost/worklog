@@ -1,7 +1,7 @@
 import { watchFeeds } from "./feed-refresh.js?v=1";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
 import { renderAI } from "./ai-view.js?v=5";
-import { renderDevices } from "./device-view.js?v=5";
+import { renderDevices, renderDataStatus, staleAfterMinutes } from "./device-view.js?v=6";
 import { initializeGtaReport } from "./gta-report.js?v=7";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { selectToday } from "./today-range.js?v=3";
@@ -17,9 +17,8 @@ import { createMetricExplorer } from "./metric-explorer.js?v=12";
 
 const status = document.querySelector("#status");
 const dashboard = document.querySelector("#dashboard");
+const dataStatus = document.querySelector("#data-status");
 const updated = document.querySelector("#updated");
-const syncDevices = document.querySelector("#sync-devices");
-const syncCaption = document.querySelector("#sync-caption");
 const period = document.querySelector("#period");
 const projectsContainer = document.querySelector("#projects");
 const metrics = document.querySelector("#metrics");
@@ -28,7 +27,6 @@ const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "num
 const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const rangeDateFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const activityLabels = { commits: "Commits", pushes: "Pushes", agents: "Agents", subagents: "Subagents" };
-const staleAfterMinutes = 35;
 
 function initializePalette() {
   const switcher = document.querySelector(".palette-switcher");
@@ -193,60 +191,6 @@ async function loadDevices(timeZone) {
   }
 }
 
-function renderSyncStatus(primary, devices, timeZone, account) {
-  if (!syncDevices || !syncCaption) return;
-  const now = Date.now();
-  const format = new Intl.DateTimeFormat("en-US", {
-    timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-  });
-  const zone = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longGeneric" })
-    .formatToParts(now).find(({ type }) => type === "timeZoneName")?.value ?? timeZone;
-  syncCaption.textContent = `Last successful reports in ${zone}. Stale after ${staleAfterMinutes} minutes.`;
-
-  if (account) {
-    syncCaption.textContent += " Codex account checked " + format.format(Date.parse(account.checked))
-      + (account.stale ? " (stale)" : "") + (account.last ? " · Latest account date " + account.last : " · Daily dates unavailable");
-  }
-
-  const labels = new Map([["windows-pc", "Windows PC"], ["mac-mini", "Mac mini"]]);
-  const additional = new Map([["windows-pc", null], ...devices]);
-  const rows = [
-    ["MacBook Pro", primary.commitsAt, primary.pushesAt, primary.agentsAt],
-    ...Array.from(additional, ([key, device]) => [
-      labels.get(key) ?? key.replaceAll("-", " "), device?.git?.commitsAt, device?.git?.pushesAt, device?.syncedAt,
-    ]),
-  ];
-  syncDevices.replaceChildren(...rows.map(([name, ...instants]) => {
-    const row = element("tr");
-    const device = element("th", name);
-    device.scope = "row";
-    row.append(device);
-    for (const instant of instants) {
-      const timestamp = Date.parse(instant);
-      const cell = element("td");
-      const state = !Number.isFinite(timestamp) ? "Unavailable"
-        : now - timestamp >= staleAfterMinutes * 60_000 ? "Stale" : "Current";
-      const label = element("span", state, "sync-state");
-      label.dataset.state = state.toLowerCase();
-      cell.append(label);
-      if (Number.isFinite(timestamp)) {
-        const time = element("time", format.format(timestamp), "sync-time");
-        time.dateTime = instant;
-        time.title = new Date(timestamp).toISOString();
-        cell.append(time);
-      }
-      row.append(cell);
-    }
-    return row;
-  }));
-  const syncLink = document.querySelector('a[href="#sync-title"]');
-  if (syncLink) {
-    const stale = Boolean(account?.stale || syncDevices.querySelector('[data-state="stale"]'));
-    syncLink.textContent = stale ? "Data status · Stale" : "Data status";
-    syncLink.classList.toggle("stale-link", stale);
-  }
-}
-
 async function showDashboard() {
   const response = await fetch(new URL("./activity.json", import.meta.url), { cache: "no-cache" });
   if (!response.ok) throw new Error("Activity request failed");
@@ -330,7 +274,12 @@ async function showDashboard() {
     updated.replaceChildren("Last report ", updateDate);
     updated.title = data.timeZone;
     updated.hidden = false;
-    renderSyncStatus(data.coverage, devices, data.timeZone, account);
+    const staleReports = renderDataStatus(dataStatus, data.coverage, devices, data.timeZone, account);
+    const syncLink = document.querySelector('.topbar a[href="#sync-title"]');
+    if (syncLink) {
+      syncLink.textContent = staleReports ? "Data status · Stale" : "Data status";
+      syncLink.classList.toggle("stale-link", staleReports);
+    }
 
     // A provider can retain dates from before the first local report. Never infer
     // observed Git or agent zeroes for these added months.
@@ -600,12 +549,12 @@ showDashboard().catch(() => {
   status.textContent = "Work history is temporarily unavailable.";
 });
 
-const dataStatus = document.querySelector("#data-status");
 function revealDataStatus() {
   if (location.hash === "#sync-title" && dataStatus) dataStatus.open = true;
 }
-document.querySelector('a[href="#sync-title"]')?.addEventListener("click", () => {
-  if (dataStatus) dataStatus.open = true;
+// Device links are rebuilt on refresh. A second visit to the same hash won't fire hashchange.
+document.addEventListener("click", event => {
+  if (dataStatus && event.target.closest('a[href="#sync-title"]')) dataStatus.open = true;
 });
 window.addEventListener("hashchange", revealDataStatus);
 revealDataStatus();

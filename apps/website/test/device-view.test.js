@@ -1,11 +1,56 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dashboardFeeds } from "./dashboard/feeds.js";
-import { deviceSeries, deviceTotals } from "../src/device-view.js";
+import { deviceReports, deviceSeries, deviceTotals, reportState } from "../src/device-view.js";
 import { deviceSources, unassigned } from "../src/scope.js";
 
 const bounds = { start: "2026-11-16", end: "2026-11-19" };
 const options = { bounds, project: "", timeZone: "America/Denver", now: Date.parse("2026-12-01T07:20:00Z") };
+
+test("report freshness changes at 35 minutes and rejects missing, invalid or future times", () => {
+  const { now } = options;
+  assert.equal(reportState("2026-12-01T07:20:00Z", now), "Current");
+  assert.equal(reportState("2026-12-01T06:45:00.001Z", now), "Current");
+  assert.equal(reportState("2026-12-01T06:45:00Z", now), "Stale");
+  for (const instant of [undefined, null, "invalid", "2026-12-01T07:20:00.001Z"]) {
+    assert.equal(reportState(instant, now), "Unavailable");
+  }
+});
+
+test("device reports keep independent Git and Codex timestamps in feed order", () => {
+  const current = "2026-12-01T07:15:00Z";
+  const old = "2026-12-01T06:30:00Z";
+  const coverage = { commitsAt: current, pushesAt: old, agentsAt: "2026-12-01T07:18:00Z" };
+  const devices = {
+    "mac-mini": { syncedAt: old },
+    "windows-pc": { git: { commitsAt: old, pushesAt: current }, generatedAt: current },
+  };
+  assert.deepEqual(deviceReports(coverage, Object.entries(devices), options.now), [
+    { id: "primary", reports: [
+      { key: "commits", instant: current, state: "Current" },
+      { key: "pushes", instant: old, state: "Stale" },
+      { key: "codex", instant: coverage.agentsAt, state: "Current" },
+    ] },
+    { id: "mac-mini", reports: [
+      { key: "commits", instant: null, state: "Unavailable" },
+      { key: "pushes", instant: null, state: "Unavailable" },
+      { key: "codex", instant: old, state: "Stale" },
+    ] },
+    { id: "windows-pc", reports: [
+      { key: "commits", instant: old, state: "Stale" },
+      { key: "pushes", instant: current, state: "Current" },
+      { key: "codex", instant: null, state: "Unavailable" },
+    ] },
+  ]);
+});
+
+test("absent Windows reports stay unavailable after other devices", () => {
+  const { primary } = dashboardFeeds();
+  const rows = deviceReports(primary.coverage, [["mac-mini", { syncedAt: primary.coverage.agentsAt }]], options.now);
+  assert.deepEqual(rows.map(row => row.id), ["primary", "mac-mini", "windows-pc"]);
+  assert.deepEqual(rows.at(-1).reports, ["commits", "pushes", "codex"].map(key =>
+    ({ key, instant: null, state: "Unavailable" })));
+});
 
 test("devices use reporting dates, keep measured zero and expose partial coverage without assigning Git", () => {
   const {primary, secondary} = dashboardFeeds();

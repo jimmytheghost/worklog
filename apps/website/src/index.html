@@ -22,18 +22,18 @@
   <meta name="twitter:image" content="https://www.jimmyweber.com/worklog/preview.png">
   <meta name="twitter:image:alt" content="Worklog app icon and wordmark">
   <meta name="theme-color" content="#101410">
-  <link rel="stylesheet" href="./styles.css?v=24">
+  <link rel="stylesheet" href="./styles.css?v=25">
   <link rel="stylesheet" href="./metric-explorer.css?v=5">
   <link rel="stylesheet" href="./gta-report.css?v=5">
   <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=1">
   <link rel="stylesheet" href="./work-history.css?v=2">
   <link rel="stylesheet" href="./ai-view.css?v=4">
-  <link rel="stylesheet" href="./device-view.css?v=3">
+  <link rel="stylesheet" href="./device-view.css?v=4">
   <link rel="stylesheet" href="./dashboard-panel.css?v=2">
   <link rel="stylesheet" href="./projects.css?v=2">
   <link rel="stylesheet" href="./overview.css?v=4">
   <link rel="stylesheet" href="./heatmap.css?v=3">
-  <script type="module" src="./activity.js?v=40"></script>
+  <script type="module" src="./activity.js?v=41"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -231,21 +231,19 @@
           </article>
         </div>
       </section>
-      <details class="sync-status" id="data-status">
-        <summary id="sync-title">Data status</summary>
-        <table class="sync-table">
-          <caption id="sync-caption"></caption>
-          <thead>
-            <tr>
-              <th scope="col">Device</th>
-              <th scope="col">GitHub commits</th>
-              <th scope="col">GitHub pushes</th>
-              <th scope="col">Codex</th>
-            </tr>
-          </thead>
-          <tbody id="sync-devices"></tbody>
-        </table>
-        <p class="context">Push history and token counts may be incomplete. Sessions count once per active day on each device. Missing data is shown as unavailable; older reports are marked stale.</p>
+      <details class="dashboard-panel sync-status" id="data-status" open>
+        <summary class="dashboard-heading" id="sync-title">
+          <span class="dashboard-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>
+            Data status
+          </span>
+          <span id="sync-overall"></span>
+          <span id="sync-caption"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+        </summary>
+        <div id="sync-devices"></div>
+        <div id="sync-account"></div>
+        <p class="sync-note">GitHub times show when each device checked for activity. Push history and token counts may be incomplete. Sessions count once per active day on each device.</p>
       </details>
     </div>
   </main>

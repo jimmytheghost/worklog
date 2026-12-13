@@ -194,8 +194,6 @@ select, input {
 select:hover, input:hover { border-color: var(--muted); }
 input::placeholder { color: var(--muted); opacity: 1; }
 
-.context { margin-top: 9px; color: var(--muted); font-size: .84rem; }
-
 .panel {
   display: flex;
   flex-direction: column;
@@ -211,27 +209,12 @@ input::placeholder { color: var(--muted); opacity: 1; }
   border-bottom: 1px solid var(--line);
 }
 .caption { margin-top: 3px; color: var(--muted); font: .76rem/1.4 var(--mono); }
-.sync-status { margin-top: 30px; }
 #history-title, #sync-title { scroll-margin-top: 16px; }
 .event-subject { overflow-wrap: anywhere; }
 a.event-subject { justify-self: start; text-decoration-color: var(--edge); }
 a.event-subject:hover { text-decoration-color: currentColor; }
 .empty { margin-top: 10px; color: var(--muted); }
 
-.sync-table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  margin-top: 4px;
-  font-size: .84rem;
-}
-.sync-table caption { margin-bottom: 8px; color: var(--muted); text-align: left; }
-.sync-table thead { background: var(--surface); color: var(--muted); }
-.sync-table th, .sync-table td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.sync-time { display: block; color: var(--muted); font: .75rem/1.4 var(--mono); }
-.sync-state[data-state="current"] { color: var(--accent); }
-.sync-state[data-state="stale"] { color: var(--stale); }
-.sync-state[data-state="unavailable"] { color: var(--muted); }
 footer { margin-top: 24px; padding-block: 16px 24px; }
 
 @media (max-width: 980px) {
@@ -244,13 +227,7 @@ footer { margin-top: 24px; padding-block: 16px 24px; }
   .topbar nav { flex-basis: 100%; gap: 0 14px; }
   .panel { padding: 12px; }
   .panel .section-header { margin: -12px -12px 8px; padding: 10px 12px; }
-  .sync-table th, .sync-table td { padding-inline: 4px; overflow-wrap: anywhere; }
 }
-
-@media (max-width: 420px) {
-  .sync-table { font-size: .77rem; }
-}
-
 
 /* The overview is a visual instrument panel; history stays one click deeper. */
 .topbar .stale-link { color: var(--stale); }
@@ -259,9 +236,6 @@ footer { margin-top: 24px; padding-block: 16px 24px; }
 h1 { font-size: clamp(2.8rem, 5vw, 3.2rem); }
 .intro > div p { margin-top: 0; color: var(--muted); }
 .updated { flex-shrink: 1; }
-.sync-status { border-top: 1px solid var(--line); padding-top: 16px; }
-.sync-status > summary { color: var(--muted); font-size: .9375rem; }
-.sync-status[open] > summary { margin-bottom: 14px; }
 /* Official account windows remain separate from the selected activity range. */
 .usage-inline { align-items: center; padding-block: 4px; }
 .usage-label { margin-right: 4px; }
@@ -289,7 +263,6 @@ h1 { font-size: clamp(2.8rem, 5vw, 3.2rem); }
   .intro > div p { font-size: .875rem; }
   .updated { padding: 0; border: 0; font-size: .75rem; }
   input, select { font-size: 1rem; min-height: 44px; }
-  .sync-status > summary { min-height: 44px; }
 }
 
 .day-jump {
