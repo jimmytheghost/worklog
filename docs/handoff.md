@@ -1,6 +1,6 @@
 # Worklog Handoff
 
-Dashboard and Mac publisher updated December 13, 2026. [Release record](dashboard-build-plan.md#release-record)
+Dashboard, Mac publisher and Windows source mirror updated December 13, 2026. [Release record](dashboard-build-plan.md#release-record)
 
 ## Start here
 
@@ -10,9 +10,11 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Next session priority
 
-Use the [Windows PC handoff](windows-pc-handoff.md) for the December 13 upgrade, backup, automatic publication test and recovery steps.
+The December 13 Windows migration is complete. Its durable independent checkout and package are under `%LOCALAPPDATA%\WorklogRuntime\source-mirror`; the previous runtime and Dropbox work remain preserved. Private SQLite backup and migration evidence are under `%LOCALAPPDATA%\WorklogBackups\mirror-20261213-132925`. One tray, one loopback service and the original default ledger remain. Start with Windows points to the new package; the old publisher task is disabled. No tasks, monitoring jobs or reminders were created. Use the [PC handoff](windows-pc-handoff.md) for future verification and recovery.
 
-Follow the [Windows publisher migration](../apps/windows/README.md#website-publishing) when the PC is available. The old uploader is blocked on the host. Confirm that the new service refreshes shared account figures on a verified match while the Mac is offline. Its last public report during integration was December 10 and had no daily observations. Back up its ledger and retained runtime, verify the current service and publisher together, and compare a closed Denver date before and after a second sync. Verify `tokenDays` and `projectDays` against the local minute ledger and session counts. Confirm that the secondary feed omits account history. Check both the device feed and the combined dashboard, including shared GitHub deduplication. Run the Windows tests and build in [AGENTS.md](../AGENTS.md#validation), then verify tray summaries, cached data and the website link. Preserve partial totals for dates with missing observations. [Validation and rollout](daily-token-validation.md)
+Two independent PC syncs automatically advanced both the Windows feed and the shared account reading while Mac observation fields stayed unchanged. November 17 reconciled at 2,140,135 tokens, four agents and zero subagents through the ledger, API, feed, live table and CSV after both syncs. Project plus Unattributed rows reconcile. The secondary omits account series and allowance history; its Git projection is sanitized. The open dashboard caught up with its Windows filter intact, and the two devices shared an exact rolling 24-hour interval. See the [release evidence](dashboard-build-plan.md#release-record) and [Windows operations](../apps/windows/README.md#website-publishing).
+
+Keep Windows daily tokens partial: only sparse numeric history is recoverable. The reconciled closed date uses retained checkpoints, not minute rows. A measured token-zero date and a closed minute-backed date were unavailable for live reconciliation; fixtures cover those cases. The Mac was online, so a physical Mac-asleep check was not performed. No power changes or follow-up automation were made. Preserve these gaps rather than assigning missing usage to dates or projects.
 
 The current website design keeps exact daily counts and navigation under the heatmap. The weekly disclosure reports measured days. The Tokens explorer starts with a daily chart and exports coverage with the numbers. Keep the GTA report, the separate allowance gauge and the selected-range chart intact.
 
@@ -110,7 +112,7 @@ The service listens on `http://127.0.0.1:4317`. For browser development, [previe
 - The package script embeds the repository path in the app bundle. Repackage if the repository moves.
 - The packaged app starts the service if it is not healthy and reuses an existing healthy instance.
 - Windows package: `apps/windows/dist/Worklog.exe` (ignored build artifact), with checkout/Node/native Codex paths recorded in `checkout.json`.
-- Legacy Windows runtime checkout: `%LOCALAPPDATA%\WorklogPreviews\windows-all-source-20261117`. Update and build this checkout when changing the installed service; updating only the Dropbox source does not update its runtime.
+- Windows runtime checkout: `%LOCALAPPDATA%\WorklogRuntime\source-mirror`, with its package in `apps/windows/dist`. The earlier `%LOCALAPPDATA%\WorklogPreviews\windows-all-source-20261117` and Dropbox executable remain preserved for recovery. Updating only the Dropbox source does not update the active runtime.
 - Windows Git metadata: `%LOCALAPPDATA%\Worklog\git`, outside Dropbox. The source checkout's `.git` pointer is Dropbox-ignored; retained worktrees were repaired. [Storage layout, migration checks, and recovery](git-storage.md).
 - Windows cache: `%LOCALAPPDATA%\Worklog\snapshot.json`, containing decoded display fields only. Saved-data mode does not reuse stale totals from a different selected range.
 - Windows polls snapshots on open and every 30 seconds, or every two seconds during collection. Both native clients leave the service running when quit.
@@ -169,7 +171,7 @@ A follow-up Windows check exercised current and legacy saved-data rendering in a
 
 ## Pending work
 
-- Verify Windows daily totals and a common rolling 24-hour interval when both devices report. [Next session priority](#next-session-priority)
+- Preserve partial Windows daily evidence; a closed minute-backed date and measured token-zero date were unavailable during the completed rollout. [Verified scope and gaps](#next-session-priority)
 - Back up and deliberately migrate or repair the shared Mac Git metadata before reusing its linked worktrees. Use an independent clone outside Dropbox for new work, and reconcile the preserved Windows conflict copies and missing files separately. [Recovery status](git-storage.md)
 - Enroll the Mac mini when it is ready. It has no live feed yet. Use [Mac mini enrollment](../WEBSITE-HANDOFF.md#mac-mini-enrollment) from that machine.
 - The native Windows tray has All, Commit, Push, and Both modes; individual Agents and Subagents filters remain pending. Use the [Windows heatmap handoff](windows-heatmap-handoff.md) when working on native Agents and Subagents parity.

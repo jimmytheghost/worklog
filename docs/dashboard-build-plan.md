@@ -1,8 +1,8 @@
 # Worklog dashboard build plan
 
-**Mac service and website live · December 13, 2026 · Windows upgrade pending**
+**Mac, Windows and website source mirror live · December 13, 2026**
 
-The [README](../README.md#website) covers shipped behavior. See the [release record](#release-record) for live checks and the remaining Windows step.
+The [README](../README.md#website) covers shipped behavior. See the [release record](#release-record) for live checks and remaining evidence gaps.
 
 ## Mirror the source
 
@@ -75,7 +75,12 @@ The lead owns the metric definitions, privacy review and integration. For implem
 | Recovery | A live tab retained its report and filters while offline. On reconnect it picked up the account observation published automatically after two service syncs. The Windows report kept its original timestamp. |
 | Cost | A staged unchanged transfer reduced the update body from 1,285,072 to 2,627 bytes. This excludes SSH and installer overhead. A changed browser feed still transfers as a whole. No prior ledger history was removed. |
 | Validation | 264 workspace test results, type checking, production builds and 19 Swift tests passed. Browser checks covered 320, 390, 820 and 1280 px. Paired and mismatched device updates were tested in isolation. |
-| Remaining | Windows last reported December 10. The host rejects the legacy uploader. [Upgrade and reconcile Windows](handoff.md#next-session-priority) on the PC before relying on it for account catch-up. |
+| Windows rollout | Installed from current main in `%LOCALAPPDATA%\WorklogRuntime\source-mirror`, preserving the old runtime, Dropbox conflicts and default ledger. SQLite backup and post-migration integrity passed; all 7,466 backup event IDs survived. One tray and one loopback service remain. Start with Windows stays enabled at the new executable. |
+| Windows automatic delivery | Registration retired the legacy task without creating a task. Two independent Codex refreshes advanced Windows from `20:36:34.536Z` to `20:37:22.610Z` and `20:37:52.315Z` on December 13. Each published `syncedAt` matched local coverage. The primary received the PC's exact account observation at `20:37:19.185Z` and `20:37:50.305Z`; Mac generated time, coverage, monthly observations, rolling windows and allowance history stayed unchanged. No manual publisher ran during these checks. |
+| Windows reconciliation | November 17 retained 2,140,135 observed tokens, four agents and zero subagents after both refreshes across the read-only ledger, API, Windows feed, Tokens table and CSV. This closed date uses legacy checkpoint fallback, with no minute rows, and remains partial. Project rows plus Unattributed reconcile on every represented date. January history still exposes 11 commits and 28 pushes. |
+| Combined live checks | The open tab caught up without reload and retained its Windows filter. Windows and All keep shared Git at 3,012 commits / 3,179 pushes for the frozen reports; replaying overlapping feeds leaves counts unchanged. Both devices share December 12 `20:30Z`–December 13 `20:30Z`; table and CSV show 76,785,123 observed tokens, partial. Account totals remain separate. |
+| Windows validation | 260 shared checks passed, six platform checks skipped (one POSIX host-lock test, four unavailable symlink fixtures and one POSIX mode check). Type checking, production build, native SQLite binding, Windows model checks and WPF build/package passed. `d20e005` makes audit fixtures capability-aware; `2147cae` fixes Python selection with multiple Windows PATH matches. Tray ranges, heatmap modes/date retention, saved snapshot with unavailable range totals, recovery, startup and View on Website were exercised. |
+| Remaining | Windows has sparse numeric daily token evidence; missing dates remain unknown and known subtotals remain partial. No measured token-zero date or closed minute-backed date was available for a live cross-layer check; zero handling and minute precedence passed synthetic tests. The Mac remained awake during verification; isolated PC-driven account advancement was proved by unchanged Mac observations, without changing either machine's power settings. macOS checks were not rerun on Windows. |
 
 ### December 12, 2026
 

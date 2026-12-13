@@ -137,7 +137,7 @@ At the November 18 closing check, Windows had resumed with its existing single s
 
 ## Current publishers
 
-The MacBook Pro is the primary publisher. The December 13 upgrade retired its separate publish LaunchAgent. Windows still needs the [publisher upgrade](#windows-publisher-registration). Its December 10 report remains available. Confirm current per-source times in [Data status](https://www.jimmyweber.com/worklog/#sync-title).
+The MacBook Pro is the primary publisher. The December 13 upgrade retired its separate publish LaunchAgent. Windows completed the [publisher upgrade](#windows-publisher-registration) the same day and remains secondary `windows-pc`. Its legacy task is disabled; two independent service refreshes automatically advanced device and paired account readings while Mac observation fields stayed unchanged. Confirm current per-source times in [Data status](https://www.jimmyweber.com/worklog/#sync-title). [Windows verification and gaps](docs/dashboard-build-plan.md#release-record)
 
 Each enrolled machine runs one service at `127.0.0.1:4317` with its own default ledger and the same reporting timezone. Install the current `apps/website/publish-activity.py` and a private `config.json` in `~/.agent-dashboard/website-publisher/`. The JSON object takes `host` (an existing noninteractive SSH alias with a verified host key) and `directory` (absolute remote web directory). Add `device` only on additional computers. Use a unique stable slug. Keep authentication local. Restart the existing service to load changes. On the primary Mac use `launchctl kickstart -k "gui/$(id -u)/com.jimmyweber.worklog-service"`.
 

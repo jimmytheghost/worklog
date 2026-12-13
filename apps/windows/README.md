@@ -45,7 +45,7 @@ Service stdout/stderr is drained without retention by the Windows launcher. The 
 
 Use the [Windows PC handoff](../../docs/windows-pc-handoff.md) for the December 13 upgrade, backup, automatic publication test and recovery steps.
 
-The December 13 publisher runs after service syncs. The Windows PC still needs this upgrade. Keep the existing device slug and local ledger. The web host rejects the legacy uploader.
+The Windows PC completed this upgrade on December 13. Its tray and service use `%LOCALAPPDATA%\WorklogRuntime\source-mirror`, with the package in `apps/windows/dist`. The default ledger and prior runtime are preserved. Start with Windows remains enabled at the new executable. The publisher runs after service syncs as secondary `windows-pc`; the matching legacy task is disabled and the web host still rejects the old uploader. No new task was created. [Verified delivery, validation and remaining gaps](../../docs/dashboard-build-plan.md#release-record)
 
 1. Back up the ledger with SQLite backup and preserve the installed runtime. Build current GitHub main in a durable checkout outside Dropbox. Run the [validation checks](#validation) and [update the installed app and service](#updating). Verify one healthy service and let it sync.
 2. With Python 3.8+ on PATH and the existing SSH alias, run [publisher registration](../../WEBSITE-HANDOFF.md#windows-publisher-registration). It verifies an upload, installs the script and config under `~/.agent-dashboard/website-publisher` and disables the matching old scheduled task. Confirm it is disabled if present. No new task is created.
