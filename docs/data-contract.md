@@ -67,6 +67,12 @@ Daily `tokensKnowledge: complete` describes the represented sessions on that dat
 
 Each public month includes optional `tokenDays` containing only `localDate`, `tokens` and `tokensKnowledge`. Combined daily totals require evidence from every expected reporting device to be complete; legacy or missing Windows reports leave a known Mac subtotal partial. The weekly view counts dates with numeric observations and preserves unknown elapsed dates. Empty rolling windows require complete coverage spanning the entire interval before zero can be inferred; a recent partial scan alone cannot establish zero. [Isolated validation and rollout](daily-token-validation.md).
 
+### Project and allowance observations
+
+Each optional `months[].projectDays[]` row contains `localDate`, `name`, `agents`, `subagents`, `tokens` and `tokensKnowledge`. Count the same session roles and token evidence as the daily totals. Assign a session only when its retained links agree on one GitHub repository with public visibility and a unique owner/name. Otherwise use a null name. For each day, the named and anonymous counts must sum to the observed totals. A missing project row does not prove zero. A legacy daily feed without attribution contributes only to **Unattributed**. Monthly-only figures stay monthly.
+
+After a successful account refresh, save each valid default Codex window once per source, UTC observation instant and duration. The primary feed can include `usageHistory[]` with `observedAt` and `windows[]` containing only `durationMinutes`, `remainingPercent` and `resetsAt`. Restrict the projection to the latest account since the last different account reading. Exclude account identifiers and secondary device allowance history. Validate resets at observation time. Break charts at gaps and resets. The live gauge applies its own freshness check. Never infer a missed percentage from local token use.
+
 ### Deferred OpenAI API usage design
 
 - **API tokens:** usage returned by official organization usage endpoints, grouped by the dimensions present in the response (for example model, project, user, or API key).

@@ -1,6 +1,6 @@
 # Worklog Handoff
 
-Daily token integration · December 12, 2026. Historical release checkpoint below: 2026-11-18 · November 17 website release `worklog-today-20261117-01`
+Dashboard and Mac publisher updated December 12, 2026. [Release record](dashboard-build-plan.md#release-record)
 
 ## Start here
 
@@ -10,11 +10,13 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Next session priority
 
-Reconcile Windows when the PC is available. Its last public report during integration was December 10 and had no daily observations. Back up its ledger and retained runtime, verify the current service and publisher together, and compare a closed Denver date before and after a second sync. Check both the device feed and the combined dashboard. Preserve partial totals for dates with missing observations. [Validation and rollout](daily-token-validation.md)
+Reconcile Windows when the PC is available. Its last public report during integration was December 10 and had no daily observations. Back up its ledger and retained runtime, verify the current service and publisher together, and compare a closed Denver date before and after a second sync. Verify `tokenDays` and `projectDays` against the local minute ledger and session counts. Confirm that the secondary feed omits account history. Check both the device feed and the combined dashboard, including shared GitHub deduplication. Run the Windows tests and build in [AGENTS.md](../AGENTS.md#validation), then verify tray summaries, cached data and the website link. Preserve partial totals for dates with missing observations. [Validation and rollout](daily-token-validation.md)
 
 The current website design keeps exact daily counts and navigation under the heatmap. The weekly disclosure reports measured days. The Tokens explorer starts with a daily chart and exports coverage with the numbers. Keep the GTA report, the separate allowance gauge and the selected-range chart intact.
 
 ## Closing checkpoint
+
+Historical snapshot from November 18, 2026. Today now means the reporting calendar day. The explorer retains the rolling interval as **24H**.
 
 - The evening dashboard, Today follow-up, and portfolio refresh are published. Today uses the latest exact 24-hour window shared by the Mac and Windows feeds. The [website handoff](../WEBSITE-HANDOFF.md) records the release checks and guarded rollback chain.
 - The combined Today release passed 173 workspace tests, type checking, and production builds. The Windows reporting backend at `fc347c3` separately passed 158 workspace tests, type checking, build, and the native SQLite binding check. These are distinct validation runs; no new native UI was introduced by Today.
@@ -70,7 +72,10 @@ The Windows Core project decodes display fields, App owns tray, service, cache, 
 | Codex synchronization | `apps/service/src/codex-sync.ts`, `apps/service/src/codex-account-sync.ts` |
 | Public activity frontend and publisher | `apps/website`, `apps/service/src/public-activity.ts` |
 | Website header, palettes, and heatmap | `apps/website/src/index.html`, `apps/website/src/styles.css`, `apps/website/src/activity.js` |
-| Website date ranges and exact Today selection | `apps/website/src/date-ranges.js`, `apps/website/src/today-range.js` |
+| Website calendar ranges and exact 24-hour selection | `apps/website/src/date-ranges.js`, `apps/website/src/today-range.js` |
+| Filters and prior periods | `apps/website/src/scope.js`, `apps/website/src/comparison.js` |
+| AI, recording devices and chronological history | `apps/website/src/ai-view.js`, `apps/website/src/device-view.js`, `apps/website/src/work-history.js` |
+| Project evidence and allowance samples | `packages/storage/src/storage.ts`, `packages/storage/src/allowance-history.ts`, `packages/storage/drizzle/0003_allowance_history.sql` |
 | Curved metric explorer, qualified series, and CSV | `apps/website/src/metric-explorer.js`, `apps/website/src/metric-series.js` |
 | Persistent activity-chart scrolling | `apps/website/src/plot-scrollbar.js` |
 | Cross-device GitHub merge and Windows scheduled publisher | `apps/website/src/github-history.js`, `apps/website/publish-activity.py`, `apps/windows/scripts/register-website-publisher.ps1` |
@@ -85,7 +90,7 @@ The Windows Core project decodes display fields, App owns tray, service, cache, 
 | `GET /api/snapshot` | Current overview, the 365-day Git calendar, and the separate 90-day `heatmapDays` projection |
 | `GET /api/summary?period=day\|week\|month\|year\|all` | Selected-range totals and recent work |
 | `GET /api/history?month=YYYY-MM` | Complete monthly work history and daily observed agent counts |
-| `GET /api/website` | Per-machine public projection with Git event timestamps, monthly history, four aligned rolling 24-hour Codex observations, and source freshness |
+| `GET /api/website` | Per-machine public projection with Git event timestamps, monthly history, daily token and project rows, allowance history, four aligned rolling 24-hour Codex observations, and source freshness |
 | `GET /api/events` | Live server-sent refresh notifications |
 | `POST /api/sync` | Refresh all collectors |
 | `POST /api/sync/github` | Refresh GitHub only |

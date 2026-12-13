@@ -10,7 +10,7 @@ Worklog is one personal work ledger with two ways to use it.
 - **Explore on the website.** Put deep history, comparisons, filters, exports and reports in the public dashboard. Cover the full published record across enrolled devices. A short preview must always offer a way to reach the remaining records.
 - **Share the definitions.** Counts for the same devices, dates and coverage should agree across the service, feeds, native summaries, website and exports. Explain differences in scope. Keep the site usable on phones and with a keyboard.
 
-Keep [README.md](README.md) grounded in shipped behavior. Worklog is shared as-is, with no promises of support or a release schedule. Use the [build plan](docs/dashboard-build-plan.md) for proposed work, the [handoff](docs/handoff.md) for the code map and the [data contract](docs/data-contract.md) for metric definitions.
+Keep [README.md](README.md) grounded in shipped behavior. Worklog is shared as-is, with no promises of support or a release schedule. Use the [build plan](docs/dashboard-build-plan.md) for dashboard scope and rollout status, the [handoff](docs/handoff.md) for the code map and the [data contract](docs/data-contract.md) for metric definitions.
 
 ## Data and privacy
 
@@ -22,7 +22,7 @@ Keep [README.md](README.md) grounded in shipped behavior. Worklog is shared as-i
 
 ## Coordinating the dashboard build
 
-For the planned build, use the [subagent assignments](docs/dashboard-build-plan.md#subagent-assignments). The lead owns shared contracts, integration, commits and pushes. Give each subagent a bounded task, files and tests. Assign one writer per shared file and integrate in dependency order. Subagents work against fixtures and leave live services, ledgers, publishers and deployments to the lead. Keep draft plans separate from authorization to implement or deploy.
+For dashboard work, use the [subagent assignments](docs/dashboard-build-plan.md#subagent-assignments). The lead owns shared contracts, integration, commits and pushes. Give each subagent a bounded task, files and tests. Assign one writer per shared file and integrate in dependency order. Subagents work against fixtures and leave live services, ledgers, publishers and deployments to the lead. Keep draft plans separate from authorization to implement or deploy.
 
 ## Validation
 

@@ -52,6 +52,8 @@ The 90-day heatmap is an independent orientation tool and stays fixed when the s
 
 The website’s **Today** follows the reporting calendar. **Last 24 hours** uses a separate exact interval. Daily token totals use observed increments, with partial subtotals and unknown dates kept distinct. Legacy monthly counters cannot fill daily gaps. [Website range semantics](../WEBSITE-HANDOFF.md#today)
 
+The dashboard connects period comparisons, device coverage, daily AI activity, project breakdowns, chronological search and aggregate CSV exports. A device filter scopes Codex observations. Shared GitHub history remains deduplicated. Unresolved or private AI associations stay anonymous. Account allowance samples form a separate series. [Evidence rules](data-contract.md#project-and-allowance-observations)
+
 ## Product truth rules
 
 ### Commits and pushes are different

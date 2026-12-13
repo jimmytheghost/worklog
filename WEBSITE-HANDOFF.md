@@ -11,6 +11,14 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Dashboard published December 12, 2026
+
+The current frontend is `worklog-e900da990eac` from `705ee93`. The guarded publisher verified 16 changed files and 28 HTTP checks. Its private recovery tag is `worklog--20261213T053823Z-513bd507`. Use the frontend rollback command above only for the static assets. It leaves the live feeds, ledger and collectors in place.
+
+The Mac runs `caf2609` with migration 0003 and the corresponding activity publisher. The retained private backup includes the pre-migration ledger, runtime, migration files, launch agents and publisher. For a runtime rollback restore the prior service bundle, migration directory and publisher together, restart the one service and check health. Preserve newer observations and the additive table. Keep the ledger backup for recovery. Windows has yet to verify daily and project rows.
+
+[Release checks and measurements](docs/dashboard-build-plan.md#release-record) · [Field definitions](docs/data-contract.md#project-and-allowance-observations) · [Windows follow-up](docs/handoff.md#next-session-priority)
+
 ## Daily tokens published December 12, 2026
 
 Release `worklog-53250620916a` from `907cb2e` updated the HTML, main stylesheet, dashboard script, date ranges, weekly recap and metric explorer. The publisher verified all six installed hashes and 20 public checks with a separate rollback. The Mac activity publisher and schedule are unchanged. Windows still needs its service and publisher checked for daily reporting. [Daily counts and validation](docs/daily-token-validation.md#december-12-integration)

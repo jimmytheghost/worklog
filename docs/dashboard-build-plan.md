@@ -1,8 +1,30 @@
 # Worklog dashboard build plan
 
-**Draft for review · December 12, 2026**
+**Mac service and website live · December 12, 2026 · Windows verification pending**
 
-This document proposes a build. The [README](../README.md) describes what works today. Implementation and deployment are outside this planning pass.
+The [README](../README.md#website) describes the live dashboard. The original scope, sequence and subagent assignments follow the release record.
+
+## Release record
+
+| Check | Result |
+| --- | --- |
+| Shared definitions and fixtures | `6b45cc9` covers overlapping Git history, daily and legacy evidence, and replay. |
+| Static dashboard | `705ee93` shipped as `worklog-e900da990eac`. The publisher verified 16 installed assets and 28 public checks. [Rollback and operations](../WEBSITE-HANDOFF.md#current-frontend-publisher) |
+| Mac service and publisher | `caf2609` added daily project rows and allowance samples. A private backup preceded migration. One loopback service remained. The native app and publisher schedule stayed in place. |
+| Validation | 235 workspace test results, type checking, production builds and 19 Swift tests passed. The Mac models decoded the live and cached snapshots and all five summary periods. The native website link resolved. |
+| Reconciliation | Two Codex syncs preserved closed dates. December 9 showed 1,147,800 tokens in eight Mac minute rows, the API, the primary feed, the Mac dashboard table and its CSV. Project rows reconciled on all 120 represented dates. |
+| Browser | Tested 320, 390, 768 and 1280 px, three palettes, keyboard controls, deep links, monthly comparisons, search, drill-down and CSV. A 320 px preview reached all 2,546 November entries and handled a long synthetic name and an empty range. |
+| Still open | Windows last reported on December 10 without daily token rows. Keep combined figures partial. [Reconcile Windows when available](handoff.md#next-session-priority). |
+
+### Evidence and cost
+
+A disposable Mac replay found the earliest token observations on July 28 and the first matched project on August 30. Roughly 14% of observed tokens matched one confirmed public project. The remainder stays visible in **Unattributed**. Missing session files limit coverage. Project rankings describe only the matched share. Historical account percentages cannot be reconstructed. The first live allowance observation was at 10:37 PM Denver time on December 12.
+
+On the same frozen feeds, the HTML, CSS and JavaScript grew from 174,845 to 226,653 uncompressed bytes. In five local desktop browser runs the median time to visible totals rose from 129 to 153 ms. Switching between All and 30 days with layout took about 13 ms per change, up from 3 ms. These are local measurements.
+
+The replay added about 20 KB for 158 project rows. At one sample every five minutes for 30 days, one allowance window and 120 project rows would add roughly 1.2 MB of uncompressed JSON. Local allowance storage measured about 0.9 MB for one window or 1.8 MB for two. Actual growth depends on uptime and refreshes. Check feed weight as history grows.
+
+## Product goals
 
 The native app should answer “How am I doing right now?” in one glance. The website should answer “What happened, when, on which projects, and how does that compare?” across the entire published record.
 
@@ -10,7 +32,7 @@ The native app should answer “How am I doing right now?” in one glance. The 
 
 Imagine selecting September, narrowing the view to one project and comparing it with August. The totals, charts, history and CSV should use the same dates and filters. Selecting a peak day should reveal the work behind it. Clearing the filters should restore the whole record. If part of September is missing, the comparison should say how many days were observed.
 
-| Area | Keep | Build next |
+| Area | Existing behavior | Planned additions |
 | --- | --- | --- |
 | **Overview** | Range picker, totals, small trend charts, current allowance | Add active days, previous-period changes and a brief explanation of which devices contributed. Keep the current allowance independent of historical filters. |
 | **Activity** | Heatmap, daily details, weekly subtotal, chart, table and CSV | Compare periods and eligible devices. Choose a date to open its history. Keep the 90-day heatmap clearly labeled and make older dates reachable through the range picker. |
