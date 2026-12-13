@@ -1,7 +1,8 @@
 import { appendFileSync, copyFileSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, toNamespacedPath } from "node:path";
 import { mkdtemp } from "node:fs/promises";
+import { zstdCompressSync } from "node:zlib";
 
 import { parseNormalizedEvent } from "@agent-dashboard/domain";
 import BetterSqlite3 from "better-sqlite3";
@@ -114,6 +115,81 @@ afterEach(async () => {
 });
 
 describe("CodexCollector", () => {
+  it("recovers archived rollouts once, caches them, and prefers a restored plain file", async () => {
+    const fixture = await fixtureRoot();
+    const path = join(fixture.root, "sessions", "rollout-primary.jsonl");
+    const db = new BetterSqlite3(fixture.stateDatabase);
+    // Windows can index a local file using an extended-length drive path.
+    db.prepare("UPDATE threads SET rollout_path = ? WHERE id = 'session-primary'").run(toNamespacedPath(path));
+    db.close();
+    const collector = new CodexCollector({ codexRoot: fixture.root, now: () => NOW });
+    const plain = await collector.collect();
+    expect(plain.tokenBuckets?.filter(row => row.sessionId === "session-primary").map(row => row.tokens))
+      .toEqual([14, 13]);
+    const original = readFileSync(path);
+    writeFileSync(path + ".zst", zstdCompressSync(original));
+    unlinkSync(path);
+    const archived = await collector.collect();
+    expect(archived.events).toEqual(plain.events);
+    expect(archived.tokenBuckets).toEqual(plain.tokenBuckets);
+    expect(archived.warnings).toEqual(plain.warnings);
+    expect(archived.coverage.rolloutFilesRead).toBe(1);
+    expect(JSON.stringify(archived)).not.toContain("FORBIDDEN_FIXTURE_CONTENT");
+    const replay = await collector.collect();
+    expect(replay.coverage.rolloutFilesRead).toBe(0);
+    expect(replay.tokenBuckets).toEqual(plain.tokenBuckets);
+
+    writeFileSync(path, original.toString().split("\n").slice(0, 2).join("\n") + "\n");
+    const restored = await collector.collect();
+    expect(restored.tokenBuckets?.filter(row => row.sessionId === "session-primary").map(row => row.tokens))
+      .toEqual([14]);
+  });
+
+  it("reads explicitly indexed archives and rejects compressed siblings outside the root", async () => {
+    const fixture = await fixtureRoot();
+    const outside = await fixtureRoot();
+    const path = join(fixture.root, "sessions", "rollout-primary.jsonl");
+    const other = join(outside.root, "sessions", "rollout-child.jsonl");
+    for (const file of [path, other]) {
+      writeFileSync(file + ".zst", zstdCompressSync(readFileSync(file)));
+      unlinkSync(file);
+    }
+    const db = new BetterSqlite3(fixture.stateDatabase);
+    const update = db.prepare("UPDATE threads SET rollout_path = ? WHERE id = ?");
+    update.run(path + ".zst", "session-primary");
+    update.run(toNamespacedPath(other), "session-child");
+    db.close();
+    const result = await new CodexCollector({ codexRoot: fixture.root, now: () => NOW }).collect();
+    expect(result.tokenBuckets?.filter(row => row.sessionId === "session-primary").map(row => row.tokens))
+      .toEqual([14, 13]);
+    expect(result.warnings).toContainEqual(expect.objectContaining({
+      code: "rollout_outside_root", sessionId: "session-child",
+    }));
+  });
+
+  it.each(["corrupt", "truncated", "concatenated", "mismatched"] as const)(
+    "isolates a %s archive without importing an unverified prefix", async (kind) => {
+      const fixture = await fixtureRoot();
+      const path = join(fixture.root, "sessions", "rollout-primary.jsonl");
+      const compressed = zstdCompressSync(readFileSync(path));
+      const invalid = {
+        corrupt: Buffer.concat([compressed.subarray(0, 7), Buffer.from([255, 255, 255])]),
+        truncated: compressed.subarray(0, -1),
+        concatenated: Buffer.concat([compressed, compressed]),
+        mismatched: zstdCompressSync(readFileSync(join(fixture.root, "sessions", "rollout-child.jsonl"))),
+      };
+      writeFileSync(path + ".zst", invalid[kind]);
+      unlinkSync(path);
+      const result = await new CodexCollector({ codexRoot: fixture.root, now: () => NOW }).collect();
+      expect(result.warnings).toContainEqual({
+        code: "rollout_unreadable", sessionId: "session-primary", message: "Rollout metadata could not be read",
+      });
+      expect(result.tokenBuckets?.some(row => row.sessionId === "session-primary")).toBe(false);
+      expect(result.tokenBuckets?.some(row => row.sessionId === "session-missing")).toBe(true);
+      expect(JSON.stringify(result)).not.toContain("FORBIDDEN_FIXTURE_CONTENT");
+    },
+  );
+
   it("excludes inherited session activity, lifecycle, parents, and cumulative snapshots", async () => {
     const fixture = await fixtureRoot();
     const path = join(fixture.root, "sessions", "replayed.jsonl");

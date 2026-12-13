@@ -1,5 +1,8 @@
-import { createReadStream, existsSync } from "node:fs";
+import { createReadStream } from "node:fs";
+import { open } from "node:fs/promises";
 import { createInterface } from "node:readline";
+import type { Readable } from "node:stream";
+import { createZstdDecompress } from "node:zlib";
 
 import type { CodexSessionStatus, CumulativeTokenObservation, RolloutMetadata, TokenBucket } from "./types.js";
 
@@ -69,15 +72,45 @@ function normalizedTerminalStatus(value: string): CodexSessionStatus | undefined
   return undefined;
 }
 
-/**
- * Parses only explicitly allowlisted envelope and counter/lifecycle fields.
- * Response items, messages, tool calls, commands, arguments, and output are never parsed.
- */
+// Node can finish a truncated Zstandard stream without an error. Codex writes
+// a single frame with a declared content size. Reject unverifiable prefixes.
+function frameSize(header: Buffer): number {
+  if (header.readUInt32LE(0) !== 0xfd2fb528) throw new Error("Invalid Zstandard frame");
+  const descriptor = header.readUInt8(4);
+  // The frame header has an optional window descriptor, optional dictionary
+  // ID, then the content size. Two-byte sizes are biased by 256.
+  const singleSegment = (descriptor & 0x20) !== 0;
+  const width = [singleSegment ? 1 : 0, 2, 4, 8][descriptor >> 6];
+  if (!width) throw new Error("Missing Zstandard content size");
+  const dictionaryBytes = [0, 1, 2, 4][descriptor & 3]!;
+  const offset = (singleSegment ? 5 : 6) + dictionaryBytes;
+  if (width === 8) return Number(header.readBigUInt64LE(offset));
+  return header.readUIntLE(offset, width) + (width === 2 ? 256 : 0);
+}
+
 export async function readRolloutMetadata(filename: string, sessionId: string, startedAt: string): Promise<RolloutMetadata> {
-  if (!existsSync(filename)) {
-    return { malformedMetadataLines: 0, missingCumulativeCounters: false };
+  if (!filename.endsWith(".zst")) {
+    return parseRollout(createReadStream(filename), sessionId, startedAt, false);
   }
-  const input = createReadStream(filename, { encoding: "utf8" });
+  const file = await open(filename, "r");
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(18), 0, 18, 0);
+    const expected = frameSize(buffer.subarray(0, bytesRead));
+    const compressed = (await file.stat()).size;
+    const decoder = createZstdDecompress();
+    const input = file.createReadStream({ start: 0 }).compose(decoder);
+    let decoded = 0;
+    input.on("data", (chunk: Buffer) => { decoded += chunk.length; });
+    const metadata = await parseRollout(input, sessionId, startedAt, true);
+    if (decoded !== expected || decoder.bytesWritten !== compressed) throw new Error("Incomplete Zstandard frame");
+    return metadata;
+  } finally {
+    await file.close();
+  }
+}
+
+// Only allowlisted counter, activity and lifecycle metadata leaves this parser.
+async function parseRollout(input: Readable, sessionId: string, startedAt: string, archived: boolean): Promise<RolloutMetadata> {
   const lines = createInterface({ input, crlfDelay: Infinity });
   let lineNumber = 0;
   let latestTokenObservation: CumulativeTokenObservation | undefined;
@@ -91,7 +124,7 @@ export async function readRolloutMetadata(filename: string, sessionId: string, s
   let previousTotal: number | undefined;
   let sawSessionStart = false;
   let gap = false;
-  let belongsToSession = true;
+  let belongsToSession = !archived;
   const activityMinutes = new Set<string>();
 
   for await (const line of lines) {
@@ -192,6 +225,7 @@ export async function readRolloutMetadata(filename: string, sessionId: string, s
     }
   }
 
+  if (archived && !sawSessionStart) throw new Error("Archive does not identify the indexed session");
   return {
     tokenBuckets: [...tokenBuckets.values()],
     activityMinutes: [...activityMinutes],

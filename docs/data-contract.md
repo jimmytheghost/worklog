@@ -61,6 +61,8 @@ Push totals use observations from GitHub. Historical reconstruction from commit 
 
 ### Daily observed token evidence
 
+The [local collector](../packages/collector-codex/src/collector.ts) reads each indexed rollout once. When an indexed `.jsonl` file is absent, it checks its exact `.jsonl.zst` sibling under the Codex root. An explicitly indexed archive also works. The [metadata reader](../packages/collector-codex/src/rollout.ts) streams a single Zstandard frame in memory, checks the declared size and requires matching session metadata. Unreadable or mismatched archives contribute no new minutes. No extracted transcript is written to disk.
+
 Migration 0004 adds `codex_thread_baselines` and `codex_thread_deltas`. A complete scan advances a shared cursor and updates changed thread baselines. Only positive increases between compatible scans at most 15 minutes apart can contribute. Ignore cross-day intervals for daily totals. First observations, account changes, resets and long gaps establish a new baseline. Prefer minute evidence and existing same-day checkpoints for a session and date. Treat thread-only evidence as partial.
 
 `codex_token_minutes` stores only session ID, UTC minute, numeric token delta (or null) and a partial flag. A replay upserts the session/minute key. Resumed sessions contribute deltas on each observed date; inherited foreign-session sections are excluded. Legacy same-day checkpoints can contribute a partial lower bound when original minute evidence is unavailable. Missing evidence stays null, and a numeric measured zero stays zero.

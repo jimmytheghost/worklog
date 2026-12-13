@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { isAbsolute, resolve, sep } from "node:path";
+import { isAbsolute, relative, resolve, sep, toNamespacedPath } from "node:path";
 
 import { deduplicateEvents, type AnyNormalizedEvent } from "@agent-dashboard/domain";
 
@@ -96,13 +96,21 @@ function chooseTerminal(
   return { status: turnStatus };
 }
 
+function insideRoot(root: string, path: string): boolean {
+  const child = relative(toNamespacedPath(root), toNamespacedPath(path));
+  return child !== "" && child !== ".." && !child.startsWith(".." + sep) && !isAbsolute(child);
+}
+
 function safeRolloutPath(root: string, indexedPath?: string): string | undefined {
   if (!indexedPath) return undefined;
-  const candidate = resolve(isAbsolute(indexedPath) ? indexedPath : resolve(root, indexedPath));
-  const normalizedRoot = resolve(root);
-  return candidate === normalizedRoot || candidate.startsWith(`${normalizedRoot}${sep}`)
-    ? candidate
-    : undefined;
+  const indexed = resolve(root, indexedPath);
+  if (!insideRoot(root, indexed)) return undefined;
+  // Codex may archive the file without changing the indexed .jsonl path.
+  // Select a single source even while both copies exist.
+  if (indexed.endsWith(".jsonl") && !existsSync(indexed) && existsSync(indexed + ".zst")) {
+    return indexed + ".zst";
+  }
+  return indexed;
 }
 
 function resolveEdges(
@@ -174,12 +182,14 @@ export class CodexCollector {
     let malformedMetadataLines = 0;
     let sessionsMissingCounters = 0;
 
-    const indexedPaths = new Set(index.threads.map((thread) => safeRolloutPath(paths.root, thread.rolloutPath)));
+    const realRoot = realpathSync.native(paths.root);
+    const rolloutPaths = index.threads.map(thread => safeRolloutPath(paths.root, thread.rolloutPath));
+    const indexedPaths = new Set(rolloutPaths);
     for (const path of this.rolloutCache.keys()) {
       if (!indexedPaths.has(path)) this.rolloutCache.delete(path);
     }
-    for (const thread of index.threads) {
-      const rolloutPath = safeRolloutPath(paths.root, thread.rolloutPath);
+    for (const [i, thread] of index.threads.entries()) {
+      const rolloutPath = rolloutPaths[i];
       if (rolloutPath === undefined) {
         warnings.push({
           code: thread.rolloutPath ? "rollout_outside_root" : "rollout_missing",
@@ -208,12 +218,14 @@ export class CodexCollector {
         continue;
       }
       try {
+        if (!insideRoot(realRoot, realpathSync.native(rolloutPath))) throw new Error("Rollout outside root");
         const before = await stat(rolloutPath, { bigint: true });
         if (!before.isFile()) throw new Error("Rollout is not a regular file");
         const fingerprint = `${before.dev}:${before.ino}:${before.size}:${before.mtimeNs}:${before.ctimeNs}`;
         const cached = this.rolloutCache.get(rolloutPath);
         let metadata: RolloutMetadata;
-        if (cached?.fingerprint === fingerprint) {
+        const cacheKey = JSON.stringify([thread.id, thread.createdAt, fingerprint]);
+        if (cached?.fingerprint === cacheKey) {
           metadata = cached.metadata;
         } else {
           this.rolloutCache.delete(rolloutPath);
@@ -222,7 +234,7 @@ export class CodexCollector {
           const after = await stat(rolloutPath, { bigint: true });
           const afterFingerprint = `${after.dev}:${after.ino}:${after.size}:${after.mtimeNs}:${after.ctimeNs}`;
           // A file being written during collection must be read again next time.
-          if (fingerprint === afterFingerprint) this.rolloutCache.set(rolloutPath, { fingerprint, metadata });
+          if (fingerprint === afterFingerprint) this.rolloutCache.set(rolloutPath, { fingerprint: cacheKey, metadata });
         }
         rolloutBySession.set(thread.id, metadata);
         malformedMetadataLines += metadata.malformedMetadataLines;
