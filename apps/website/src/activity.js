@@ -1,7 +1,7 @@
 import { watchFeeds } from "./feed-refresh.js?v=1";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
 import { renderAI, addProjectAI } from "./ai-view.js?v=5";
-import { renderDevices } from "./device-view.js?v=3";
+import { renderDevices } from "./device-view.js?v=4";
 import { initializeGtaReport } from "./gta-report.js?v=6";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { selectToday } from "./today-range.js?v=3";
@@ -557,7 +557,7 @@ async function showDashboard() {
       usageHistory: data.usageHistory, bounds, timeZone: data.timeZone, refresh,
     });
     renderDevices(document.querySelector("#devices"), {
-      sources:full.sources, bounds, project:projectFilter.value, timeZone:data.timeZone, rolling:isToday,
+      sources:full.sources, bounds, project:projectFilter.value, timeZone:data.timeZone, rolling:isToday, refresh,
       device:deviceFilter.value, onSelect(id) { deviceFilter.value = id; applyScope(); },
     });
     renderProjects(projects);
