@@ -10,6 +10,8 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Next session priority
 
+On the MacBook Pro, follow the [Mac token recovery handoff](macos-token-recovery.md) when asked to investigate. The December 12 audit read 24 of 857 indexed rollouts. Check for compressed siblings using the shared collector fix at `aa3ec9d` and verify a private replay before any live change. Mac archive counts and recoverable totals are still unknown.
+
 The December 13 Windows migration is complete. Its durable independent checkout and package are under `%LOCALAPPDATA%\WorklogRuntime\source-mirror`; the previous runtime and Dropbox work remain preserved. Private SQLite backup and migration evidence are under `%LOCALAPPDATA%\WorklogBackups\mirror-20261213-132925`. One tray, one loopback service and the original default ledger remain. Start with Windows points to the new package; the old publisher task is disabled. No tasks, monitoring jobs or reminders were created. Use the [PC handoff](windows-pc-handoff.md) for future verification and recovery.
 
 The Windows collector now reads indexed Zstandard archives, including extended-length drive paths. The December 13 backfill recovered 170 archives. November 17 now has 73,575,271 observed tokens from 83 minute rows, four agents and zero subagents. The minute evidence supersedes the earlier 2,140,135 checkpoint subtotal. The ledger, API, Windows feed, live table and CSV agree. Two PC refreshes advanced the Windows feed and shared account reading while Mac observations stayed unchanged. See the [release evidence](dashboard-build-plan.md#release-record) and [Windows operations](../apps/windows/README.md#website-publishing).
