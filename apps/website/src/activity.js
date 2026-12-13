@@ -5,14 +5,12 @@ import { renderDevices } from "./device-view.js?v=3";
 import { initializeGtaReport } from "./gta-report.js?v=6";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { selectToday } from "./today-range.js?v=3";
-import { attachPlotScrollbar } from "./plot-scrollbar.js?v=1";
 import { resolveRange, selectRange } from "./date-ranges.js?v=4";
-import { weekOf, tokenRecap } from "./week-recap.js?v=2";
-import { createOverview } from "./overview.js?v=1";
+import { createHeatmap } from "./heatmap.js?v=1";
+import { createOverview } from "./overview.js?v=2";
 import { previousRange, activeDays } from "./comparison.js?v=1";
 import { dashboardScope, deviceName, unassigned } from "./scope.js?v=2";
 import { createWorkHistory, gitDescription } from "./work-history.js?v=2";
-import { heatmapValue, isPartialActivity } from "./heatmap-metrics.js?v=2";
 
 import { createMetricExplorer } from "./metric-explorer.js?v=12";
 
@@ -22,13 +20,6 @@ const updated = document.querySelector("#updated");
 const syncDevices = document.querySelector("#sync-devices");
 const syncCaption = document.querySelector("#sync-caption");
 const period = document.querySelector("#period");
-const chartMetric = document.querySelector("#chart-metric");
-const chartPeriod = document.querySelector("#chart-period");
-const chart = document.querySelector("#chart");
-const chartDetail = document.querySelector("#chart-detail");
-const heatmapGrid = document.querySelector("#heatmap-grid");
-const heatmapDetail = document.querySelector("#heatmap-detail");
-const heatmapMetrics = [...document.querySelectorAll(".heatmap-metrics button")];
 const search = document.querySelector("#search");
 const projectsContainer = document.querySelector("#projects");
 const projectCount = document.querySelector("#project-count");
@@ -36,10 +27,9 @@ const metrics = document.querySelector("#metrics");
 const number = new Intl.NumberFormat("en-US");
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const heatmapDateFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const chartLabels = { commits: "Commits", pushes: "Pushes", agents: "Agents", subagents: "Subagents" };
+const rangeDateFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const activityLabels = { commits: "Commits", pushes: "Pushes", agents: "Agents", subagents: "Subagents" };
 const githubCommitUrl = /^https:\/\/github\.com\/[a-z0-9-]+\/[a-z0-9_.-]+\/commit\/[0-9a-f]{40,64}$/i;
-const heatmapDayCount = 90;
 const staleAfterMinutes = 35;
 
 function initializePalette() {
@@ -129,10 +119,6 @@ function monthLabel(month) {
 
 function dayLabel(day) {
   return dayFormat.format(new Date(`${day}T00:00:00Z`));
-}
-
-function valueLabel(value) {
-  return value === null ? "—" : number.format(value);
 }
 
 function sumObserved(values) {
@@ -240,7 +226,6 @@ function makeMonthlySeries(month, agentCoverage, through, tokenDays) {
         ...(tokenDays.get(date) ?? { tokens: null, tokensKnowledge: "unknown" }),
         partialMetrics: tokenDays.get(date)?.tokensKnowledge === "partial" ? ["tokens"] : [],
       }),
-      tick: day === 1 || day % 5 === 0 ? String(day) : "",
       commits: through.commits && date <= through.commits ? 0 : null,
       pushes: through.pushes && date <= through.pushes ? 0 : null,
       agents: dates.get(date)?.agents ?? (hasAgents ? 0 : null),
@@ -257,204 +242,6 @@ function makeMonthlySeries(month, agentCoverage, through, tokenDays) {
     }
   }
   return series;
-}
-
-function totalsForSeries(series) {
-  return Object.fromEntries(Object.keys(chartLabels).map((key) => [key, sumObserved(series.map((item) => item[key]))]));
-}
-
-function renderDayDetails(container, heading, item) {
-  const totals = element("dl");
-  for (const [key, label] of Object.entries(chartLabels)) {
-    const group = element("div");
-    group.append(element("dt", label), element("dd", item[key] === null ? "Unavailable" : valueLabel(item[key])));
-    totals.append(group);
-  }
-  container.replaceChildren(...(heading ? [heading] : []), totals);
-}
-
-function tokenLabel({ tokens, tokensKnowledge }) {
-  if (tokens == null) return "Unavailable";
-  return number.format(tokens) + (tokensKnowledge === "partial" ? " (partial)" : "");
-}
-
-function renderHeatmap(daySeries, latestDate, timeZone, onDay, account, focusDay) {
-  // Cached visits can briefly have the previous HTML while assets are deployed.
-  if (!heatmapGrid) return;
-  const byDate = new Map(daySeries.map((day) => [day.date, day]));
-  const cursor = new Date(`${latestDate}T00:00:00Z`);
-  cursor.setUTCDate(cursor.getUTCDate() - heatmapDayCount + 1);
-  const offset = (cursor.getUTCDay() + 6) % 7;
-  const weeks = Math.ceil((offset + heatmapDayCount) / 7);
-  const days = Array.from({ length: heatmapDayCount }, () => {
-    const date = cursor.toISOString().slice(0, 10);
-    const day = byDate.get(date) ?? { date, commits: null, pushes: null, agents: null, subagents: null };
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-    return day;
-  });
-  heatmapGrid.style.setProperty("--weeks", weeks);
-  const labels = new Map();
-  const weekday = ["Mon", "", "Wed", "", "Fri", "", ""];
-  const weekdayLabels = weekday.map((name, index) => {
-    const label = element("span", name, "heatmap-weekday");
-    label.style.gridRow = index + 2;
-    label.setAttribute("aria-hidden", "true");
-    return label;
-  });
-  const dates = days.map(({ date }) => heatmapDateFormat.format(new Date(`${date}T00:00:00Z`)));
-  const tokenTitle = account ? "Account tokens" : "Observed tokens";
-  let selected = days.findIndex(day => day.date === focusDay);
-  if (selected < 0) selected = days.length - 1;
-  function select(index) {
-    buttons[selected].setAttribute("aria-pressed", "false");
-    buttons[selected].tabIndex = -1;
-    selected = index;
-    buttons[index].setAttribute("aria-pressed", "true");
-    buttons[index].tabIndex = 0;
-    const day = days[index];
-    const date = document.querySelector("#day-date") ?? element("time");
-    date.textContent = dates[index];
-    date.dateTime = day.date;
-    renderDayDetails(heatmapDetail, date.id ? null : date, day);
-    const tokens = element("div", undefined, "day-tokens");
-    tokens.append(element("dt", tokenTitle), element("dd", tokenLabel(day)));
-    const totals = heatmapDetail.querySelector("dl");
-    totals.setAttribute("aria-label", dates[index]);
-    totals.append(tokens);
-
-    if (date.id) {
-      document.querySelector("#view-day").onclick = () => onDay(day.date);
-      document.querySelector("#day-previous").disabled = index === 0;
-      document.querySelector("#day-next").disabled = index === days.length - 1;
-      const week = weekOf(day.date);
-      const end = week.end < latestDate ? week.end : latestDate;
-      const recap = tokenRecap(daySeries, week.start, end);
-      document.querySelector("#week-dates").textContent = dayLabel(week.start) + " – " + dayLabel(end);
-      document.querySelector("#week-tokens").textContent = tokenTitle + " · " + tokenLabel(recap);
-      document.querySelector("#week-coverage").textContent =
-        `${recap.measuredDays} of ${recap.totalDays} days measured · ${account ? "Codex dates" : timeZone}`;
-    }
-  }
-
-  const buttons = days.map((day, index) => {
-    const column = 2 + Math.floor((offset + index) / 7);
-    const row = (offset + index) % 7;
-    if (index === 0 || day.date.endsWith("-01")) {
-      labels.set(column, monthLabel(day.date.slice(0, 7)).slice(0, 3));
-    }
-    const button = element("button", undefined, "heatmap-day");
-    button.dataset.heatmapDate = day.date;
-    button.type = "button";
-    button.style.gridColumn = column;
-    button.style.gridRow = row + 2;
-    button.setAttribute("aria-pressed", "false");
-    button.tabIndex = -1;
-    button.addEventListener("click", () => select(index));
-    button.addEventListener("keydown", (event) => {
-      const next = {
-        ArrowLeft: index - 7,
-        ArrowRight: index + 7,
-        ArrowUp: index - (row > 0 ? 1 : 0),
-        ArrowDown: index + (row < 6 ? 1 : 0),
-        Home: 0,
-        End: days.length - 1,
-      }[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      if (next < 0 || next >= days.length) return;
-      select(next);
-      buttons[next].focus();
-    });
-    return button;
-  });
-  const monthLabels = Array.from(labels, ([column, name]) => {
-    const label = element("span", name, "heatmap-month");
-    label.style.gridColumn = column;
-    label.setAttribute("aria-hidden", "true");
-    return label;
-  });
-  heatmapGrid.replaceChildren(...monthLabels, ...weekdayLabels, ...buttons);
-
-  function showMetric(key) {
-    const max = Math.max(1, ...days.map((day) => heatmapValue(day, key) ?? 0));
-    heatmapMetrics.forEach((control) => control.setAttribute("aria-pressed", String(control.dataset.metric === key)));
-    buttons.forEach((button, index) => {
-      const value = heatmapValue(days[index], key);
-      button.dataset.level = value > 0 ? Math.ceil(4 * Math.sqrt(value / max)) : 0;
-      button.classList.toggle("heatmap-missing", value === null);
-      const name = key === "all" ? "All activity" : key === "both" ? "Commits + pushes" : key === "tokens" ? tokenTitle : chartLabels[key];
-      const partial = (key === "all" && isPartialActivity(days[index])) || days[index].partialMetrics?.includes(key)
-        || (key === "both" && days[index].partialMetrics?.includes("pushes")) ? " (partial)" : "";
-      const label = `${dates[index]} · ${name} ${value === null ? "unavailable" : valueLabel(value)}${partial}`;
-      button.title = label;
-      button.setAttribute("aria-label", label);
-    });
-  }
-
-  heatmapMetrics.forEach((control) => {
-    control.onclick = () => showMetric(control.dataset.metric);
-  });
-  document.querySelector("#day-previous").onclick = () => select(Math.max(0, selected - 1));
-  document.querySelector("#day-next").onclick = () => select(Math.min(days.length - 1, selected + 1));
-  document.querySelector("#day-today").onclick = () => select(days.length - 1);
-  showMetric(heatmapMetrics.find(button => button.getAttribute("aria-pressed") === "true")?.dataset.metric ?? "all");
-  select(selected);
-  const scroll = heatmapGrid.parentElement;
-  scroll.scrollLeft = scroll.scrollWidth;
-}
-
-function renderChart(series, onDay) {
-  const key = chartMetric.value;
-  const label = chartLabels[key];
-  const largest = Math.max(1, ...series.map((item) => item[key] ?? 0));
-  const buttons = [];
-  const select = (index) => {
-    const item = series[index];
-    buttons.forEach((button, position) => {
-      button.setAttribute("aria-pressed", String(position === index));
-      button.tabIndex = position === index ? 0 : -1;
-    });
-    renderDayDetails(chartDetail, element("strong", item.label), item);
-    if (item.date && onDay) {
-      const link = element("button", "View day in history →", "day-jump");
-      link.type = "button";
-      link.onclick = () => onDay(item.date);
-      chartDetail.append(link);
-    }
-  };
-  for (const [index, item] of series.entries()) {
-    const button = element("button");
-    button.type = "button";
-    button.dataset.chartPoint = item.date ?? item.label;
-    const description = `${item.label}, ${item[key] === null ? `${label.toLowerCase()} unavailable` : `${valueLabel(item[key])} ${label.toLowerCase()}`}`;
-    button.setAttribute("aria-label", description);
-    button.title = description;
-    if (item[key] === null) button.dataset.missing = "";
-    const bar = element("span", undefined, "bar");
-    bar.style.setProperty("--height", `${100 * (item[key] ?? 0) / largest}%`);
-    const tick = element("span", item.tick, "tick");
-    tick.setAttribute("aria-hidden", "true");
-    button.append(bar, tick);
-    button.addEventListener("click", () => select(index));
-    button.addEventListener("keydown", (event) => {
-      const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: series.length - 1 }[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      const target = Math.max(0, Math.min(next, series.length - 1));
-      select(target);
-      buttons[target].focus();
-    });
-    buttons.push(button);
-  }
-  chart.style.setProperty("--points", Math.max(1, buttons.length));
-  chart.replaceChildren(...buttons);
-  if (buttons.length) {
-    select(buttons.length - 1);
-    const scroll = chart.parentElement;
-    scroll.scrollLeft = scroll.scrollWidth;
-  } else {
-    chartDetail.textContent = "No activity dates in this period.";
-  }
 }
 
 function dateInZone(value, timeZone) {
@@ -625,7 +412,7 @@ async function showDashboard() {
     const dated = new Map(localDays.map(day => [day.date, day]));
     for (const date of account?.daily.keys() ?? []) {
       if (date > calendarToday || dated.has(date) || account.daily.get(date) === null) continue;
-      dated.set(date, { date, label: dayLabel(date), tick: date.endsWith("-01") ? "1" : "",
+      dated.set(date, { date, label: dayLabel(date),
         commits: null, pushes: null, agents: null, subagents: null, partialMetrics: [] });
     }
     fullDays = withAccountDays([...dated.values()].sort((a, b) => a.date.localeCompare(b.date)), account);
@@ -645,11 +432,13 @@ async function showDashboard() {
     todayView.stale = Date.now() - Date.parse(todayView.bounds.endAt) > staleAfterMinutes * 60_000;
     todayView.label = `${todayView.stale ? "Reported 24-hour window (stale)" : "Last 24 hours"} · ${updateFormat.format(new Date(todayView.bounds.startAt))} – ${updateFormat.format(new Date(todayView.bounds.endAt))}`;
   }
+  const activity = document.querySelector("#activity");
+  const heatmap = createHeatmap(activity, openDay);
   function changeScope(focusDay) {
     const project = projectFilter.value, device = deviceFilter.value;
     scope = project || device ? dashboardScope(data, devices, device, project) : full;
     allDays = scope === full ? fullDays : buildDays(scope, project);
-    renderHeatmap(allDays, calendarToday, data.timeZone, openDay, scope === full && account, focusDay);
+    heatmap.refresh({ days: allDays, today: calendarToday, earliest, timeZone: data.timeZone, account: scope === full && account, focusDay });
   }
   loadSnapshot();
   changeScope();
@@ -674,16 +463,13 @@ async function showDashboard() {
     if (date < bounds.start || date > bounds.end || selection === "24h") applyPeriod("custom", date, date);
     historyView.openDate(date);
   }
-  const chartViewport = document.querySelector(".activity .plot-scroll");
-  if (chartViewport) attachPlotScrollbar(chartViewport, "Activity over time");
   const overview = createOverview(metrics);
   const explorer = createMetricExplorer({
     months: scope.months, days: allDays, latestDate: calendarToday, metrics, today: todayView,
     onDay: openDay, onRange: applyPeriod,
-    charts: document.querySelector(".charts"),
+    charts: activity,
   });
   let projects = [];
-  let series = [];
   let currentSelection;
   function renderPeriod(refresh = false) {
     const isToday = selection === "24h";
@@ -706,22 +492,10 @@ async function showDashboard() {
     };
     const scopeLabel = [projectFilter.value, deviceFilter.value ? deviceName(deviceFilter.value) + " · shared GitHub" : "All devices"].filter(Boolean).join(" · ");
     projects = combineProjects(selected.months);
-    const monthly = selection === "all" || selected.days.length > 93;
-    if (monthly) {
-      const grouped = new Map();
-      for (const day of selected.days) {
-        const key = day.date.slice(0, 7);
-        const days = grouped.get(key) ?? [];
-        days.push(day); grouped.set(key, days);
-      }
-      series = [...grouped].map(([month, days]) => ({
-        ...totalsForSeries(days), label: monthLabel(month), tick: monthLabel(month).slice(0, 3),
-      }));
-    } else series = selected.days;
     const label = isToday
       ? todayView.label
       : selection === "today" ? `Today · ${dayLabel(calendarToday)} · ${data.timeZone}`
-      : `${heatmapDateFormat.format(new Date(`${bounds.start}T00:00:00Z`))} – ${heatmapDateFormat.format(new Date(`${bounds.end}T00:00:00Z`))}`;
+      : `${rangeDateFormat.format(new Date(`${bounds.start}T00:00:00Z`))} – ${rangeDateFormat.format(new Date(`${bounds.end}T00:00:00Z`))}`;
     const stale = scope.sources.filter(s => !s.syncedAt || Date.now()-Date.parse(s.syncedAt) >= staleAfterMinutes*60000);
     // Project observations stay local, including their own quality and freshness.
     const projectDays = official ? selectRange([], localDays, bounds, calendarToday) : selected;
@@ -764,7 +538,6 @@ async function showDashboard() {
       if (headline.stale) provenance.append(element("span", "Stale token report", "overview-stale"));
     }
     const active = activeDays(selected.days);
-    chartPeriod.textContent = `${monthly ? "Monthly" : "Daily"} totals`;
     period.value = /^\d{4}-\d{2}$/.test(selection) ? selection : "";
     for (const button of presets) {
       button.setAttribute("aria-pressed", String(button.dataset.period === selection));
@@ -778,7 +551,6 @@ async function showDashboard() {
     });
     explorer.refresh(bounds, { months:scope.months, days:allDays, today:limited ? null : todayView,
       selection, latestDate:calendarToday, scopeLabel, account:limited ? null : account, refresh });
-    renderChart(series, isToday ? null : openDay);
     currentSelection = selected;
     historyView.render(selected, refresh);
     renderAI(document.querySelector("#ai-usage"), {
@@ -820,7 +592,6 @@ async function showDashboard() {
   custom.addEventListener("submit", (event) => {
     event.preventDefault(); applyPeriod("custom", startInput.value, endInput.value);
   });
-  chartMetric.addEventListener("change", () => renderChart(series, selection === "24h" ? null : openDay));
   function applyScope(reset = false) {
     if (reset) {
       showAllProjects = false;
@@ -853,12 +624,10 @@ async function showDashboard() {
   });
   dashboard.hidden = false;
   renderPeriod();
-  const updateReport = initializeGtaReport(fullDays, calendarToday, chartLabels);
+  const updateReport = initializeGtaReport(fullDays, calendarToday, activityLabels);
   watchFeeds(data, devices, (next, companions, reachable = true) => {
     const focused = document.activeElement;
     const [x, y] = [scrollX, scrollY];
-    const plotScroll = chartViewport?.scrollLeft;
-    const chartPoint = chart.querySelector('[aria-pressed="true"]')?.dataset.chartPoint;
     const day = document.querySelector("#day-date")?.dateTime;
     const dayAtEnd = day === calendarToday;
     const openProjects = new Set([...projectsContainer.querySelectorAll("details[open]")].map(el => el.dataset.project));
@@ -900,15 +669,13 @@ async function showDashboard() {
       if (openProjects.has(item.dataset.project)) item.open = true;
       if (item.dataset.project === project) replacement = item.querySelector("summary");
     }
-    if (chartPoint) chart.querySelector('[data-chart-point="' + CSS.escape(chartPoint) + '"]')?.click();
     if (!focused.isConnected) {
-      for (const key of ["data-device", "data-explorer-metric", "data-heatmap-date", "data-chart-point", "data-gta-metric", "href", "aria-label"]) {
+      for (const key of ["data-device", "data-explorer-metric", "data-heatmap-date", "data-gta-metric", "href", "aria-label"]) {
         if (!focused.hasAttribute(key)) continue;
         replacement ??= document.querySelector('[' + key + '="' + CSS.escape(focused.getAttribute(key)) + '"]');
       }
       replacement?.focus({ preventScroll: true });
     }
-    if (chartViewport) chartViewport.scrollLeft = plotScroll;
     window.scrollTo({ left: x, top: y, behavior: "instant" });
   }, available);
   status.hidden = true;

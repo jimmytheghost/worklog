@@ -70,6 +70,34 @@ function trace(svg, coords, key, bottom, primary) {
 }
 
 export function createOverview(root) {
+  root.innerHTML = `
+    <div class="overview-tabs" role="tablist" aria-label="Activity metric"></div>
+    <div id="overview-panel" role="tabpanel">
+      <div class="overview-tools">
+        <span id="overview-unit"></span>
+        <button type="button" class="overview-info" aria-label="How to read the chart" aria-expanded="false" aria-controls="overview-help">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></svg>
+        </button>
+        <span id="overview-quality">* Partial totals</span>
+        <label class="field overview-group">
+          <select aria-label="Overview interval"><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option></select>
+        </label>
+        <button type="button" class="overview-layers" aria-pressed="true" aria-label="Show individual lines" title="Show individual lines">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+        </button>
+        <button type="button" class="overview-bars" aria-pressed="false" aria-label="Bar chart" title="Bar chart" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-6m5 6V6m6 13V9m5 10V3" stroke-width="3"/></svg>
+        </button>
+        <button type="button" class="overview-explore" aria-controls="metric-explorer" aria-expanded="false" hidden>Explore <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></button>
+      </div>
+      <p id="overview-help" hidden>Overall averages the available lines at each point. Each metric uses its own peak in this range as 100. A measured zero counts as zero. Missing values leave gaps and drop out of the average. Hollow dots mark partial values. A dash means unavailable. Pushes include branch creation and deletion. Select a metric for counts, a table and CSV.</p>
+      <div class="overview-plot">
+        <svg class="overview-svg" tabindex="0" role="group" aria-describedby="overview-instructions"></svg>
+        <p class="overview-empty" hidden></p>
+        <div class="overview-tip" hidden></div>
+      </div>
+      <p id="overview-instructions" class="panel-sr">Left and right arrows inspect dates. Home and End jump to the first and last. Escape dismisses details.</p>
+    </div>`;
   const find = selector => root.querySelector(selector);
   const svg = find(".overview-svg");
   const tabList = find(".overview-tabs");
