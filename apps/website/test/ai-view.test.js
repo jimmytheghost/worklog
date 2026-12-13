@@ -1,42 +1,67 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allowanceSeries, dailyStats, projectStats, usageTracks } from "../src/ai-view.js";
+import { agentRatios, allowanceSeries, comparisonDates, dailyStats, projectStats } from "../src/ai-view.js";
 
 const range = { start: "2026-12-01", end: "2026-12-04" };
 const zone = "America/Denver";
 
-test("daily tracks align legacy token gaps with measured agent zeroes and missing dates", () => {
-  const empty = usageTracks([], range, "day");
-  assert.deepEqual(empty.tokens.map(p => p.value), [null, null, null, null]);
-  const tracks = usageTracks([{ date: range.start, agents: 0, subagents: 2 }], range, "day");
-  for (const key of ["tokens", "agents", "subagents"]) {
-    assert.deepEqual(tracks[key].map(p => p.date), ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]);
-  }
-  assert.deepEqual(tracks.tokens.map(p => p.value), [null, null, null, null]);
-  assert.deepEqual(tracks.agents.map(p => p.value), [0, null, null, null]);
-  assert.deepEqual(tracks.subagents.map(p => p.value), [2, null, null, null]);
+test("recent averages exclude the open date and filtered baselines exclude the selection", () => {
+  const bounds = { start: "2024-03-01", end: "2024-03-04" };
+  assert.deepEqual(comparisonDates(bounds, "2024-01-01", true, 7), { start: "2024-02-26", end: "2024-03-03" });
+  assert.deepEqual(comparisonDates(bounds, "2024-01-01", false, 7), { start: "2024-01-01", end: "2024-02-29" });
+  assert.equal(comparisonDates(bounds, bounds.start, false, 7), null);
 });
 
-test("weekly and monthly tracks clip to the same selection and retain each metric's coverage", () => {
-  const bounds = { start: "2026-11-28", end: "2026-12-01" };
-  const days = [
-    { date: "2026-11-27", tokens: 99, tokensKnowledge: "complete" },
-    { date: "2026-11-28", tokens: 0, tokensKnowledge: "complete", agents: 1 },
-    { date: "2026-11-30", tokens: 8, tokensKnowledge: "complete", agents: 2, staleMetrics: ["agents"] },
-    { date: "2026-12-01", tokens: 4, tokensKnowledge: "partial", agents: 3, subagents: 1 },
-    { date: "2026-12-02", tokens: 99, tokensKnowledge: "complete" },
-  ];
-  const week = usageTracks(days, bounds, "week");
-  const month = usageTracks(days, bounds, "month");
-  for (const key of ["tokens", "agents", "subagents"]) {
-    const intervals = points => points.map(p => [p.date, p.endDate]);
-    assert.deepEqual(intervals(week[key]), [[bounds.start, "2026-11-29"], ["2026-11-30", bounds.end]]);
-    assert.deepEqual(intervals(month[key]), [[bounds.start, "2026-11-30"], [bounds.end, bounds.end]]);
-  }
-  assert.deepEqual(week.tokens.map(p => [p.value, p.partial, !!p.stale]), [[0, true, false], [12, true, false]]);
-  assert.deepEqual(week.agents.map(p => [p.value, p.partial, !!p.stale]), [[1, true, false], [5, false, true]]);
-  assert.deepEqual(week.subagents.map(p => p.value), [null, 1]);
-  assert.deepEqual(month.tokens.map(p => p.value), [8, 4]);
+test("agent ratios match readings per device and date and count shared dates once", () => {
+  const first = { months: [{
+    month: "2026-12",
+    agentDays: [
+      { localDate: range.start, agents: 2, subagents: 1 },
+      { localDate: "2026-12-02", agents: 3, subagents: 3 },
+    ],
+    tokenDays: [{ localDate: range.start, tokens: 180, tokensKnowledge: "partial" }],
+  }] };
+  const second = { months: [{
+    month: "2026-12",
+    agentDays: [
+      { localDate: range.start, agents: 1, subagents: 1 },
+      { localDate: "2026-12-03", agents: 2, subagents: 0 },
+      { localDate: range.end, agents: 0, subagents: 2 },
+    ],
+    tokenDays: [
+      { localDate: range.start, tokens: 120, tokensKnowledge: "complete" },
+      { localDate: "2026-12-02", tokens: 900, tokensKnowledge: "complete" },
+      { localDate: "2026-12-03", tokens: 600, tokensKnowledge: "unknown" },
+      { localDate: range.end, tokens: 500, tokensKnowledge: "complete" },
+    ],
+  }] };
+  const ratios = agentRatios([first, second], range, "");
+  assert.equal(ratios.tokensPerAgent, 300 / 3);
+  assert.equal(ratios.tokenDays, 1);
+  assert.equal(ratios.subagentsPerAgent, 7 / 8);
+  assert.equal(ratios.subagentShare, 7 / 15);
+  assert.equal(ratios.agentDays, 4);
+  const subagentsOnly = agentRatios([second], { start: range.end, end: range.end }, "");
+  assert.equal(subagentsOnly.tokensPerAgent, null);
+  assert.equal(subagentsOnly.subagentsPerAgent, null);
+  assert.equal(subagentsOnly.subagentShare, 1);
+});
+
+test("project and date filters preserve measured zeroes and unavailable denominators", () => {
+  const row = { name: "example/clock", localDate: range.start, agents: 2, subagents: 0, tokens: 0, tokensKnowledge: "complete" };
+  const source = { months: [{ month: "2026-12", projectDays: [
+    row,
+    { ...row, name: "example/timer", tokens: 100, subagents: 2 },
+    { ...row, localDate: "2026-12-05", tokens: 90, subagents: 1 },
+  ] }] };
+  const zero = agentRatios([source], range, row.name);
+  assert.equal(zero.tokensPerAgent, 0);
+  assert.equal(zero.subagentsPerAgent, 0);
+  assert.equal(zero.subagentShare, 0);
+  const missing = agentRatios([source], range, "example/absent");
+  assert.equal(missing.tokensPerAgent, null);
+  assert.equal(missing.subagentsPerAgent, null);
+  assert.equal(missing.subagentShare, null);
 });
 
 test("daily summaries retain measured zero, gaps, partial and stale, with the same denominator as the chart", () => {
