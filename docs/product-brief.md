@@ -10,7 +10,7 @@ Worklog is a local-first record of one person's software work, with a separate p
 2. Which projects did I touch, including the ones I would otherwise forget?
 3. How much Codex usage remains, when does it reset, and how many tokens, agents, and subagents were observed?
 
-The primary experience should feel like a task-bar utility: click the macOS menu-bar or Windows tray icon, read the answer, and move on. The complete monthly archive is available one click away. The app must stay small enough for one person to run without babysitting it.
+The macOS menu bar and Windows tray provide quick local checks. The public website explores the complete published record across devices. The local API exposes the full ledger by month. The app must stay small enough for one person to run without babysitting it.
 
 ## Current experience
 
@@ -33,8 +33,8 @@ The primary experience should feel like a task-bar utility: click the macOS menu
 
 ### Public Worklog
 
-- Activity totals, a 90-day heatmap for commits, pushes, agents, and subagents, a period chart, and searchable project history with clickable GitHub commit subjects. The range picker offers Today, 7/30/90 days, This year, All, individual months, and inclusive custom dates. Each total opens a curved metric explorer with chart/table views and aggregate CSV export.
-- Static feeds from enrolled machines supply repository history and aggregate Codex usage. Shared commits and identified pushes count once. The heatmap ends on the latest published reporting date.
+- Activity totals, a 90-day heatmap for commits, pushes, agents, and subagents, a period chart, and searchable project history with clickable GitHub commit subjects. The range picker offers Today, 7 days, 30 days, All, individual months, and inclusive custom dates. Each total opens a curved metric explorer with chart/table views and aggregate CSV export.
+- Static feeds from enrolled machines supply repository history and aggregate Codex usage. Shared commits and identified pushes count once. The heatmap ends on the current reporting date.
 - Sync status shows the last reported GitHub commit, GitHub push, and Codex collection per machine, with distinct current, stale, and unavailable states.
 - The header offers green, neon blue, and grey palettes. The browser remembers the selection, and each palette distinguishes zero and four activity levels in the heatmap.
 
@@ -50,7 +50,7 @@ The primary experience should feel like a task-bar utility: click the macOS menu
 
 The 90-day heatmap is an independent orientation tool and stays fixed when the summary range changes.
 
-The public website's **Today** is a separate shared 24-hour reporting interval ending at the latest common quarter hour. Its caption and CSV show the exact boundaries. Git events and Codex aggregates use that same window; missing or stale reports remain qualified. Native Day continues to mean the local calendar day. Calendar-based public ranges use whole published months for observed token totals; partial months are unavailable rather than prorated. [Website range semantics](../WEBSITE-HANDOFF.md#today)
+The website’s **Today** follows the reporting calendar. **Last 24 hours** uses a separate exact interval. Daily token totals use observed increments, with partial subtotals and unknown dates kept distinct. Legacy monthly counters cannot fill daily gaps. [Website range semantics](../WEBSITE-HANDOFF.md#today)
 
 ## Product truth rules
 

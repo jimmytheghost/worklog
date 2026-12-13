@@ -76,6 +76,8 @@ OpenAI API usage and local Codex observed usage are separate series. They must n
 
 ### Reporting ranges
 
+On the website, Today uses the reporting calendar day. Only Last 24 hours selects an exact rolling interval. A Monday-based calendar recap and the trailing seven days have different boundaries. Keep machine, project, date and coverage scope consistent across summaries, charts and exports.
+
 The native summary ranges use local calendar boundaries and half-open intervals. Their end is the start of the next local day.
 
 - `day`: today.
@@ -84,7 +86,7 @@ The native summary ranges use local calendar boundaries and half-open intervals.
 - `year`: the current local calendar year through today.
 - `all`: all recorded dates through today.
 
-The native heatmap uses a trailing 90-day local window independent of the summary range. The public website's 90-day window ends on the latest published reporting date and stays fixed when visitors change the history month. Monthly Work History uses a calendar month.
+The native heatmap uses a trailing 90-day local window independent of the summary range. The public website's 90-day window ends on the current reporting date and stays fixed when visitors change the history month. Monthly Work History uses a calendar month.
 
 ## Provenance, confidence, completeness, and freshness
 
