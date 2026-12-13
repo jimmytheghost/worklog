@@ -15,7 +15,7 @@ function node(tag, text, className) {
   if (className) result.className = className;
   return result;
 }
-function svgNode(tag, attrs = {}, text) {
+export function svgNode(tag, attrs = {}, text) {
   const result = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [key, value] of Object.entries(attrs)) result.setAttribute(key, value);
   if (text !== undefined) result.textContent = text;
@@ -24,7 +24,7 @@ function svgNode(tag, attrs = {}, text) {
 
 // Monotone cubic curves pass through every observation without inventing peaks
 // or dipping below a pair of observed values. Gaps are drawn separately.
-function curvePath(points) {
+export function curvePath(points) {
   const slopes = points.slice(1).map((point, index) => (point.y - points[index].y) / (point.x - points[index].x));
   const tangents = points.map((_, index) => {
     if (index === 0) return slopes[0] ?? 0;
@@ -302,7 +302,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   }
   function openMetric(key, button) {
     metric = key; opener = button;
-    if (!open && metric === "tokens" && !legacyTokens) group = "day";
+    group = button.dataset.explorerGroup ?? group;
     if (!open) {
       open = true;
       panel.hidden = false;

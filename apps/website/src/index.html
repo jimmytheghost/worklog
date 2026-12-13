@@ -22,14 +22,15 @@
   <meta name="twitter:image" content="https://www.jimmyweber.com/worklog/preview.png">
   <meta name="twitter:image:alt" content="Worklog app icon and wordmark">
   <meta name="theme-color" content="#101410">
-  <link rel="stylesheet" href="./styles.css?v=19">
-  <link rel="stylesheet" href="./metric-explorer.css?v=4">
+  <link rel="stylesheet" href="./styles.css?v=20">
+  <link rel="stylesheet" href="./metric-explorer.css?v=5">
   <link rel="stylesheet" href="./gta-report.css?v=4">
   <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=1">
   <link rel="stylesheet" href="./work-history.css?v=1">
   <link rel="stylesheet" href="./ai-view.css?v=1">
   <link rel="stylesheet" href="./device-view.css?v=1">
-  <script type="module" src="./activity.js?v=28"></script>
+  <link rel="stylesheet" href="./overview.css?v=1">
+  <script type="module" src="./activity.js?v=29"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -111,7 +112,7 @@
 
       <section class="overview" aria-labelledby="summary-title">
         <div class="section-header summary-header">
-          <h2 id="summary-title" tabindex="-1">Overview</h2>
+          <h2 id="summary-title" tabindex="-1"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M1 13h6l4-10 6 18 4-11 2 3h4"/></svg>Overview</h2>
           <div class="range-picker">
             <div class="range-presets" role="group" aria-label="Activity date range">
               <button type="button" data-period="today" aria-pressed="false">Today</button>
@@ -120,7 +121,7 @@
               <button type="button" data-period="all" aria-pressed="true">All</button>
               <button type="button" data-period="custom" aria-pressed="false" aria-controls="custom-range" aria-expanded="false">Custom</button>
             </div>
-            <label class="field month-picker"><span class="month-label">Month</span> <select id="period" aria-label="Choose a recorded month"></select></label>
+            <label class="field month-picker"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg> <select id="period" aria-label="Choose a recorded month"></select></label>
           </div>
         </div>
         <form id="custom-range" class="custom-range" hidden>
@@ -130,14 +131,49 @@
           <span id="range-error" role="status"></span>
         </form>
         <div class="scope-controls">
-          <label class="field">Project <select id="project-filter"><option value="">All projects</option></select></label>
-          <label class="field">Codex device <select id="device-filter"><option value="">All devices</option></select></label>
-          <button class="scope-clear" id="clear-scope" type="button">Reset</button>
-          <span id="active-days"></span>
+          <label class="field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+            <select id="project-filter" aria-label="Project"><option value="">All projects</option></select>
+          </label>
+          <label class="field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+            <select id="device-filter" aria-label="Codex device"><option value="">All devices</option></select>
+          </label>
+          <button class="scope-clear" id="clear-scope" type="button" aria-label="Reset filters and date range">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1.3 7"/></svg><span>Reset</span>
+          </button>
+          <p id="range-caption" class="range-caption" role="status"></p>
         </div>
-        <p id="range-caption" class="caption range-caption" role="status"></p>
-        <p id="token-source" class="caption"></p>
-        <dl class="metrics" id="metrics"></dl>
+        <div id="metrics">
+          <div class="overview-tabs" role="tablist" aria-label="Activity metric"></div>
+          <div id="overview-panel" role="tabpanel">
+            <div class="overview-tools">
+              <span id="overview-unit"></span>
+              <button type="button" class="overview-info" aria-label="How to read the chart" aria-expanded="false" aria-controls="overview-help">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></svg>
+              </button>
+              <span id="overview-quality">* Partial totals</span>
+              <label class="field overview-group">
+                <select aria-label="Overview interval"><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option></select>
+              </label>
+              <button type="button" class="overview-layers" aria-pressed="true" aria-label="Show individual lines" title="Show individual lines">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+              </button>
+              <button type="button" class="overview-bars" aria-pressed="false" aria-label="Bar chart" title="Bar chart" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-6m5 6V6m6 13V9m5 10V3" stroke-width="3"/></svg>
+              </button>
+              <button type="button" class="overview-explore" aria-controls="metric-explorer" aria-expanded="false" hidden>Explore <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></button>
+            </div>
+            <p id="overview-help" hidden>Overall averages the available lines at each point. Each metric uses its own peak in this range as 100. A measured zero counts as zero. Missing values leave gaps and drop out of the average. Hollow dots mark partial values. A dash means unavailable. Pushes include branch creation and deletion. Select a metric for counts, a table and CSV.</p>
+            <div class="overview-plot">
+              <svg class="overview-svg" tabindex="0" role="group" aria-describedby="overview-instructions"></svg>
+              <p class="overview-empty" hidden></p>
+              <div class="overview-tip" hidden></div>
+            </div>
+            <p id="overview-instructions" class="overview-sr">Left and right arrows inspect dates. Home and End jump to the first and last. Escape dismisses details.</p>
+          </div>
+        </div>
+        <p id="token-source"></p>
         <div class="usage-inline" id="usage-remaining" role="group" aria-label="Codex usage remaining"><span>Usage remaining</span><span>Unavailable</span></div>
       </section>
 

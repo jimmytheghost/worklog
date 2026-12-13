@@ -8,13 +8,13 @@ import { selectToday } from "./today-range.js?v=3";
 import { attachPlotScrollbar } from "./plot-scrollbar.js?v=1";
 import { resolveRange, selectRange } from "./date-ranges.js?v=4";
 import { weekOf, tokenRecap } from "./week-recap.js?v=2";
-import { buildMetricSeries } from "./metric-series.js?v=6";
-import { previousRange, compareMetric, activeDays } from "./comparison.js?v=1";
+import { createOverview } from "./overview.js?v=1";
+import { previousRange, activeDays } from "./comparison.js?v=1";
 import { dashboardScope, deviceName, unassigned } from "./scope.js?v=2";
 import { createWorkHistory, gitDescription } from "./work-history.js?v=2";
 import { heatmapValue, isPartialActivity } from "./heatmap-metrics.js?v=2";
 
-import { createMetricExplorer } from "./metric-explorer.js?v=11";
+import { createMetricExplorer } from "./metric-explorer.js?v=12";
 
 const status = document.querySelector("#status");
 const dashboard = document.querySelector("#dashboard");
@@ -34,7 +34,6 @@ const projectsContainer = document.querySelector("#projects");
 const projectCount = document.querySelector("#project-count");
 const metrics = document.querySelector("#metrics");
 const number = new Intl.NumberFormat("en-US");
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const heatmapDateFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -458,68 +457,6 @@ function renderChart(series, onDay) {
   }
 }
 
-function renderMetrics(totals, headline, partialMetrics, projectCount, trends, comparison) {
-  const metricsData = [
-    ["Projects", projectCount, "projects"],
-    ["Commits", totals.commits, "commits"],
-    ["Pushes", totals.pushes, "pushes"],
-    ["Tokens", headline.value, "tokens"],
-    ["Sessions", totals.agents, "agents"],
-    ["Subagents", totals.subagents, "subagents"],
-  ];
-  metrics.replaceChildren(...metricsData.map(([label, value, key]) => {
-    const partial = key === "tokens" ? headline.partial : partialMetrics.includes(key);
-    const group = element("div");
-    const amount = element("dd", value !== null && value >= 100_000 ? compact.format(value) : valueLabel(value));
-    amount.title = value === null ? "Data unavailable" : `${partial ? "Partial observed total: " : ""}${valueLabel(value)}`;
-    amount.toggleAttribute("data-unavailable", value === null);
-    const title = element("dt");
-    const button = element("button", label, "metric-launch");
-    button.type = "button";
-    button.dataset.explorerMetric = key;
-    button.setAttribute("aria-controls", "metric-explorer");
-    button.setAttribute("aria-expanded", "false");
-    button.setAttribute("aria-label", `Explore ${label.toLowerCase()} over time`);
-    title.append(button);
-    group.append(title, amount);
-    const flags = [];
-    if (key === "tokens") flags.push(headline.label);
-    if (value === null) flags.push("Unavailable");
-    else if (partial) flags.push("Partial");
-    if (key === "tokens" && headline.stale) flags.push("Stale");
-    if (flags.length) group.append(element("span", flags.join(" · "), "metric-note"));
-    if (comparison) {
-      const prior = comparison.values[key];
-      const note = element("span", compareMetric(value, prior, {
-        partial: partial || comparison.partial.includes(key) || (key === "tokens" && headline.stale),
-        open: comparison.open,
-      }), "metric-compare");
-      note.title = "Previous period · " + (prior == null ? "Unavailable" : number.format(prior));
-      group.append(note);
-    }
-    const values = trends[key] ?? [];
-    if (value !== null && values.some(point => point.value !== null)) {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", `0 0 ${Math.max(1, values.length) * 8} 28`);
-      svg.setAttribute("preserveAspectRatio", "none");
-      svg.setAttribute("aria-hidden", "true");
-      svg.classList.add("metric-sparkline");
-      const max = Math.max(1, ...values.map(point => point.value ?? 0));
-      values.forEach((point, index) => {
-        if (point.value === null) return;
-        const bar = document.createElementNS(svg.namespaceURI, "rect");
-        const height = Math.max(1, 26 * point.value / max);
-        for (const [name, val] of Object.entries({x:index * 8, y:28-height, width:5, height})) bar.setAttribute(name, val);
-        const tip = document.createElementNS(svg.namespaceURI, "title");
-        tip.textContent = `${point.label}: ${valueLabel(point.value)}${point.partial ? " (partial)" : ""}`;
-        bar.append(tip); svg.append(bar);
-      });
-      group.append(svg);
-    }
-    return group;
-  }));
-}
-
 function dateInZone(value, timeZone) {
   if (!value) return "";
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -695,7 +632,7 @@ async function showDashboard() {
     const monthKeys = new Set([...monthsWithActivity.map(m => m.month), ...fullDays.map(day => day.date.slice(0, 7))]);
     monthKeys.add(calendarToday.slice(0, 7));
     const monthList = [...monthKeys].sort().reverse();
-    period.replaceChildren(new Option("Select month…", ""), ...monthList.map(month => new Option(monthLabel(month), month)));
+    period.replaceChildren(new Option("Month", ""), ...monthList.map(month => new Option(monthLabel(month), month)));
     earliest = monthList.at(-1) + "-01";
     for (const input of [startInput, endInput]) { input.min = earliest; input.max = calendarToday; }
     todayView = selectToday(monthsWithActivity, data, devices, data.timeZone);
@@ -739,6 +676,7 @@ async function showDashboard() {
   }
   const chartViewport = document.querySelector(".activity .plot-scroll");
   if (chartViewport) attachPlotScrollbar(chartViewport, "Activity over time");
+  const overview = createOverview(metrics);
   const explorer = createMetricExplorer({
     months: scope.months, days: allDays, latestDate: calendarToday, metrics, today: todayView,
     onDay: openDay, onRange: applyPeriod,
@@ -795,13 +733,18 @@ async function showDashboard() {
     if (isToday) captions.push(selected.reason || todayView.tokenDescription);
     else {
       if (prior) captions.push((prior.open ? "In progress · prior dates " : "vs ") + dayLabel(prior.start) + " – " + dayLabel(prior.end));
-      if (stale.length) captions.push(stale.map(s => deviceName(s.id)).join(", ") + " " + (stale[0].syncedAt ? "stale" : "unavailable"));
       if (!selected.dailyTokens && selected.tokens != null) captions.push("Monthly tokens only");
       if (projectFilter.value === unassigned) captions.push("No public project match");
       else if (projectFilter.value) captions.push("Only attributable AI activity");
       if (deviceFilter.value) captions.push("GitHub totals shared across devices");
     }
     caption.textContent = captions.join(" · ");
+    if (!isToday) {
+      for (const source of stale) {
+        const state = source.syncedAt ? "stale" : "unavailable";
+        caption.append(element("span", deviceName(source.id) + " " + state, "overview-stale"));
+      }
+    }
     const provenance = document.querySelector("#token-source");
     if (provenance) {
       provenance.replaceChildren();
@@ -818,10 +761,9 @@ async function showDashboard() {
       } else {
         provenance.append(element("strong", "Local token observations"), isToday || limited ? "" : " · Account report unavailable");
       }
-      provenance.append(" · Pushes include branch creation and deletion");
+      if (headline.stale) provenance.append(element("span", "Stale token report", "overview-stale"));
     }
     const active = activeDays(selected.days);
-    document.querySelector("#active-days").textContent = active === null ? "Git days unavailable" : number.format(active) + " active Git " + (active === 1 ? "day" : "days");
     chartPeriod.textContent = `${monthly ? "Monthly" : "Daily"} totals`;
     period.value = /^\d{4}-\d{2}$/.test(selection) ? selection : "";
     for (const button of presets) {
@@ -830,14 +772,10 @@ async function showDashboard() {
     }
     custom.hidden = selection !== "custom";
     startInput.value = bounds.start; endInput.value = bounds.end;
-    const trends = Object.fromEntries(Object.keys(chartLabels).map(key => [key,
-      series.map(point => ({ label: point.label, value: point[key] ?? null }))]));
-    const monthTrends = [...selected.months].sort((a, b) => a.month.localeCompare(b.month));
-    trends.tokens = isToday || selected.tokens === null ? [] : selected.dailyTokens
-      ? buildMetricSeries({ days: selected.days }, "tokens", { ...bounds, group: monthly ? "month" : "day" })
-      : monthTrends.map(month => ({ label: monthLabel(month.month), value: month.tokens }));
-    trends.projects = monthTrends.map(month => ({ label: monthLabel(month.month), value: countProjects([month]) }));
-    renderMetrics(selected.totals, headline, selected.partialMetrics, isToday ? todayView.projectCount : countProjects(selected.months, selected.totals), trends, comparison);
+    overview.refresh({
+      selected, bounds, comparison, active, headline, preservePoint: refresh,
+      projectCount: isToday ? todayView.projectCount : countProjects(selected.months, selected.totals),
+    });
     explorer.refresh(bounds, { months:scope.months, days:allDays, today:limited ? null : todayView,
       selection, latestDate:calendarToday, scopeLabel, account:limited ? null : account, refresh });
     renderChart(series, isToday ? null : openDay);
