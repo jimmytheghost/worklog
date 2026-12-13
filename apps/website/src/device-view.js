@@ -326,7 +326,7 @@ function compare(rows, options, metric, saved) {
   inspect(null, index);
 }
 
-export function renderDevices(container, { sources, bounds, project, timeZone, rolling, onSelect, device, refresh }) {
+export function renderDevices(container, { sources, bounds, project, displayProject = project, timeZone, rolling, onSelect, device, refresh }) {
   const saved = refresh && container.querySelector(".device-wave")?.dataset.start;
   const header = node("div", "dashboard-heading");
   header.innerHTML = `
@@ -349,7 +349,7 @@ export function renderDevices(container, { sources, bounds, project, timeZone, r
   const controls = node("div", "device-controls");
   if (bounds.start !== bounds.end) controls.append(node("span", "", period));
   controls.append(group);
-  header.append(node("span", "device-range", [rangeLabel(bounds), project].filter(Boolean).join(" · ")), controls);
+  header.append(node("span", "device-range", [rangeLabel(bounds), displayProject].filter(Boolean).join(" · ")), controls);
   const colors = ["#58ddff", "#b297ff", "#4de2bb", "#ffab81"];
   const rows = sources.map((source, i) => {
     const totals = deviceTotals(source, options);

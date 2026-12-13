@@ -20,10 +20,18 @@ const contentTypes = {
 const { values } = parseArgs({ options: {
   port: { type: "string", default: "4177" },
   "feed-dir": { type: "string" },
+  "project-names": { type: "string" },
 } });
 const port = Number(values.port);
 if (!/^\d+$/.test(values.port) || !Number.isInteger(port) || port > 65535) {
   throw new Error("Preview port must be between 0 and 65535.");
+}
+
+// Optional review list for the loopback preview only. Never copy drafts into dist.
+const drafts = values["project-names"] && JSON.parse(await readFile(resolve(values["project-names"]), "utf8"));
+if (drafts != null && (typeof drafts !== "object" || Array.isArray(drafts)
+  || Object.entries(drafts).some(([id, name]) => !/^[0-9a-f]{12}$/.test(id) || typeof name !== "string" || !name.trim()))) {
+  throw new Error("Expected a JSON object of anonymous project IDs and display names.");
 }
 
 async function serveFeed(name, method, response) {
@@ -83,7 +91,9 @@ const server = createServer(async (request, response) => {
     }
 
     let body;
-    if (name === "preview-refresh.js") {
+    if (drafts && name === "project-names.js") {
+      body = Buffer.from(`export default Object.freeze(${JSON.stringify(drafts)});`);
+    } else if (name === "preview-refresh.js") {
       body = await readFile(new URL(name, import.meta.url));
     } else if (assets.has(name)) {
       body = await readFile(new URL(name, dist));

@@ -1,7 +1,7 @@
 import { watchFeeds } from "./feed-refresh.js?v=1";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
-import { renderAI, addProjectAI } from "./ai-view.js?v=5";
-import { renderDevices } from "./device-view.js?v=4";
+import { renderAI } from "./ai-view.js?v=5";
+import { renderDevices } from "./device-view.js?v=5";
 import { initializeGtaReport } from "./gta-report.js?v=6";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { selectToday } from "./today-range.js?v=3";
@@ -10,7 +10,8 @@ import { createHeatmap } from "./heatmap.js?v=2";
 import { createOverview } from "./overview.js?v=3";
 import { previousRange, activeDays } from "./comparison.js?v=1";
 import { dashboardScope, deviceName, unassigned } from "./scope.js?v=2";
-import { createWorkHistory, gitDescription } from "./work-history.js?v=2";
+import { createWorkHistory } from "./work-history.js?v=3";
+import { createProjects, projectLabel } from "./projects.js?v=1";
 
 import { createMetricExplorer } from "./metric-explorer.js?v=12";
 
@@ -20,16 +21,13 @@ const updated = document.querySelector("#updated");
 const syncDevices = document.querySelector("#sync-devices");
 const syncCaption = document.querySelector("#sync-caption");
 const period = document.querySelector("#period");
-const search = document.querySelector("#search");
 const projectsContainer = document.querySelector("#projects");
-const projectCount = document.querySelector("#project-count");
 const metrics = document.querySelector("#metrics");
 const number = new Intl.NumberFormat("en-US");
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const rangeDateFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const activityLabels = { commits: "Commits", pushes: "Pushes", agents: "Agents", subagents: "Subagents" };
-const githubCommitUrl = /^https:\/\/github\.com\/[a-z0-9-]+\/[a-z0-9_.-]+\/commit\/[0-9a-f]{40,64}$/i;
 const staleAfterMinutes = 35;
 
 function initializePalette() {
@@ -121,11 +119,6 @@ function dayLabel(day) {
   return dayFormat.format(new Date(`${day}T00:00:00Z`));
 }
 
-function sumObserved(values) {
-  const measured = values.filter((value) => value !== null);
-  return measured.length ? measured.reduce((total, value) => total + value, 0) : null;
-}
-
 function combineProjects(months) {
   const projects = new Map();
   for (const month of months) {
@@ -139,75 +132,6 @@ function combineProjects(months) {
     }
   }
   return [...projects.values()].sort((a, b) => b.commits - a.commits || b.pushes - a.pushes || a.name.localeCompare(b.name));
-}
-
-let showAllProjects = false;
-const projectOrder = document.querySelector("#project-order");
-function renderProjects(projects) {
-  const metric = projectOrder.value;
-  const value = p => p[metric] ?? sumObserved(p.aiDays.map(d => d[metric])) ?? -1;
-  projects = [...projects].sort((a,b) => Number(b.name === unassigned) - Number(a.name === unassigned)
-    || value(b) - value(a) || a.name.localeCompare(b.name));
-  const query = search.value.trim().toLowerCase();
-  const matches = projects.flatMap((project) => {
-    if (project.name.toLowerCase().includes(query)) return [project];
-    const activity = project.activity.filter((event) => gitDescription(event).toLowerCase().includes(query));
-    return activity.length ? [{ ...project, activity }] : [];
-  });
-  const total = projects.filter(p => p.name !== unassigned).length;
-  const anonymous = projects.find(p => p.name === unassigned);
-  const amount = anonymous && sumObserved(anonymous.aiDays.map(d => d.tokens));
-  projectCount.textContent = query ? matches.length + " matching groups"
-    : total + (total === 1 ? " project" : " projects") + (anonymous ? " + unattributed activity" : "");
-  document.querySelector("#attribution-note").textContent = amount != null
-    ? number.format(amount) + " observed tokens have no public project match. Project totals show known assignments only."
-    : "AI totals use confirmed public project matches only.";
-  const visible = query || showAllProjects ? matches : matches.slice(0, 8);
-  const showProjects = document.querySelector("#show-projects");
-  showProjects.hidden = Boolean(query) || matches.length <= 8;
-  showProjects.textContent = showAllProjects ? "Show fewer projects" : `Show all ${matches.length} groups`;
-  showProjects.setAttribute("aria-expanded", String(showAllProjects));
-  const largest = Math.max(1, ...matches.map(project => project.commits + project.pushes));
-  projectsContainer.replaceChildren(...visible.map((project) => {
-    const item = element("details", undefined, "project");
-    item.dataset.project = project.name;
-    const summary = element("summary");
-    summary.append(
-      element("strong", project.name),
-      element("span", `${number.format(project.commits)} ${project.commits === 1 ? "commit" : "commits"}`, "repo-stats"),
-      element("span", `${number.format(project.pushes)} ${project.pushes === 1 ? "push" : "pushes"}`, "repo-stats"),
-    );
-    const volume = element("span", undefined, "project-volume");
-    volume.setAttribute("aria-hidden", "true");
-    for (const key of ["commits", "pushes"]) {
-      const bar = element("i", undefined, key);
-      bar.style.width = `${100 * project[key] / largest}%`;
-      volume.append(bar);
-    }
-    if (project.name === unassigned) summary.querySelectorAll(".repo-stats").forEach(item => item.remove());
-    else summary.append(volume);
-    addProjectAI(summary,project);
-    item.append(summary);
-    item.addEventListener("toggle", () => {
-      if (!item.open || item.querySelector("ol")) return;
-      const list = element("ol");
-      for (const event of project.activity) {
-        const row = element("li");
-        const date = element("time", dayLabel(event.date));
-        date.dateTime = event.date;
-        date.title = event.date;
-        const linked = event.kind === "commit" && typeof event.url === "string" && githubCommitUrl.test(event.url);
-        const subject = element(linked ? "a" : "span", gitDescription(event), "event-subject");
-        if (linked) subject.href = event.url;
-        row.append(date, element("span", event.kind === "commit" ? "Commit" : "Push", "event-kind"), subject);
-        list.append(row);
-      }
-      if (!list.children.length) list.append(element("li", "No GitHub entries in this selection.", "caption"));
-      item.append(list);
-    });
-    return item;
-  }));
-  if (!matches.length) projectsContainer.append(element("p", query ? "No matching activity." : "No GitHub activity in this period.", "empty"));
 }
 
 function makeMonthlySeries(month, agentCoverage, through, tokenDays) {
@@ -335,7 +259,8 @@ async function showDashboard() {
   const updateUsage = initializeUsageRemaining(data.usageRemaining, data.timeZone);
   const projectFilter = document.querySelector("#project-filter");
   const deviceFilter = document.querySelector("#device-filter");
-  const historyView = createWorkHistory(document.querySelector("#work-history"), data.timeZone);
+  const historyView = createWorkHistory(document.querySelector("#work-history"), data.timeZone, projectLabel);
+  const projectView = createProjects(document.querySelector(".project-panel"));
   const presets = [...document.querySelectorAll("[data-period]")];
   const custom = document.querySelector("#custom-range");
   const startInput = document.querySelector("#range-start");
@@ -386,8 +311,9 @@ async function showDashboard() {
     account = accountSeries(data.accountTokens, Date.now(), staleAfterMinutes);
     full = dashboardScope(data, devices);
     monthsWithActivity = full.months;
-    const projectNames = [...new Set(full.months.flatMap(m => m.projects.map(p => p.name)))].sort();
-    projectFilter.replaceChildren(new Option("All projects", ""), ...projectNames.map(name => new Option(name, name)));
+    const projectNames = [...new Set(full.months.flatMap(m => m.projects.map(p => p.name)))];
+    const choices = projectNames.map(name => new Option(projectLabel(name), name));
+    projectFilter.replaceChildren(new Option("All projects", ""), ...choices.sort((a, b) => a.text.localeCompare(b.text)));
     deviceFilter.replaceChildren(new Option("All devices", ""), ...full.sources.map(source => new Option(deviceName(source.id), source.id)));
     restoreScope(new URLSearchParams(location.search));
     const deviceGit = devices.flatMap(([, device]) => device.git ? [device.git] : []);
@@ -469,7 +395,6 @@ async function showDashboard() {
     onDay: openDay, onRange: applyPeriod,
     charts: activity,
   });
-  let projects = [];
   let currentSelection;
   function renderPeriod(refresh = false) {
     const isToday = selection === "24h";
@@ -490,8 +415,8 @@ async function showDashboard() {
       open: prior.open, partial: priorData.partialMetrics,
       values: {...priorData.totals, tokens:priorData.tokens, projects:countProjects(priorData.months, priorData.totals)},
     };
-    const scopeLabel = [projectFilter.value, deviceFilter.value ? deviceName(deviceFilter.value) + " · shared GitHub" : "All devices"].filter(Boolean).join(" · ");
-    projects = combineProjects(selected.months);
+    const scopeLabel = [projectLabel(projectFilter.value), deviceFilter.value ? deviceName(deviceFilter.value) + " · shared GitHub" : "All devices"].filter(Boolean).join(" · ");
+    const projects = combineProjects(selected.months);
     const label = isToday
       ? todayView.label
       : selection === "today" ? `Today · ${dayLabel(calendarToday)} · ${data.timeZone}`
@@ -557,10 +482,10 @@ async function showDashboard() {
       usageHistory: data.usageHistory, bounds, timeZone: data.timeZone, refresh,
     });
     renderDevices(document.querySelector("#devices"), {
-      sources:full.sources, bounds, project:projectFilter.value, timeZone:data.timeZone, rolling:isToday, refresh,
+      sources:full.sources, bounds, project:projectFilter.value, displayProject:projectLabel(projectFilter.value), timeZone:data.timeZone, rolling:isToday, refresh,
       device:deviceFilter.value, onSelect(id) { deviceFilter.value = id; applyScope(); },
     });
-    renderProjects(projects);
+    projectView.render(projects, bounds, selected.partialMetrics, refresh);
   }
   function applyPeriod(next, start, end) {
     try {
@@ -594,9 +519,8 @@ async function showDashboard() {
   });
   function applyScope(reset = false) {
     if (reset) {
-      showAllProjects = false;
-      projectOrder.value = "commits";
-      deviceFilter.value = projectFilter.value = search.value = "";
+      projectView.reset();
+      deviceFilter.value = projectFilter.value = "";
       document.querySelector("#history-clear").click();
     }
     changeScope();
@@ -617,11 +541,6 @@ async function showDashboard() {
     changeScope();
     renderPeriod();
   });
-  projectOrder.onchange = () => renderProjects(projects);
-  search.addEventListener("input", () => renderProjects(projects));
-  document.querySelector("#show-projects").addEventListener("click", () => {
-    showAllProjects = !showAllProjects; renderProjects(projects);
-  });
   dashboard.hidden = false;
   renderPeriod();
   const updateReport = initializeGtaReport(fullDays, calendarToday, activityLabels);
@@ -630,7 +549,6 @@ async function showDashboard() {
     const [x, y] = [scrollX, scrollY];
     const day = document.querySelector("#day-date")?.dateTime;
     const dayAtEnd = day === calendarToday;
-    const openProjects = new Set([...projectsContainer.querySelectorAll("details[open]")].map(el => el.dataset.project));
     const project = focused.closest(".project")?.dataset.project;
     const draft = !custom.hidden && [startInput.value, endInput.value];
 
@@ -653,8 +571,10 @@ async function showDashboard() {
     }
     let replacement;
     for (const item of projectsContainer.querySelectorAll("details")) {
-      if (openProjects.has(item.dataset.project)) item.open = true;
-      if (item.dataset.project === project) replacement = item.querySelector("summary");
+      if (item.dataset.project === project) {
+        replacement = focused.matches("a") && [...item.querySelectorAll("a")].find(link => link.href === focused.href)
+          || focused.matches("button") && item.querySelector("button") || item.querySelector("summary");
+      }
     }
     if (!focused.isConnected) {
       for (const key of ["data-device", "data-explorer-metric", "data-heatmap-date", "data-gta-metric", "href", "aria-label"]) {

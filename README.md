@@ -120,13 +120,15 @@ Choose a project or recording device in Overview. The Codex device filter change
 | To find out… | Where to look |
 | --- | --- |
 | How many tokens did I use on a particular day? | Choose **Tokens** for the daily chart, data table and CSV export. Under the heatmap, use the arrows to inspect recent dates or expand the week for a subtotal and the number of measured days. |
-| Which projects did I work on? | Search **Projects** by repository or commit subject. Sort by tokens to find observed AI work, including projects without commits. Expand a project to see commits and pushes separately. |
-| What happened on a busy day? | Choose a peak in **AI usage** or a date under the heatmap. In **Work history**, search, filter by activity type and load more entries. Codex counts appear by day. |
-| Where did the tokens come from? | Compare device coverage in **AI usage**. Named project totals require one confirmed public GitHub match. Private, missing and ambiguous associations stay in **Unattributed**. A device with monthly totals alone cannot supply daily project figures. |
+| Which projects did I work on? | Search **Projects** by repository, codename or commit subject. Filter by visibility and sort by activity or local Codex totals. Each timeline scales to the project’s own peak, with commits above and pushes below. Expand a row for exact totals and individual Git events. |
+| What happened on a busy day? | Choose a day on the activity heatmap. In **Work history**, search, filter by activity type and load more entries. Codex counts appear by day. |
+| Where did the tokens come from? | Compare device coverage in **Codex by device**. Named project totals require one confirmed public GitHub match. Private, missing and ambiguous associations stay in **Unattributed**. A device with monthly totals alone cannot supply daily project figures. |
 | How busy were my agents? | Compare **Sessions** (top-level agents) and **Subagents** over the same dates. A session active on three days contributes three to the range total. |
 | How current are the numbers? | Open **Data status** for each machine’s collection times. **Usage remaining** shows the primary publisher’s current account allowance and reset time, independently of the selected dates. |
 
 **Reading the totals.** Today follows the reporting calendar, which defaults to Denver time. The explorer’s **24H** view uses a rolling 24-hour interval. Shared GitHub commits and identified pushes count once across devices. Local Codex observations add across recording devices. A resumed session contributes the token increase observed on each day. Monthly-only reports cannot fill daily gaps. A partial count is a known subtotal. Unavailable means there is no usable value. [Daily validation and rollout](https://github.com/jimmytheghost/worklog/blob/main/docs/daily-token-validation.md)
+
+**Private project names** are optional display labels. Only add approved names to [project-names.js](apps/website/src/project-names.js), keyed by the 12-character suffix of a published anonymous label. Everyone who can load the site can read this list. A name changes how a project appears in the dashboard and search. It leaves private Git details hidden and preserves the original filters, counts and attribution.
 
 **Allowance history** shows remaining percentages, window durations, reset times and observation times from successful primary account readings. Use the slider to inspect a sample. Breaks indicate gaps or resets. This history begins with the first saved sample on December 12, 2026. It stays independent of project and device filters. The current gauge hides expired windows and reports at least 35 minutes old.
 
@@ -155,7 +157,7 @@ The [Windows heatmap handoff](docs/windows-heatmap-handoff.md) covers the pendin
 - [`packages/collector-github`](packages/collector-github) and [`packages/collector-codex`](packages/collector-codex): source adapters.
 - [`packages/domain`](packages/domain) and [`packages/storage`](packages/storage): event contracts and SQLite ledger.
 
-For browser development, run `pnpm --filter @agent-dashboard/website preview` to serve the public frontend with live published feeds. See the [local preview instructions](WEBSITE-HANDOFF.md#build-and-publish).
+For browser development, run `pnpm --filter @agent-dashboard/website preview` to serve the public frontend with live published feeds. See the [local preview instructions](WEBSITE-HANDOFF.md#build-and-publish). To review draft names, pass `--project-names /path/to/drafts.json` to `preview.mjs`. Supply a JSON object mapping anonymous suffixes to proposed names, such as `{"012345abcdef":"Example"}`. Keep the draft out of version control and the published files. The loopback server substitutes it in memory for the preview only.
 
 To develop the local API:
 

@@ -211,50 +211,11 @@ input::placeholder { color: var(--muted); opacity: 1; }
   border-bottom: 1px solid var(--line);
 }
 .caption { margin-top: 3px; color: var(--muted); font: .76rem/1.4 var(--mono); }
-.history, .sync-status { margin-top: 30px; }
+.sync-status { margin-top: 30px; }
 #history-title, #sync-title { scroll-margin-top: 16px; }
-.search input { width: min(40vw, 260px); }
-#projects { border-top: 1px solid var(--line); }
-.project { border-bottom: 1px solid var(--line); background: var(--surface); }
-.project summary {
-  display: grid;
-  grid-template-columns: 12px minmax(0, 1fr) 9ch 9ch;
-  align-items: center;
-  gap: 12px;
-  min-height: 46px;
-  padding: 9px 14px;
-  list-style: none;
-  font: .84rem/1.4 var(--mono);
-}
-.project summary::-webkit-details-marker { display: none; }
-.project summary:hover, .project[open] summary { background: var(--raised); }
-.project summary:focus-visible { outline-offset: -2px; }
-.project summary::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border: solid var(--accent);
-  border-width: 0 1px 1px 0;
-  transform: rotate(-45deg);
-}
-.project[open] summary::before { transform: rotate(45deg); }
-.project summary strong { overflow-wrap: anywhere; }
-.repo-stats { color: var(--muted); text-align: right; font-size: .76rem; }
-.project ol { list-style: none; margin: 0 14px 10px 38px; padding: 0; }
-.project li {
-  display: grid;
-  grid-template-columns: 72px 56px minmax(0, 1fr);
-  align-items: baseline;
-  gap: 8px;
-  min-height: 32px;
-  padding: 7px 0;
-  border-top: 1px solid var(--line);
-  font-size: .88rem;
-}
 .event-subject { overflow-wrap: anywhere; }
 a.event-subject { justify-self: start; text-decoration-color: var(--edge); }
 a.event-subject:hover { text-decoration-color: currentColor; }
-.project li time, .event-kind { color: var(--muted); font: .75rem/1.4 var(--mono); }
 .empty { margin-top: 10px; color: var(--muted); }
 
 .sync-table {
@@ -283,11 +244,6 @@ footer { margin-top: 24px; padding-block: 16px 24px; }
   .topbar nav { flex-basis: 100%; gap: 0 14px; }
   .panel { padding: 12px; }
   .panel .section-header { margin: -12px -12px 8px; padding: 10px 12px; }
-  .search { flex: 1 1 230px; }
-  .search input { flex: 1; width: 0; }
-  .project summary { padding-inline: 9px; grid-template-columns: 9px minmax(0, 1fr) auto auto; gap: 8px; }
-  .project ol { margin-inline: 12px; }
-  .project li { grid-template-columns: 52px 45px minmax(0, 1fr); gap: 6px; }
   .sync-table th, .sync-table td { padding-inline: 4px; overflow-wrap: anywhere; }
 }
 
@@ -303,16 +259,6 @@ footer { margin-top: 24px; padding-block: 16px 24px; }
 h1 { font-size: clamp(2.8rem, 5vw, 3.2rem); }
 .intro > div p { margin-top: 0; color: var(--muted); }
 .updated { flex-shrink: 1; }
-.history { margin-top: 24px; }
-.project-legend { display: flex; justify-content: end; gap: 16px; margin-bottom: 8px; font: .8125rem var(--mono); color: var(--muted); }
-.project-legend i { display: inline-block; width: 9px; height: 9px; background: var(--accent); }
-.project-legend span + span i { background: var(--bar); }
-.project summary { min-height: 62px; row-gap: 5px; }
-.project-volume { display: flex; grid-column: 2 / -1; height: 5px; background: var(--canvas); overflow: hidden; }
-.project-volume i { display: block; background: var(--accent); }
-.project-volume .pushes { background: var(--bar); }
-.show-projects { width: 100%; margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--muted); font: .875rem var(--mono); }
-.show-projects:hover { color: var(--accent); border-color: var(--accent); }
 .sync-status { border-top: 1px solid var(--line); padding-top: 16px; }
 .sync-status > summary { color: var(--muted); font-size: .9375rem; }
 .sync-status[open] > summary { margin-bottom: 14px; }
@@ -343,14 +289,7 @@ h1 { font-size: clamp(2.8rem, 5vw, 3.2rem); }
   .intro > div p { font-size: .875rem; }
   .updated { padding: 0; border: 0; font-size: .75rem; }
   input, select { font-size: 1rem; min-height: 44px; }
-  .project summary { grid-template-columns: 12px minmax(0, 1fr) auto; row-gap: 6px; }
-  .project summary strong { grid-area: 1 / 2 / 2 / -1; font-size: .875rem; }
-  .project summary::before { grid-area: 1 / 1; }
-  .project .repo-stats:nth-child(2) { grid-area: 2 / 2; text-align: left; }
-  .project .repo-stats:nth-child(3) { grid-area: 2 / 3; }
-  .repo-stats { font-size: .8125rem; }
-  .project-volume { grid-area: 3 / 2 / 4 / -1; }
-  .show-projects, .sync-status > summary { min-height: 44px; }
+  .sync-status > summary { min-height: 44px; }
 }
 
 .day-jump {
@@ -369,14 +308,7 @@ h1 { font-size: clamp(2.8rem, 5vw, 3.2rem); }
   .day-jump { min-height: 44px; justify-self: start; }
   .topbar nav { width: 100%; flex-wrap: wrap; gap: 0 16px; }
 }
-#attribution-note { overflow-wrap: anywhere; margin-bottom: 8px; }
-.history .section-header > div { margin-right: auto; }
-#project-order { min-height: 44px; }
 .topbar nav { column-gap: 18px; }
-@media(max-width: 760px) {
-  .history .section-header > div { width: 100%; }
-  .history .field, .history input, .history select { width: 100%; }
-}
 @media (max-width: 420px) {
   .topbar nav { column-gap: 12px; font-size: .76rem; }
 }

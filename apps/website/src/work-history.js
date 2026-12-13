@@ -61,7 +61,7 @@ export function historyRows({ months, days }) {
 export function filterHistory(rows, { date, kind, query = "" }) {
   const text = query.trim().toLowerCase();
   return rows.filter(row => (!date || row.date === date) && (!kind || row.kind === kind)
-    && (!text || [row.project, row.subject, row.kind].some(value => value?.toLowerCase().includes(text))));
+    && (!text || [row.project, row.id, row.subject, row.kind].some(value => value?.toLowerCase().includes(text))));
 }
 
 export function historyUrl(href, date) {
@@ -80,7 +80,7 @@ function node(tag, className, text) {
   return item;
 }
 
-export function createWorkHistory(container, timeZone) {
+export function createWorkHistory(container, timeZone, projectLabel = name => name) {
   const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone });
   container.setAttribute("aria-labelledby", "work-history-title");
   container.innerHTML = `
@@ -180,7 +180,7 @@ export function createWorkHistory(container, timeZone) {
     render(scope, keepPage = false) {
       const source = scope.days.some(day => day.tokenSource === "account") ? "Codex account dates" : "Local token observations";
       $("#history-zone").textContent = timeZone + " · Newest first · GitHub events · " + source + " · Daily active sessions";
-      rows = historyRows(scope);
+      rows = historyRows(scope).map(row => row.project ? { ...row, project: projectLabel(row.project), id: row.project } : row);
       date.min = scope.days[0]?.date ?? "";
       date.max = scope.days.at(-1)?.date ?? "";
       const day = new URL(location.href).searchParams.get("day");

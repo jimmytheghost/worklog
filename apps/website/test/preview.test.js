@@ -10,7 +10,9 @@ import { join } from "node:path";
 test("isolated preview uses only local feeds and preserves missing devices", async () => {
   await promisify(execFile)(process.execPath, ["build.mjs"], { cwd: new URL("../", import.meta.url) });
   const directory = await mkdtemp(join(tmpdir(), "worklog-preview-"));
-  const child = spawn(process.execPath, ["preview.mjs", "--port", "0", "--feed-dir", directory], {
+  const drafts = join(directory, "drafts.json");
+  await writeFile(drafts, JSON.stringify({ "012345abcdef": "Synthetic preview name" }));
+  const child = spawn(process.execPath, ["preview.mjs", "--port", "0", "--feed-dir", directory, "--project-names", drafts], {
     cwd: new URL("../", import.meta.url), stdio: ["ignore", "pipe", "pipe"],
   });
   try {
@@ -18,6 +20,10 @@ test("isolated preview uses only local feeds and preserves missing devices", asy
     const [output] = await once(child.stdout, "data");
     const base = output.toString().match(/http:\/\/127\.0\.0\.1:\d+\/worklog\//)?.[0];
     assert.ok(base);
+    assert.match(await (await fetch(base + "project-names.js")).text(), /Synthetic preview name/);
+    assert.equal((await fetch(base + "drafts.json")).status, 404);
+    const published = await import("../dist/project-names.js");
+    assert.ok(!Object.values(published.default).includes("Synthetic preview name"));
     const response = await fetch(base + "activity.json");
     assert.equal(response.headers.get("content-type"), "application/json");
     assert.deepEqual(await response.json(), { schemaVersion: 1, months: [] });
