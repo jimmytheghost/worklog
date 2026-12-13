@@ -24,34 +24,61 @@ function unchanged(database: string, live: string) {
   expect(readFileSync(live, "utf8")).toBe("SYNTHETIC_LIVE_LEDGER_BYTES");
 }
 
-describe("audit output reservation", () => {
-  it.each(["input", "live", "input-symlink", "live-symlink", "input-hardlink", "live-hardlink"])(
-    "rejects %s output before the CLI can migrate or collect", (kind) => {
-      const { root, database, live, output } = fixture();
-      const target = kind.startsWith("input") ? database : live;
-      const destination = kind.includes("-") ? output : target;
-      if (kind.endsWith("symlink")) symlinkSync(target, destination);
-      if (kind.endsWith("hardlink")) linkSync(target, destination);
-      let failure: { status?: number; stderr?: Buffer } | undefined;
-      try {
-        execFileSync(process.execPath, ["--import", "tsx", fileURLToPath(new URL("../scripts/audit-daily-tokens.ts", import.meta.url)), database, destination], {
-          env: { ...process.env, HOME: root }, stdio: "pipe",
-        });
-      } catch (error) { failure = error as typeof failure; }
-      expect(failure?.status).toBe(1);
-      expect(failure?.stderr?.toString()).toContain("Audit output must be a new file");
-      expect(failure?.stderr?.toString()).not.toMatch(/not a database|SQLITE_NOTADB/);
-      unchanged(database, live);
-    },
-  );
+function canCreateFileSymlinks() {
+  const root = mkdtempSync(join(tmpdir(), "worklog-audit-symlink-probe-"));
+  try {
+    const target = join(root, "target");
+    writeFileSync(target, "SYNTHETIC_TARGET");
+    symlinkSync(target, join(root, "link"), "file");
+    return true;
+  } catch (error) {
+    // Windows accounts without Developer Mode or the symlink privilege cannot
+    // construct these fixtures. Unexpected filesystem failures must still fail.
+    const failure = error as NodeJS.ErrnoException;
+    if (failure.syscall === "symlink" && ["EPERM", "EACCES", "ENOSYS", "ENOTSUP"].includes(failure.code ?? "")) return false;
+    throw error;
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+const fileSymlinksAvailable = canCreateFileSymlinks();
 
-  it("rejects existing files and dangling symlinks before invoking work", async () => {
+describe("audit output reservation", () => {
+  for (const kind of ["input", "live", "input-symlink", "live-symlink", "input-hardlink", "live-hardlink"]) {
+    it.skipIf(kind.endsWith("symlink") && !fileSymlinksAvailable)(
+      `rejects ${kind} output before the CLI can migrate or collect`, () => {
+        const { root, database, live, output } = fixture();
+        const target = kind.startsWith("input") ? database : live;
+        const destination = kind.includes("-") ? output : target;
+        if (kind.endsWith("symlink")) symlinkSync(target, destination);
+        if (kind.endsWith("hardlink")) linkSync(target, destination);
+        let failure: { status?: number; stderr?: Buffer } | undefined;
+        try {
+          execFileSync(process.execPath, ["--import", "tsx", fileURLToPath(new URL("../scripts/audit-daily-tokens.ts", import.meta.url)), database, destination], {
+            env: { ...process.env, HOME: root }, stdio: "pipe",
+          });
+        } catch (error) { failure = error as typeof failure; }
+        expect(failure?.status).toBe(1);
+        expect(failure?.stderr?.toString()).toContain("Audit output must be a new file");
+        expect(failure?.stderr?.toString()).not.toMatch(/not a database|SQLITE_NOTADB/);
+        unchanged(database, live);
+      },
+    );
+  }
+
+  it("rejects existing files before invoking work", async () => {
     const { database, live, output } = fixture();
     const work = vi.fn();
     writeFileSync(output, "PRESERVE_EXISTING_OUTPUT");
     await expect(withNewAuditOutput(database, output, live, work)).rejects.toThrow("new file");
     expect(readFileSync(output, "utf8")).toBe("PRESERVE_EXISTING_OUTPUT");
-    unlinkSync(output);
+    expect(work).not.toHaveBeenCalled();
+    unchanged(database, live);
+  });
+
+  it.skipIf(!fileSymlinksAvailable)("rejects dangling symlinks before invoking work", async () => {
+    const { database, live, output } = fixture();
+    const work = vi.fn();
     symlinkSync(output + ".missing", output);
     await expect(withNewAuditOutput(database, output, live, work)).rejects.toThrow("new file");
     expect(existsSync(output + ".missing")).toBe(false);
@@ -70,10 +97,9 @@ describe("audit output reservation", () => {
     expect(readFileSync(live, "utf8")).toBe("SYNTHETIC_LIVE_LEDGER_BYTES");
   });
 
-  it("writes through the reservation without following a replacement symlink", async () => {
+  it.skipIf(!fileSymlinksAvailable)("writes through the reservation without following a replacement symlink", async () => {
     const { database, live, output } = fixture();
     await withNewAuditOutput(database, output, live, async descriptor => {
-      expect(statSync(output).mode & 0o777).toBe(0o600);
       unlinkSync(output);
       symlinkSync(live, output);
       writeFileSync(descriptor, "PUBLIC_PROJECTION");
@@ -92,6 +118,15 @@ describe("audit output reservation", () => {
       writeFileSync(descriptor, '{"schemaVersion":1}');
     });
     expect(JSON.parse(readFileSync(output, "utf8"))).toEqual({ schemaVersion: 1 });
+    unchanged(database, live);
+  });
+
+  it.skipIf(process.platform === "win32")("creates its reservation with private POSIX permissions", async () => {
+    const { database, live, output } = fixture();
+    await withNewAuditOutput(database, output, live, async descriptor => {
+      expect(statSync(output).mode & 0o777).toBe(0o600);
+      writeFileSync(descriptor, "PUBLIC_PROJECTION");
+    });
     expect(statSync(output).mode & 0o777).toBe(0o600);
     unchanged(database, live);
   });
