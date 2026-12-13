@@ -87,6 +87,7 @@ export function buildPublicActivity(storage: Storage, timeZone: string, now: Dat
     agentDaysByMonth.set(month, monthlyDays);
   }
 
+  const projectDays = storage.queryDailyProjectActivity({ ...range, timeZone });
   const tokenDays = storage.queryDailyObservedTokens({ ...range, timeZone });
   const tokensByMonth = new Map<string, typeof tokenDays>();
   for (const day of tokenDays) {
@@ -107,6 +108,7 @@ export function buildPublicActivity(storage: Storage, timeZone: string, now: Dat
     schemaVersion: 1,
     generatedAt: now.toISOString(),
     timeZone,
+    usageHistory: storage.queryAllowanceHistory(),
     rolling24Hours: rolling24Hours(storage, timeZone, now),
     coverage: {
       commitsAt: commits?.lastSucceededAt ?? null,
@@ -123,6 +125,7 @@ export function buildPublicActivity(storage: Storage, timeZone: string, now: Dat
         month,
         ...sumTokenDays(tokenDays),
         tokenDays,
+        projectDays: projectDays.filter(row => row.localDate.startsWith(month + "-")),
         agentDays,
         projects: [...(byMonth.get(month)?.values() ?? [])].sort((left, right) =>
           right.commits - left.commits || right.pushes - left.pushes || left.name.localeCompare(right.name),

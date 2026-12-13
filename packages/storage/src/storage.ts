@@ -1,3 +1,4 @@
+import { readAllowance, recordAllowance } from "./allowance-history.js";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
@@ -263,6 +264,27 @@ function assertCodexReadLimit(limit: number): void {
   }
 }
 
+type TokenEvidence = {
+  tokens: number | null;
+  partial: boolean;
+  minute: boolean;
+  checkpoint: number | null;
+  legacy: number | null;
+};
+
+function sumSessionTokens(observations: Iterable<TokenEvidence>) {
+  let tokens: number | null = null;
+  let partial = false;
+  for (const observation of observations) {
+    const subtotal = observation.minute ? observation.tokens : observation.legacy;
+    if (subtotal !== null) tokens = (tokens ?? 0) + subtotal;
+    if (observation.partial || !observation.minute || subtotal === null) partial = true;
+  }
+  const tokensKnowledge: "complete" | "partial" | "unknown" =
+    tokens === null ? "unknown" : partial ? "partial" : "complete";
+  return { tokens, tokensKnowledge };
+}
+
 export interface OpenStorageOptions {
   filename: string;
   migrationsFolder?: string | undefined;
@@ -489,7 +511,7 @@ export class Storage {
     return buildCodexReadModels(this.loadCodexEvents()).tasks.slice(0, limit);
   }
 
-  queryDailyCodexAgentActivity(query: { start: string; end: string; timeZone: string }) {
+  private dailyAgentSessions(query: { start: string; end: string; timeZone: string }) {
     assertUtcInstant(query.start, "start");
     assertUtcInstant(query.end, "end");
     if (Date.parse(query.end) <= Date.parse(query.start)) {
@@ -497,27 +519,35 @@ export class Storage {
     }
     const rows = this.db.select({
       occurredAt: normalizedEvents.occurredAt,
+      sessionId: normalizedEvents.sessionId,
       payloadJson: normalizedEvents.payloadJson,
     }).from(normalizedEvents).where(and(
       eq(normalizedEvents.eventType, "codex.session.activity_observed"),
       gte(normalizedEvents.occurredAt, query.start),
       lt(normalizedEvents.occurredAt, query.end),
     )).all();
-    const sessionsByDay = new Map<string, Map<string, "primary" | "subagent">>();
+    type ActiveSession = { sessionId: string | null; role: "primary" | "subagent" };
+    const sessionsByDay = new Map<string, Map<string, ActiveSession>>();
     const dateByMinute = new Map<string, string>();
     for (const row of rows) {
       const date = dateByMinute.get(row.occurredAt) ?? localDateForInstant(row.occurredAt, query.timeZone);
       dateByMinute.set(row.occurredAt, date);
-      const sessions = sessionsByDay.get(date) ?? new Map();
+      const sessions = sessionsByDay.get(date) ?? new Map<string, ActiveSession>();
       const payload = JSON.parse(row.payloadJson) as NormalizedEvent<"codex.session.activity_observed">["payload"];
+      const prior = sessions.get(payload.sourceSessionId);
       // A later sync can discover a parent missing from an earlier observation.
-      if (sessions.get(payload.sourceSessionId) !== "subagent") {
-        sessions.set(payload.sourceSessionId, payload.agentRole);
-      }
+      sessions.set(payload.sourceSessionId, {
+        sessionId: prior && prior.sessionId !== row.sessionId ? null : row.sessionId,
+        role: prior?.role === "subagent" ? "subagent" : payload.agentRole,
+      });
       sessionsByDay.set(date, sessions);
     }
-    return Array.from(sessionsByDay, ([localDate, sessions]) => {
-      const subagents = Array.from(sessions.values()).filter((role) => role === "subagent").length;
+    return sessionsByDay;
+  }
+
+  queryDailyCodexAgentActivity(query: { start: string; end: string; timeZone: string }) {
+    return Array.from(this.dailyAgentSessions(query), ([localDate, sessions]) => {
+      const subagents = Array.from(sessions.values()).filter(({ role }) => role === "subagent").length;
       return { localDate, agents: sessions.size - subagents, subagents };
     }).sort((left, right) => left.localDate.localeCompare(right.localDate));
   }
@@ -539,13 +569,12 @@ export class Storage {
     })();
   }
 
-  queryDailyObservedTokens(query: CodexObservedTokenQuery & { timeZone: string }): {
-    localDate: string; tokens: number | null; tokensKnowledge: "complete" | "partial" | "unknown";
-  }[] {
+  private dailyTokenEvidence(query: CodexObservedTokenQuery & { timeZone: string }) {
     assertUtcInstant(query.start, "start");
     assertUtcInstant(query.end, "end");
     if (query.end <= query.start) throw new RangeError("end must be after start");
-    if (query.repositoryIds?.length === 0) return [];
+    const days = new Map<string, Map<string, TokenEvidence>>();
+    if (query.repositoryIds?.length === 0) return days;
     const filter = query.repositoryIds === undefined ? "" : `WHERE session_id IN (
       SELECT session_id FROM normalized_events WHERE event_type='codex.session.started'
       AND repository_id IN (SELECT value FROM json_each(@repos)))`;
@@ -568,8 +597,6 @@ export class Storage {
       ) ${filter} ORDER BY instant, kind
     `).iterate({start: query.start, end: query.end, repos: JSON.stringify(query.repositoryIds ?? [])}) as
       Iterable<{session_id: string; instant: string; kind: string; tokens: number | null; partial: number}>;
-    type Evidence = { tokens: number | null; partial: boolean; minute: boolean; checkpoint: number | null; legacy: number | null };
-    const days = new Map<string, Map<string, Evidence>>();
     // Modern reporting zones have quarter-hour-aligned offsets. Reuse the
     // converted date while traversing this chronological quarter-hour bucket.
     let quarter = "";
@@ -580,7 +607,7 @@ export class Storage {
         date = localDateForInstant(row.instant, query.timeZone);
         quarter = key;
       }
-      const sessions = days.get(date) ?? new Map<string, Evidence>();
+      const sessions = days.get(date) ?? new Map<string, TokenEvidence>();
       const observation = sessions.get(row.session_id) ?? {
         tokens: null, partial: false, minute: false, checkpoint: null, legacy: null,
       };
@@ -599,15 +626,60 @@ export class Storage {
       sessions.set(row.session_id, observation);
       days.set(date, sessions);
     }
-    return [...days.entries()].map(([localDate, sessions]) => {
-      let tokens: number | null = null;
-      let partial = false;
-      for (const observation of sessions.values()) {
-        const subtotal = observation.minute ? observation.tokens : observation.legacy;
-        if (subtotal !== null) tokens = (tokens ?? 0) + subtotal;
-        if (observation.partial || !observation.minute || subtotal === null) partial = true;
+    return days;
+  }
+
+  queryDailyObservedTokens(query: CodexObservedTokenQuery & { timeZone: string }) {
+    return Array.from(this.dailyTokenEvidence(query), ([localDate, sessions]) => ({
+      localDate, ...sumSessionTokens(sessions.values()),
+    }));
+  }
+
+  /** Only one unambiguous public repository may be named for a session, including
+   * resumed work whose original repository association predates the query. */
+  queryDailyProjectActivity(query: { start: string; end: string; timeZone: string }) {
+    const tokens = this.dailyTokenEvidence(query);
+    const agents = this.dailyAgentSessions(query);
+    // Group before filtering visibility so a public + private conflict stays anonymous.
+    const links = this.sqlite.prepare(`
+      WITH linked AS (
+        SELECT session_id, MIN(repository_id) AS repository_id FROM normalized_events
+        WHERE source_system = 'codex_local' AND session_id IS NOT NULL AND repository_id IS NOT NULL
+        GROUP BY session_id HAVING MIN(repository_id) = MAX(repository_id)
+      ), unique_names AS (
+        SELECT MIN(id) AS id FROM projects
+        GROUP BY owner COLLATE NOCASE, name COLLATE NOCASE HAVING COUNT(*) = 1
+      )
+      SELECT session_id, p.owner || '/' || p.name AS name FROM linked
+      JOIN projects p ON p.id = linked.repository_id
+      JOIN unique_names ON unique_names.id = p.id
+      JOIN sources s ON s.id = p.source_id
+      WHERE p.visibility = 'public' AND s.system = 'github'
+    `).iterate() as Iterable<{ session_id: string; name: string | null }>;
+    const names = new Map<string, string>();
+    for (const { session_id, name } of links) {
+      if (name && /^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(name)) names.set(session_id, name);
+    }
+
+    const dates = new Set([...tokens.keys(), ...agents.keys()]);
+    return [...dates].sort().flatMap((localDate) => {
+      type Group = { agents: number; subagents: number; evidence: TokenEvidence[] };
+      const groups = new Map<string | null, Group>();
+      const groupFor = (sessionId: string | null) => {
+        const name = sessionId === null ? null : names.get(sessionId) ?? null;
+        const group = groups.get(name) ?? { agents: 0, subagents: 0, evidence: [] };
+        groups.set(name, group);
+        return group;
+      };
+      for (const [sessionId, evidence] of tokens.get(localDate) ?? []) {
+        groupFor(sessionId).evidence.push(evidence);
       }
-      return {localDate, tokens, tokensKnowledge: tokens === null ? "unknown" : partial ? "partial" : "complete"};
+      for (const { sessionId, role } of agents.get(localDate)?.values() ?? []) {
+        groupFor(sessionId)[role === "subagent" ? "subagents" : "agents"]++;
+      }
+      return Array.from(groups, ([name, group]) => ({
+        localDate, name, agents: group.agents, subagents: group.subagents, ...sumSessionTokens(group.evidence),
+      })).sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
     });
   }
 
@@ -753,11 +825,21 @@ export class Storage {
       payloadJson: JSON.stringify(snapshot),
       updatedAt: at,
     };
-    this.db
-      .insert(codexAccountState)
-      .values(row)
-      .onConflictDoUpdate({ target: codexAccountState.sourceId, set: row })
-      .run();
+    this.sqlite.transaction(() => {
+      this.db.insert(codexAccountState).values(row)
+        .onConflictDoUpdate({ target: codexAccountState.sourceId, set: row }).run();
+      recordAllowance(this.sqlite, sourceId, snapshot);
+    })();
+  }
+
+  queryAllowanceHistory() {
+    const latest = this.db.select({ sourceId: codexAccountState.sourceId })
+      .from(codexAccountState).orderBy(desc(codexAccountState.observedAt)).limit(1).get();
+    if (!latest) return [];
+    // Keep prior accounts' history local, including when returning to the same account.
+    const other = this.sqlite.prepare("SELECT MAX(observed_at) AS cutoff FROM codex_account_state WHERE source_id <> ?")
+      .get(latest.sourceId) as {cutoff: string | null};
+    return readAllowance(this.sqlite, latest.sourceId).filter(sample => !other.cutoff || sample.observedAt > other.cutoff);
   }
 
   getCodexAccountUsage(): CodexAccountUsageSnapshot | undefined {

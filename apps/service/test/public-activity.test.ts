@@ -129,3 +129,16 @@ describe("public rolling 24-hour observations", () => {
     expect(buildPublicActivity(store, "UTC", at).rolling24Hours[0]).toMatchObject({ tokens: 0, tokensKnowledge: "complete" });
   });
 });
+
+it("publishes only anonymous project aggregates for sessions with no resolved public repository", () => {
+  const store = storage();
+  const at = "2026-11-16T14:00:00.000Z";
+  session(store, "PRIVATE_SESSION", at, at, 150);
+  activity(store, "PRIVATE_SESSION", at);
+  const result = buildPublicActivity(store, "America/Denver", new Date(at));
+  expect(result.months[0]?.projectDays).toEqual([
+    { localDate: "2026-11-16", name: null, tokens: 150, tokensKnowledge: "complete", agents: 1, subagents: 0 },
+  ]);
+  expect(result.usageHistory).toEqual([]);
+  expect(JSON.stringify(result)).not.toContain("PRIVATE_");
+});

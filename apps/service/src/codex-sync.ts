@@ -96,13 +96,12 @@ export class CodexSyncCoordinator {
         },
         startedAt,
       );
-      const projectsBySlug = new Map(
-        this.storage.listProjects().flatMap((project) =>
-          project.owner === null
-            ? []
-            : [[`${project.owner}/${project.name}`.toLowerCase(), project.id] as const],
-        ),
-      );
+      const projectsBySlug = new Map<string, string | undefined>();
+      for (const project of this.storage.listProjects()) {
+        if (project.owner === null) continue;
+        const slug = (project.owner + "/" + project.name).toLowerCase();
+        projectsBySlug.set(slug, projectsBySlug.has(slug) ? undefined : project.id);
+      }
       const repositoryBySession = new Map(
         result.sessions.flatMap((session) => {
           if (session.repositorySlug === undefined) return [];

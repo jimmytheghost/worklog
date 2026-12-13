@@ -161,6 +161,58 @@ def add_github_keys(snapshot):
                     row["key"] = github_digest(local["id"])
 
 
+def records(value):
+    if isinstance(value, list):
+        yield from (item for item in value if isinstance(item, dict))
+
+
+def project_days(month):
+    """Limit device and primary exports to the same public daily fields."""
+    rows = []
+    for day in records(month.get("projectDays")):
+        name = day.get("name")
+        if name is not None and (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", name)):
+            name = None
+        date = day.get("localDate")
+        if not isinstance(date, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date):
+            continue
+        if any(type(day.get(key)) is not int or day[key] < 0 for key in ("agents", "subagents")):
+            continue
+        tokens, knowledge = day.get("tokens"), day.get("tokensKnowledge")
+        if type(tokens) is not int or tokens < 0 or knowledge not in ("complete", "partial"):
+            tokens, knowledge = None, "unknown"
+        rows.append(dict(localDate=date, name=name, agents=day["agents"], subagents=day["subagents"],
+                         tokens=tokens, tokensKnowledge=knowledge))
+    return rows
+
+
+def instant(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9-]{10}T[0-9:]{8}(?:[.][0-9]{3})?Z", value):
+        return None
+    try:
+        return datetime.fromisoformat(value[:-1] + "+00:00")
+    except ValueError:
+        return None
+
+
+def primary_history(snapshot):
+    history = []
+    for sample in records(snapshot.get("usageHistory")):
+        observed = instant(sample.get("observedAt"))
+        if not observed:
+            continue
+        windows = []
+        for window in records(sample.get("windows")):
+            reset = instant(window.get("resetsAt"))
+            minutes, remaining = window.get("durationMinutes"), window.get("remainingPercent")
+            if (reset and reset > observed and type(minutes) is int and minutes > 0
+                    and type(remaining) in (float, int) and 0 <= remaining <= 100):
+                windows.append(dict(durationMinutes=minutes, remainingPercent=remaining, resetsAt=window["resetsAt"]))
+        if windows:
+            history.append(dict(observedAt=sample["observedAt"], windows=windows))
+    return history
+
+
 def device_activity(snapshot):
     coverage = snapshot["coverage"]
     entry = {
@@ -177,6 +229,7 @@ def device_activity(snapshot):
             {
                 "month": month["month"],
                 "tokens": month["tokens"],
+                **({"projectDays": project_days(month)} if "projectDays" in month else {}),
                 **({"tokenDays": [
                     {key: day[key] for key in ("localDate", "tokens", "tokensKnowledge")}
                     for day in month["tokenDays"]
@@ -233,7 +286,12 @@ def main():
             snapshot["usageRemaining"] = public_usage(read_local("/api/snapshot", timeout=5))
         except (URLError, TimeoutError, ValueError, OSError):
             snapshot["usageRemaining"] = None
-        payload = json.dumps(snapshot).encode("utf-8")
+        for month in snapshot["months"]:
+            if "projectDays" in month:
+                month["projectDays"] = project_days(month)
+        if "usageHistory" in snapshot:
+            snapshot["usageHistory"] = primary_history(snapshot)
+        payload = json.dumps(snapshot, separators=(",", ":")).encode("utf-8")
         remote = shlex.join(["python3", "-c", INSTALL_ACTIVITY, args.directory])
     subprocess.run(
         ["ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
