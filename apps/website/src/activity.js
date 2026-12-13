@@ -1,6 +1,6 @@
 import { watchFeeds } from "./feed-refresh.js?v=1";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
-import { renderAI, addProjectAI } from "./ai-view.js?v=4";
+import { renderAI, addProjectAI } from "./ai-view.js?v=5";
 import { renderDevices } from "./device-view.js?v=3";
 import { initializeGtaReport } from "./gta-report.js?v=6";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
@@ -554,9 +554,7 @@ async function showDashboard() {
     currentSelection = selected;
     historyView.render(selected, refresh);
     renderAI(document.querySelector("#ai-usage"), {
-      days: selected.days, history: allDays, earliest, sources: scope.sources, project: projectFilter.value,
-      usageHistory: data.usageHistory, bounds, timeZone: data.timeZone, onDay: openDay, refresh,
-      rolling: isToday, account: official, all: selection === "all",
+      usageHistory: data.usageHistory, bounds, timeZone: data.timeZone, refresh,
     });
     renderDevices(document.querySelector("#devices"), {
       sources:full.sources, bounds, project:projectFilter.value, timeZone:data.timeZone, rolling:isToday,

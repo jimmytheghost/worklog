@@ -3,8 +3,7 @@ import test from "node:test";
 
 import { accountSeries, recentObservations, tokenHeadline, withAccountDays } from "../src/account-tokens.js";
 import { selectRange } from "../src/date-ranges.js";
-import { dailyStats } from "../src/ai-view.js";
-import { buildMetricSeries, seriesCsv } from "../src/metric-series.js";
+import { buildMetricSeries, metricSummary, seriesCsv } from "../src/metric-series.js";
 import { historyRows } from "../src/work-history.js";
 import { tokenRecap } from "../src/week-recap.js";
 import { heatmapValue } from "../src/heatmap-metrics.js";
@@ -72,14 +71,16 @@ test("legacy reports remain local and malformed or repeated dates cannot invent 
   const points = withAccountDays(local, mixed);
   assert.deepEqual(points.map(d => d.tokens), [null, null, 0, null]);
   assert.equal(tokenHeadline(range(points), mixed, "all").value, 0);
-  assert.equal(dailyStats(points, "tokens", {start, end}).stale, true);
+  const daily = buildMetricSeries({days: points}, "tokens", {start, end, group: "day"});
+  assert.equal(daily.some(point => point.stale), true);
 });
 
-test("AI, heatmap, week, history, grouped chart and exported dates agree on account observations", () => {
-  const stats = dailyStats(merged, "tokens", {start, end});
+test("Daily totals, heatmap, week, history, grouped chart and exported dates agree on account observations", () => {
+  const daily = buildMetricSeries({days: merged}, "tokens", {start, end, group: "day"});
+  const stats = metricSummary(daily, "tokens");
   assert.equal(stats.total, 100);
   assert.equal(stats.average, 50);
-  assert.equal(stats.stale, false);
+  assert.equal(daily.some(point => point.stale), false);
   assert.equal(heatmapValue(merged[1], "tokens"), null);
   assert.equal(heatmapValue(merged[0], "tokens"), 100);
   assert.equal(heatmapValue(merged[0], "all"), 1);
