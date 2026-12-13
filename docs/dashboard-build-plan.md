@@ -6,9 +6,24 @@ The [README](../README.md#website) covers shipped behavior. The next version is 
 
 ## Next version — mirror the source
 
-**Design proposal · December 13, 2026.** Worklog should read the best available source for each statistic, reflect its corrections and tell the reader how current it is. Keep the menu bar and tray quick to open. Use the same definitions on the website, with full history available on demand.
+**Implementation plan · December 13, 2026.** Worklog should read the best available source for each statistic, reflect its corrections and tell the reader how current it is. Keep the menu bar and tray quick to open. Use the same definitions on the website, with full history available on demand.
 
 **First deliverable.** Make the account total and daily chart agree with Codex. A visitor should see the same lifetime figure as in the app, the last date Codex supplied and any more recent local activity separately. This requires no new database. The collector already reads daily account buckets into the latest account snapshot. The current website projection omits them.
+
+### Release plan and owners
+
+**Offline decision.** Keep Codex and GitHub credentials on enrolled computers. While both are off, serve the last verified publication and compute its age in the visitor’s browser. Do not create a scheduled task, run a public sign-in service or copy credentials to the host. A machine that comes back online refreshes its own sources. It cannot recover the other machine’s local observations.
+
+| Order | Owner | Deliverable and exit test |
+| --- | --- | --- |
+| 1 | Lead | Define the public projection and private pairing check. Prove that provider dates, measured zeroes and corrected counts survive and that identifiers and private Git details do not. |
+| 2A | Local collector subagent | Add optional thread index counters and origin metadata. Prove repeated reads, sleep, reset, conflict and precise minute precedence. Compact repeated allowance samples without rewriting the historical ledger. |
+| 2B | Website subagent | Apply account or local scope to charts, search, drill-downs, tables and CSV. Preserve the GTA banner, keyboard interaction and mobile layout. |
+| 2C | Publisher subagent | Transfer changes over existing SSH, merge by device under a lock and guard against old writers. Verify stale updates, unknown devices, privacy and rollback using temporary files. |
+| 3 | Lead | Connect collection events to publication and browser revalidation. Test offline age, resumed connectivity, matching and mismatched accounts, independent source failures and identical refreshes. |
+| 4 | Lead | Validate a disposable ledger, take private backups and update one Mac service. Verify one live listener, sanitized feeds, closed-day reconciliation and guarded frontend deployment. Test a real Windows installation separately when accessible. |
+
+The primary publisher pairs the account using a private comparison value outside the web root. A secondary may replace account data only for a verified match with a newer successful observation. Never add account copies together. An unpaired machine can still supply device activity. The public site receives no pairing information.
 
 ### Which source answers each question?
 
@@ -27,7 +42,7 @@ Retain a single source label beside the affected number. Put collection details 
 1. **Read on demand.** Reuse the one loopback service and existing read-only collectors. Check on launch, wake, reconnect, app open and manual refresh. Reuse an in-flight read, coalesce bursts of changes and respect source limits. Prefer source notifications when available. Let each source succeed or fail independently. Add no scheduled jobs or monitoring automations.
 2. **Publish changes.** On a successful change, send a compact, validated public update through the existing publisher. Replace corrected values by stable key. Reject older responses arriving late. Publish atomically, retain the last good version on failure and retry on reconnect. Update freshness metadata separately so a successful unchanged check need not resend all history. Keep authentication on the machine.
 3. **Refresh the whole page.** On page open and return to the tab, revalidate both feeds. Reuse the existing visible-page refresh to check for a changed version. The current gauge fetches the primary feed but only updates allowance. Apply a consistent version to the header, charts, history, tables and exports together. Keep filters, selected day, scroll position and keyboard focus. Fetch older detail by month as needed if measurement justifies splitting the feed.
-4. **Be explicit offline.** Show the source's last reported date, last successful check and per-device availability. A recent upload does not make an older source current. Under the current primary-publisher arrangement, the account series waits for the Mac even if Windows is online. When a computer sleeps, its local data stops advancing. The static site can still show the last publication. When both machines are offline there is no authenticated collector. Do not wake either machine, put credentials in the browser or introduce an always-on relay.
+4. **Be explicit offline.** Show the source's last reported date, last successful check and per-device availability. A recent upload does not make an older source current. Until a secondary publisher is upgraded and paired, only the Mac supplies account usage. When a computer sleeps, its local data stops advancing. The static site can still show the last publication. When both machines are offline there is no authenticated collector. Do not wake either machine, put credentials in the browser or introduce an always-on relay.
 
 ### What deserves a local copy?
 
@@ -46,7 +61,7 @@ For local tokens, test the optional thread index counter alongside existing evid
 3. **Verify local counters and refresh.** Compare index and session evidence on a disposable copy. Prove replay safety, reset handling and recovery after sleep. Check that a changed feed updates an already-open page without reloading or losing its filters. Keep the last valid data through a failed or out-of-order refresh. Test a real Windows session when available.
 4. **Measure before simplifying storage.** Compare database and index bytes, rows written by an unchanged sync, bytes transferred and time from a source change to a visible update. Compare every closed month, including project drill-downs, before and after rebuilding the cache. Keep the existing ledger and a tested rollback path. Treat any destructive cleanup as a separate decision.
 
-The lead owns the metric definitions, privacy review and integration. For implementation, split independent work across account projection and fixtures, local counter reconciliation, and dashboard refresh and export checks. Use the [handoff rules](#subagent-assignments). This plan makes no runtime, scheduling, publication or retention changes.
+The lead owns the metric definitions, privacy review and integration. For implementation, split independent work across account projection and fixtures, local counter reconciliation, and dashboard refresh and export checks. Use the [handoff rules](#subagent-assignments). Verify the deployed state in the release record before assuming either machine has been upgraded.
 
 ## Release record
 
