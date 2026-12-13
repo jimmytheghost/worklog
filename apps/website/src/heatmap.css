@@ -26,7 +26,8 @@
 .heatmap-month:last-of-type { justify-self: end; }
 .heatmap-weekday { grid-column: 1; text-align: left; }
 .heatmap .heatmap-day {
-  --capacity: min(16px, (100cqi - 38px) / var(--weeks) - 4px);
+  --cell-width: calc((100cqi - 38px) / var(--weeks));
+  --capacity: min(16px, var(--cell-width) - 4px);
   display: grid;
   place-items: center;
   width: 100%;
@@ -34,10 +35,14 @@
   position: relative;
   border-radius: 6px;
 }
+/* Grow active marks inside the fixed grid, leaving zero dots and focus rings unchanged. */
+.heatmap-day:not(.heatmap-zero) {
+  --diameter: min(var(--capacity) * 1.2, var(--cell-width) - 1px);
+}
 .heatmap-day::before, .heatmap-legend i {
   content: "";
   display: block;
-  width: max(3px, calc(var(--capacity, 14px) * var(--size)));
+  width: max(3px, calc(var(--diameter, var(--capacity, 14px)) * var(--size)));
   aspect-ratio: 1;
   background: color-mix(in srgb, var(--series) var(--tint), var(--low));
   border-radius: var(--round);
@@ -133,7 +138,7 @@
 }
 @media (max-width: 960px) {
   #heatmap-grid[data-range="365"] { grid-template-rows: 22px repeat(7, 17px); }
-  .heatmap .heatmap-day { --capacity: min(14px, (100cqi - 38px) / var(--weeks) - 2.5px); }
+  .heatmap .heatmap-day { --capacity: min(14px, var(--cell-width) - 2.5px); }
 }
 @media (max-width: 790px) {
   .heatmap-detail { grid-template-columns: minmax(0,1fr); gap: 6px; padding-block: 8px; }
@@ -153,7 +158,10 @@
   #heatmap-grid[data-range="365"] { min-width: calc(28px + var(--weeks) * 19px); grid-template-rows: 22px repeat(7, 21px); }
   #heatmap-grid[data-range="365"] .heatmap-weekday { position: sticky; left: 0; z-index: 1; background: var(--panel); height: 100%; line-height: 21px; }
   #heatmap-grid[data-range="365"]::after { content: ""; grid-area: 1 / 1; position: sticky; left: 0; height: 100%; background: var(--panel); }
-  .heatmap .heatmap-day { --capacity: min(16px, (100cqi - 28px) / var(--weeks) - 4px); }
+  .heatmap .heatmap-day {
+    --cell-width: calc((100cqi - 28px) / var(--weeks));
+    --capacity: min(16px, var(--cell-width) - 4px);
+  }
 
   .heatmap-meta { row-gap: 4px; }
   .heatmap-partial { margin-right: 0; }
