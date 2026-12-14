@@ -312,11 +312,15 @@ export function createWorkHistory(container, timeZone, projectLabel = name => na
       </button>
     </div>
     <div class="history-meta"><span id="history-zone"></span><span id="history-quality"></span></div>
-    <div class="history-groups"></div>
-    <button type="button" id="history-more" hidden></button>`;
+    <div class="history-groups" id="history-results"></div>
+    <div class="history-pagination">
+      <button type="button" id="history-more" aria-controls="history-results" hidden></button>
+      <button type="button" id="history-less" aria-controls="history-results" hidden>Show less</button>
+    </div>`;
   const $ = selector => container.querySelector(selector);
   const query = $("#history-query"), date = $("#history-day"), kinds = $("#history-kind");
-  const groups = $(".history-groups"), more = $("#history-more");
+  const groups = $(".history-groups"), more = $("#history-more"), less = $("#history-less");
+  less.append(icon("expand"));
   let rows = [], moments = [], days = new Map(), byDate = new Map();
   let source = "";
   let kind = "", shown = 0, entries = 0, total = 0;
@@ -342,7 +346,8 @@ export function createWorkHistory(container, timeZone, projectLabel = name => na
       shown++;
     }
     more.hidden = shown === moments.length;
-    more.textContent = "Show more · " + number.format(total - entries) + " remaining";
+    less.hidden = shown <= pageSize;
+    more.replaceChildren("Show more · " + number.format(total - entries) + " remaining", icon("expand"));
     $("#history-count").textContent = number.format(total) + (total === 1 ? " entry" : " entries");
     if (start && first) {
       first.tabIndex = -1;
@@ -411,6 +416,11 @@ export function createWorkHistory(container, timeZone, projectLabel = name => na
   groups.addEventListener("focusout", () => highlight(null));
 
   more.addEventListener("click", () => appendPage());
+  less.addEventListener("click", () => {
+    refresh();
+    container.focus({ preventScroll: true });
+    container.scrollIntoView({ block: "start" });
+  });
   query.addEventListener("input", () => refresh());
   kinds.addEventListener("click", event => {
     const button = event.target.closest("button");

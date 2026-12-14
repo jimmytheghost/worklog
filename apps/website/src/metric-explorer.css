@@ -3,7 +3,7 @@
 .explorer-heading, .explorer-toolbar, .explorer-viewbar, .explorer-inspector, .explorer-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .explorer-heading { padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .explorer-eyebrow { margin-bottom: 5px; color: var(--muted); font: .68rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .13em; }
-.metric-explorer h2 { font: 600 clamp(1.4rem, 3vw, 2rem)/1.2 var(--mono); letter-spacing: -.055em; color: var(--accent); }
+.metric-explorer h2 { font: 600 clamp(1.4rem, 3vw, 2rem)/1.2 system-ui, sans-serif; letter-spacing: -.055em; color: var(--accent); }
 .metric-explorer h2:focus { outline: none; }
 .metric-explorer button { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 34px; color: var(--muted); background: var(--inset); font: .74rem/1.3 var(--mono); }
 .metric-explorer button:hover { border-color: var(--accent); color: var(--text); }
@@ -20,7 +20,7 @@
 .explorer-stats > div { padding-left: 18px; border-left: 1px solid var(--line); min-width: 0; }
 .explorer-stats > div:first-child { border: 0; padding: 0; }
 .explorer-stats dt { color: var(--muted); font: .71rem/1.4 var(--mono); }
-.explorer-stats dd { margin-top: 5px; font: 600 clamp(1.15rem, 2.5vw, 1.8rem)/1.2 var(--mono); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.explorer-stats dd { margin-top: 5px; font: 600 clamp(1.15rem, 2.5vw, 1.8rem)/1.2 system-ui, sans-serif; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .explorer-stat-caption { display: block; color: var(--muted); font: .65rem/1.4 var(--mono); margin-top: 5px; }
 .explorer-viewbar { border-top: 1px solid var(--line); padding-top: 14px; }
 .explorer-options { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; font: .71rem/1.3 var(--mono); color: var(--muted); }

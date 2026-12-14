@@ -1,7 +1,7 @@
 import names from "./project-names.js?v=2";
 import { addProjectAI, projectStats } from "./ai-view.js?v=5";
 import { unassigned } from "./scope.js?v=2";
-import { gitDescription } from "./work-history.js?v=4";
+import { gitDescription } from "./work-history.js?v=5";
 import { svgNode } from "./metric-explorer.js?v=12";
 import { validDate } from "./date-ranges.js?v=4";
 

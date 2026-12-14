@@ -10,8 +10,8 @@ import { createHeatmap } from "./heatmap.js?v=2";
 import { createOverview } from "./overview.js?v=3";
 import { previousRange, activeDays } from "./comparison.js?v=1";
 import { dashboardScope, deviceName, unassigned } from "./scope.js?v=2";
-import { createWorkHistory } from "./work-history.js?v=4";
-import { createProjects, projectLabel } from "./projects.js?v=3";
+import { createWorkHistory } from "./work-history.js?v=5";
+import { createProjects, projectLabel } from "./projects.js?v=4";
 
 import { createMetricExplorer } from "./metric-explorer.js?v=12";
 
@@ -28,16 +28,43 @@ const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numer
 const rangeDateFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const activityLabels = { commits: "Commits", pushes: "Pushes", agents: "Agents", subagents: "Subagents" };
 
-function initializePalette() {
-  const switcher = document.querySelector(".palette-switcher");
-  if (!switcher) return;
+function initializeMenus() {
+  const sections = document.querySelector("#section-toggle");
+  const theme = document.querySelector("#theme-toggle");
+  const themes = document.querySelector("#themes");
+  let open;
+  function toggle(next) {
+    open?.setAttribute("aria-expanded", "false");
+    open = next;
+    open?.setAttribute("aria-expanded", "true");
+    themes.hidden = open !== theme;
+  }
+  for (const button of [sections, theme]) {
+    button.addEventListener("click", () => toggle(button === open ? null : button));
+  }
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && open) {
+      open.focus();
+      toggle(null);
+    }
+  });
+  for (const type of ["pointerdown", "focusin"]) {
+    document.addEventListener(type, event => {
+      if (open && !open.parentElement.contains(event.target)) toggle(null);
+    });
+  }
+  document.querySelector("#section-links").addEventListener("click", () => toggle(null));
+  matchMedia("(max-width: 66rem)").addEventListener("change", () => toggle(null));
 
-  const buttons = [...switcher.querySelectorAll("[data-palette-option]")];
+  const buttons = [...themes.querySelectorAll("[data-palette-option]")];
   const root = document.documentElement;
   const themeColor = document.querySelector('meta[name="theme-color"]');
   const storageKey = "worklog.palette";
   function selectPalette(name) {
     root.dataset.palette = name;
+    const label = buttons.find(button => button.dataset.paletteOption === name).textContent;
+    theme.querySelector("span").textContent = label;
+    theme.setAttribute("aria-label", "Color theme, " + label);
     buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.paletteOption === name)));
     themeColor.content = getComputedStyle(root).getPropertyValue("--canvas").trim();
   }
@@ -48,11 +75,13 @@ function initializePalette() {
   } catch {
     // Palette changes still work when browser storage is restricted.
   }
-  if (buttons.some((button) => button.dataset.paletteOption === saved)) selectPalette(saved);
+  selectPalette(buttons.some(button => button.dataset.paletteOption === saved) ? saved : "green");
   for (const button of buttons) {
     button.addEventListener("click", () => {
       const name = button.dataset.paletteOption;
       selectPalette(name);
+      theme.focus();
+      toggle(null);
       try {
         localStorage.setItem(storageKey, name);
       } catch {
@@ -60,7 +89,32 @@ function initializePalette() {
       }
     });
   }
-  switcher.hidden = false;
+  theme.parentElement.hidden = false;
+}
+
+function trackSection() {
+  const links = [...document.querySelectorAll("#section-links a")];
+  const panels = links.map(link => document.querySelector(link.hash).closest(".dashboard-panel"));
+  const bar = document.querySelector(".topbar");
+  let current, pending;
+  function update() {
+    pending = false;
+    const threshold = bar.offsetHeight + 48;
+    const last = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+    const index = last ? links.length - 1 : panels.findLastIndex(panel => panel.getBoundingClientRect().top <= threshold);
+    const link = links[Math.max(0, index)];
+    if (current === link) return;
+    current?.removeAttribute("aria-current");
+    link.setAttribute("aria-current", "location");
+    current = link;
+  }
+  function schedule() {
+    if (!pending) requestAnimationFrame(update);
+    pending = true;
+  }
+  window.addEventListener("scroll", schedule, { passive: true });
+  new ResizeObserver(schedule).observe(dashboard);
+  update();
 }
 
 function element(tag, text, className) {
@@ -277,7 +331,8 @@ async function showDashboard() {
     const staleReports = renderDataStatus(dataStatus, data.coverage, devices, data.timeZone, account);
     const syncLink = document.querySelector('.topbar a[href="#sync-title"]');
     if (syncLink) {
-      syncLink.textContent = staleReports ? "Data status · Stale" : "Data status";
+      syncLink.setAttribute("aria-label", staleReports ? "Data status · Stale" : "Data status");
+      syncLink.title = staleReports ? "Some reports are stale" : "";
       syncLink.classList.toggle("stale-link", staleReports);
     }
 
@@ -538,12 +593,13 @@ async function showDashboard() {
   }, available);
   status.hidden = true;
   document.querySelectorAll("[data-dashboard-link]").forEach((link) => { link.hidden = false; });
+  trackSection();
   if (location.hash && location.hash !== "#gta-story") {
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
 }
 
-initializePalette();
+initializeMenus();
 showDashboard().catch(() => {
   dashboard.hidden = true;
   status.textContent = "Work history is temporarily unavailable.";

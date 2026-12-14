@@ -7,15 +7,16 @@
 }
 
 .dashboard-panel {
-  --panel: color-mix(in srgb, var(--canvas) 38%, #0a1017);
+  --panel: var(--surface);
   --divider: #b6d2e01c;
-  --soft: #a0afbc;
+  --soft: var(--muted);
+  --tokens: #df99ff;
   --gutter: clamp(16px, 2.2vw, 32px);
   color: #f1f6f9;
   border: 1px solid #b6d2e02b;
   border-radius: 20px;
   background: var(--panel);
-  --panel-mono: "Roboto Mono", var(--mono);
+  --panel-mono: var(--mono);
   font: 450 .8125rem/1.4 var(--panel-mono);
   font-variant-numeric: tabular-nums;
   margin-bottom: 20px;
@@ -24,10 +25,14 @@
 .dashboard-panel [data-series="projects"] { --series: #ffc47d; }
 .dashboard-panel [data-series="commits"] { --series: #51d8ff; }
 .dashboard-panel [data-series="pushes"] { --series: #898eff; }
-.dashboard-panel [data-series="tokens"] { --series: #df99ff; }
+.dashboard-panel [data-series="tokens"] { --series: var(--tokens); }
 .dashboard-panel [data-series="agents"] { --series: #48e3bc; }
 .dashboard-panel [data-series="subagents"] { --series: #ff8e9c; }
-[data-palette="blue"] .dashboard-panel [data-series="commits"] { --series: #bbf990; }
+/* Keep the combined line distinct from each metric in every color theme. */
+[data-palette="blue"] .dashboard-panel [data-series="commits"],
+[data-palette="coral"] .dashboard-panel [data-series="subagents"],
+[data-palette="amber"] .dashboard-panel [data-series="projects"] { --series: #bcf776; }
+[data-palette="violet"] .dashboard-panel { --tokens: #bcf776; }
 [data-palette="grey"] .dashboard-panel { filter: grayscale(1); }
 .dashboard-panel button, .dashboard-panel select {
   appearance: none;

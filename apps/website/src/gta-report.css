@@ -1,10 +1,11 @@
+[data-palette="grey"] #gta-report { filter: grayscale(1); }
 #gta-report {
   --before: #65e7ee;
   --after: #ff80b3;
   --dim: #bdb4cf;
-  margin: 0 0 18px;
+  margin: 0 0 20px;
   border: 1px solid #513254;
-  border-radius: 6px;
+  border-radius: 18px;
   color: #fff6fb;
   background: #141223;
   scroll-margin-top: 12px;
@@ -15,9 +16,9 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 2px 24px;
-  min-height: 58px;
+  min-height: 64px;
   padding: 10px 50px 10px 20px;
-  border-radius: 5px;
+  border-radius: 17px;
   background: linear-gradient(90deg, #251735 25%, transparent 74%), url("./sunset.svg?v=1") right center / auto 100% no-repeat, #251735;
   list-style: none;
 }
@@ -26,11 +27,11 @@
   content: "";
   position: absolute;
   right: 20px;
-  top: calc(50% - 9px);
-  width: 11px;
-  height: 11px;
-  border-right: 3px solid;
-  border-bottom: 3px solid;
+  top: calc(50% - 7px);
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
   transform: rotate(45deg);
   filter: drop-shadow(0 2px 2px #201024);
 }
@@ -145,8 +146,6 @@
   .gta-legend { justify-content: start; gap: 20px; }
 }
 @media (max-width: 640px) {
-  .topbar nav { flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
-
   #gta-report summary { flex-direction: column; align-items: start; padding: 10px 14px; background-size: 100% 100%, auto 100%; background-position: center, right -46px center; }
   #gta-report[open] summary { padding: 16px 14px 76px;
     background-image: linear-gradient(transparent calc(100% - 86px), #251735 calc(100% - 86px), transparent calc(100% - 50px)), url("./sunset.svg?v=1");
@@ -162,10 +161,6 @@
   .gta-axis { font-size: .7rem; gap: 4px; }
   #gta-peak { font-size: .74rem; }
   #gta-periods { font-size: .74rem; }
-}
-@media (max-width: 520px) {
-  .topbar nav::before { content: ""; order: 1; flex-basis: 100%; }
-  .topbar nav a[href="#sync-title"], .topbar nav a:last-child { order: 2; }
 }
 @media (max-width: 360px) {
   #gta-periods, #gta-peak, .gta-tools { font-size: .69rem; }

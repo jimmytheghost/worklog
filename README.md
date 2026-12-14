@@ -132,7 +132,7 @@ Choose a project or recording device in Overview. The Codex device filter change
 
 **Allowance history** shows remaining percentages, window durations, reset times and observation times from successful primary account readings. Use the slider to inspect a sample. Breaks indicate gaps or resets. This history begins with the first saved sample on December 12, 2026. It stays independent of project and device filters. The current gauge hides expired windows and reports at least 35 minutes old.
 
-The header squares switch between green, neon blue and grey palettes. The browser remembers the selection. Each palette uses five heatmap tones and hatching for unavailable days.
+**Dashboard preview.** Open the color swatch in the header to choose Lime, Neon blue, Violet, Coral, Amber or Mono. The browser remembers your choice when local storage is available. In Work history, **Show less** returns to the first 24 rows and keeps your filters.
 
 **Public data.** The published feeds include repository names and commit subjects, including those from private repositories, and aggregate Codex counts. GitHub applies repository access rules when visitors follow a commit link. [Live Worklog](https://www.jimmyweber.com/worklog/) · [Website operations and Mac mini setup](WEBSITE-HANDOFF.md)
 

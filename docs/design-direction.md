@@ -28,18 +28,18 @@ The local history API provides a complete archive by month. The public site offe
 
 ### 3. Public website
 
-The fixed daily heatmap and period chart sit side by side on wide screens and stack on narrow screens. Date controls scroll within their charts, and weekday labels stay visible while the heatmap scrolls. Search and expandable project rows expose the merged history with direct GitHub commit links. The top navigation links to History and Sync status. The status table labels each device's source timestamps with Current, Stale, or Unavailable.
+The dashboard preview uses a sticky header with section links and a compact menu on narrow screens. Overview combines the selected series in one chart. The full-width heatmap has its own date range. Work history keeps the current filters when you expand or collapse the list. Data status shows each device’s collection times and source health.
 
-The public site uses a monospace masthead and dark surfaces. The top-left home link uses the same skull artwork as Tipoff's home link. Three labelled square buttons select green, neon blue, or grey and show the active palette with a check mark. The home mark follows the accent and appears white in the grey palette. Green is the default. [Public Worklog](https://www.jimmyweber.com/worklog/)
+Use system sans for headings and large numbers, with Roboto Mono for labels and timestamps. Keep the skull home link and Worklog mark in the selected accent. The theme menu previews Lime (default), Neon blue, Violet, Coral, Amber and Mono. If a metric would share the overall line’s accent, give that metric a distinct color across the dashboard.
 
-The summary range picker includes Today, calendar presets, months, and custom dates. Today displays the actual shared 24-hour report boundaries. Metric totals open the rounded, curved explorer with range/grouping controls, chart/table views, and CSV export; collapse returns to the overview. The activity chart has persistent canvas-colored scrollbar buttons and thumb with accent arrows/grip and a checkerboard track. The heatmap retains ordinary scrolling. [Published behavior and checks](../WEBSITE-HANDOFF.md)
+[Published behavior and checks](../WEBSITE-HANDOFF.md)
 
 ## Visual language
 
 - Near-black canvas with subtle graphite surfaces and separators.
 - White primary text and quiet gray secondary labels.
 - On Windows, selected range and heatmap-mode buttons use dark text on mint. Button labels inherit their control's foreground so a global text style cannot override selected-state contrast.
-- Native heatmaps use grayscale intensity. The website uses five tones from the selected palette.
+- Native heatmaps use grayscale intensity. The dashboard preview uses the active metric color and scales each mark by usage.
 - Cyan/teal reserved for the Worklog identity and commit/action confirmation.
 - Blue reserved for observed push events.
 - Rounded native controls and panels, but no floating-card collage or heavy shadows.
@@ -58,7 +58,7 @@ Color is never the only carrier of meaning. Icons, labels, selection shapes, and
 - Both mode uses the sum for cell intensity. Selected-day details keep the commit and push counts separate.
 - On macOS and the public website, Agents and Subagents use daily counts of their respective session types. Selecting a date shows all four values.
 - The heatmap is independent of the main range picker.
-- The four-metric heatmaps distinguish zero, unavailable, and selected cells. macOS uses a dashed border for unavailable cells and an em dash in the detail. The website uses a dark solid tone for zero and four progressively brighter tones for positive values, relative to the highest day for the selected metric. It hatches unavailable cells and labels them in the selected-day detail.
+- The four-metric heatmaps distinguish zero, unavailable, and selected cells. macOS uses a dashed border for unavailable cells and an em dash in the detail. The dashboard preview uses a dark dot for zero and a hollow circle for unavailable days. Positive values grow brighter and larger, reaching a rounded square at peak usage.
 
 ## Range control
 
