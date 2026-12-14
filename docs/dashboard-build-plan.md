@@ -107,6 +107,10 @@ The lead owns the metric definitions, privacy review and integration. For implem
 
 ### Evidence and cost
 
+The [December 13 Mac audit](mac-storage-audit.md) completed the storage baseline. All closed months and project details matched after rebuilding from retained evidence. Recollecting current files alone lost 1,997,523 observed tokens and changed project rows on six dates. Keep the ledger. The next performance candidate is sharing duplicate daily calculations inside one report. The private prototype reduced median generation from 323.1 to 204.3 ms. No runtime change shipped.
+
+#### December 12 measurements
+
 A disposable Mac replay found the earliest token observations on July 28 and the first matched project on August 30. Roughly 14% of observed tokens matched one confirmed public project. The remainder stays visible in **Unattributed**. Missing session files limit coverage. Project rankings describe only the matched share. Historical account percentages cannot be reconstructed. The first live allowance observation was at 10:37 PM Denver time on December 12.
 
 On the same frozen feeds, the HTML, CSS and JavaScript grew from 174,845 to 226,653 uncompressed bytes. In five local desktop browser runs the median time to visible totals rose from 129 to 153 ms. Switching between All and 30 days with layout took about 13 ms per change, up from 3 ms. These are local measurements.

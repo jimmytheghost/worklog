@@ -10,6 +10,8 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Next session priority
 
+The [Mac storage audit](mac-storage-audit.md) found that September 2 depends on two saved checkpoints. Preserve the ledger and existing project associations. The first performance change to consider is sharing the full-range agent and token calculations within one public report. Verify new observations appear on the next request and compare every closed month and project detail. The audit ran on copies and made no runtime changes.
+
 The [MacBook Pro recovery](macos-token-recovery.md#verified-outcome) shipped December 13 in two passes. The installed service runs `6cb3eb1` with migration 0005. After recovering verified readings and removing copies, the 120 closed Denver activity dates through December 12 total 9,039,480,584 observed tokens. Of those dates, 82 are complete for represented sessions and 38 remain partial. The existing publisher delivered both refreshes automatically.
 
 Preserve original checkpoints and correction records. Three child sessions have mismatched file positions. Six earlier archives still lack usable evidence. Review the [rules for accepting readings](data-contract.md#daily-observed-token-evidence) before revisiting them. The Mac account’s WorklogBackups folder contains both December 13 backups. The mac-corrections backup includes the previous service, migrations, SQLite copies and a daily comparison.
