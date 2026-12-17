@@ -58,6 +58,12 @@
   letter-spacing: -.9cqw;
   color: var(--rose);
 }
+#story-change.story-quality {
+  max-width: 37cqw;
+  font: 800 4.4cqw/1.15 system-ui;
+  letter-spacing: -.12cqw;
+  text-wrap: balance;
+}
 .story-result div { font-weight: 800; font-size: 4.25cqw; letter-spacing: -.14cqw; }
 #story-measure { display: block; margin-top: .5cqw; color: var(--muted); font: 600 2.85cqw/1.2 system-ui; letter-spacing: 0; }
 .story-plot {

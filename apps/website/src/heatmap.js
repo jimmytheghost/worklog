@@ -110,7 +110,7 @@ export function createHeatmap(root, onDay) {
   const phone = matchMedia("(max-width: 640px)");
   let source, days, buttons, selected, explicitRange = false;
   range.value = phone.matches ? "90" : "365";
-  const tokenTitle = () => source.account ? "Account tokens" : "Observed tokens";
+  const tokenTitle = () => source.account ? "Account tokens" : "Local tokens";
 
   const controls = Object.entries(metrics).map(([key, name]) => {
     const control = element("button", name);
@@ -206,7 +206,9 @@ export function createHeatmap(root, onDay) {
     days = calendar.days;
     grid.style.setProperty("--weeks", weeks);
     grid.dataset.range = range.value;
-    find(".heatmap-dates").textContent = rangeDate.format(utc(days[0].date)) + " – " + rangeDate.format(utc(source.today));
+    find(".heatmap-dates").textContent = [
+      "Independent range", rangeDate.formatRange(utc(days[0].date), utc(source.today)), source.filters,
+    ].filter(Boolean).join(" · ");
     const labels = ["Mon", "", "Wed", "", "Fri", "", "Sun"].map((name, i) => {
       const label = element("span", name, "heatmap-weekday");
       label.style.gridRow = i + 2;

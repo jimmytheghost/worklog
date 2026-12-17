@@ -88,11 +88,12 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
 
   let account = null;
   const accountMode = () => metric === "tokens" && range !== "today" && account;
-  const metricLabel = () => accountMode() ? "Account tokens" : metricDefinitions[metric].label;
+  const tokenLabel = () => account && range !== "today" ? "Account tokens" : "Local tokens";
+  const metricLabel = () => metric === "tokens" ? tokenLabel() : metricDefinitions[metric].label;
 
   function refreshCards() {
     for (const button of metrics.querySelectorAll("[data-explorer-metric]")) {
-      button.setAttribute("aria-expanded", String(open && button.dataset.explorerMetric === metric));
+      button.setAttribute("aria-expanded", String(open));
     }
   }
   function animate(target) {
@@ -105,8 +106,9 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     charts.hidden = false;
     refreshCards();
     animate(charts);
-    const target = metrics.querySelector(`[data-explorer-metric="${metric}"]`) ?? opener;
+    const target = opener?.isConnected ? opener : metrics.querySelector("[data-explorer-metric]");
     target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest" });
   }
   let legacyTokens = !days.some((day) => Object.hasOwn(day, "tokensKnowledge"));
   function bounds(expandLegacy = true) {
@@ -230,7 +232,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     const monthlyOnly = legacyTokens && metric === "tokens" && !isToday;
     groupControl.disabled = monthlyOnly || windowTokens;
     groupControl.value = windowTokens ? "day" : monthlyOnly ? "month" : group;
-    metricControl.querySelector('[value="tokens"]').textContent = range !== "today" && account ? "Account tokens" : "Observed tokens";
+    metricControl.querySelector('[value="tokens"]').textContent = tokenLabel();
     metricControl.value = metric;
     for (const button of panel.querySelectorAll("[data-range]")) button.setAttribute("aria-pressed", String(button.dataset.range === range));
     $(".explorer-custom").hidden = range !== "custom";

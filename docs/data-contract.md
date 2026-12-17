@@ -295,7 +295,7 @@ Additional controls:
 - Hash workspace identifiers where the literal local path is unnecessary. Public exports omit local paths.
 - Exports clearly state whether they contain private repository names, identities, or local paths.
 
-The website feeds include repository names, commit subjects, exact Git event timestamps, and GitHub commit links, including rows for private repositories. They include daily and monthly activity and aggregate Codex usage. The publisher hashes repository and identified push IDs for public deduplication. Codex session identifiers and account identifiers stay local. The primary publisher may add the optional `usageRemaining` projection described below; other account facts remain local. GitHub controls access when visitors follow commit links.
+The website feeds include daily and monthly activity, Git timestamps and aggregate Codex usage. Only public GitHub projects can include original names, commit subjects and commit links. Private Git events use opaque project labels and generic descriptions. The dashboard may display a separately approved public alias without changing the feed identity. The publisher hashes repository and identified push IDs for deduplication. Codex session and account identifiers stay local. The primary feed can also include the allowlisted account token totals, usage remaining and allowance history.
 
 ## GitHub, local Codex, and account usage
 

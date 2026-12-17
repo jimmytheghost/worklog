@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { selectRange } from "../src/date-ranges.js";
-import { buildOverviewSeries, overviewSelection } from "../src/overview-series.js";
+import { buildOverviewSeries, overviewInterval, overviewSelection } from "../src/overview-series.js";
 
 const start = "2026-11-01", end = "2026-11-02";
 const month = { month: "2026-11", projects: [{ name: "Alpha", activity: [
@@ -98,4 +98,29 @@ test("rolling 24h uses exact window totals once, even when the interval spans tw
   assert.deepEqual(values(series.tokens), [51]);
   assert.equal(series.overall[0].partial, true);
   assert.equal(series.overall[0].stale, true);
+});
+
+test("monthly local tokens never force a standalone Git trend to use month buckets", () => {
+  const bounds = { start, end };
+  const legacy = days.map(({tokens, tokensKnowledge, ...day}) => day);
+  const selected = selectRange([{...month, tokens: 900}], legacy, bounds, end);
+  const visible = new Set(["commits", "tokens"]);
+  assert.deepEqual(overviewInterval(selected, bounds, visible, "day"), {group: "month", locked: true});
+  visible.delete("tokens");
+  const interval = overviewInterval(selected, bounds, visible, "day");
+  assert.deepEqual(interval, {group: "day", locked: false});
+  const series = buildOverviewSeries(selected, bounds, interval.group);
+  assert.deepEqual(values(series.commits), [1, 2]);
+  assert.deepEqual(values(series.tokens), [null, null]);
+  visible.add("tokens");
+  assert.deepEqual(overviewInterval(selected, bounds, visible, "week"), {group: "month", locked: true});
+  assert.deepEqual(overviewInterval(selectRange([month], days, bounds, end), bounds, visible, "week"),
+    {group: "week", locked: false});
+});
+
+test("a single calendar day and a rolling window have one interval", () => {
+  for (const bounds of [{ start, end: start }, { start, end, mode: "today" }]) {
+    assert.deepEqual(overviewInterval({tokens: 4}, bounds, new Set(["tokens"]), "month"),
+      {group: "day", locked: true});
+  }
 });

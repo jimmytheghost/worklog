@@ -273,3 +273,9 @@
   .history-metrics { display: flex; flex-direction: column; }
   .history-metrics b { display: inline; }
 }
+
+#history-zone { overflow-wrap: anywhere; }
+@media (max-width: 790px) {
+  #history-clear { width: 42px; }
+  .history-meta, .history-metrics, .history-line .history-badge { font-size: .74rem; }
+}

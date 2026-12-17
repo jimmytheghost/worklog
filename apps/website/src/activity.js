@@ -1,19 +1,20 @@
 import { watchFeeds } from "./feed-refresh.js?v=1";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
-import { renderAI } from "./ai-view.js?v=5";
-import { renderDevices, renderDataStatus, staleAfterMinutes } from "./device-view.js?v=6";
-import { initializeGtaReport } from "./gta-report.js?v=7";
+import { renderAI } from "./ai-view.js?v=6";
+import { renderDevices, renderDataStatus, staleAfterMinutes } from "./device-view.js?v=7";
+import { initializeGtaReport } from "./gta-report.js?v=8";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
-import { selectToday } from "./today-range.js?v=3";
+import { gitCoverage, gitDayQuality } from "./github-history.js?v=4";
+import { selectToday } from "./today-range.js?v=4";
 import { resolveRange, selectRange } from "./date-ranges.js?v=4";
-import { createHeatmap } from "./heatmap.js?v=2";
-import { createOverview } from "./overview.js?v=3";
+import { createHeatmap } from "./heatmap.js?v=3";
+import { createOverview } from "./overview.js?v=4";
 import { previousRange, activeDays } from "./comparison.js?v=1";
-import { dashboardScope, deviceName, unassigned } from "./scope.js?v=2";
-import { createWorkHistory } from "./work-history.js?v=5";
-import { createProjects, projectLabel } from "./projects.js?v=4";
+import { dashboardScope, deviceName, unassigned } from "./scope.js?v=3";
+import { createWorkHistory } from "./work-history.js?v=6";
+import { createProjects, projectLabel } from "./projects.js?v=5";
 
-import { createMetricExplorer } from "./metric-explorer.js?v=12";
+import { createMetricExplorer } from "./metric-explorer.js?v=13";
 
 const status = document.querySelector("#status");
 const dashboard = document.querySelector("#dashboard");
@@ -23,6 +24,7 @@ const period = document.querySelector("#period");
 const projectsContainer = document.querySelector("#projects");
 const metrics = document.querySelector("#metrics");
 const number = new Intl.NumberFormat("en-US");
+const monthDayYear = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const rangeDateFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -124,7 +126,7 @@ function element(tag, text, className) {
   return node;
 }
 
-function initializeUsageRemaining(report, timeZone) {
+function initializeUsageRemaining(report, timeZone, ageAllowance) {
   const container = document.querySelector("#usage-remaining");
   if (!container) return;
   const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -156,7 +158,12 @@ function initializeUsageRemaining(report, timeZone) {
     container.append(checked);
   }
   render();
-  setInterval(render, 60_000); // Expire old reports and passed resets even on an idle page.
+  function tick() {
+    render();
+    ageAllowance();
+  }
+  setInterval(tick, 60_000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
   return next => {
     report = next;
     render();
@@ -202,8 +209,8 @@ function makeMonthlySeries(month, agentCoverage, through, tokenDays) {
         ...(tokenDays.get(date) ?? { tokens: null, tokensKnowledge: "unknown" }),
         partialMetrics: tokenDays.get(date)?.tokensKnowledge === "partial" ? ["tokens"] : [],
       }),
-      commits: through.commits && date <= through.commits ? 0 : null,
-      pushes: through.pushes && date <= through.pushes ? 0 : null,
+      commits: date <= through.commits?.through ? 0 : null,
+      pushes: date <= through.pushes?.through ? 0 : null,
       agents: dates.get(date)?.agents ?? (hasAgents ? 0 : null),
       subagents: dates.get(date)?.subagents ?? (hasAgents ? 0 : null),
     });
@@ -254,7 +261,8 @@ async function showDashboard() {
   }
   let { devices, available } = await loadDevices(data.timeZone);
   let account, calendarToday, full, monthsWithActivity, through, localDays, fullDays, scope, allDays, earliest, todayView;
-  const updateUsage = initializeUsageRemaining(data.usageRemaining, data.timeZone);
+  let ageAllowance;
+  const updateUsage = initializeUsageRemaining(data.usageRemaining, data.timeZone, () => ageAllowance?.());
   const projectFilter = document.querySelector("#project-filter");
   const deviceFilter = document.querySelector("#device-filter");
   const historyView = createWorkHistory(document.querySelector("#work-history"), data.timeZone, projectLabel);
@@ -285,12 +293,13 @@ async function showDashboard() {
     const result = scope.months.flatMap(month =>
       makeMonthlySeries(month, project ? [] : coverage, through, scope.tokenDays));
     for (const day of result) {
-      const partial = new Set(day.partialMetrics);
       if (project === unassigned) day.commits = day.pushes = null;
-      if (day.pushes != null) { partial.add("pushes"); partial.add("projects"); }
+      const git = gitDayQuality(day, through);
+      const partial = new Set([...(day.partialMetrics ?? []), ...git.partial]);
+      day.staleMetrics = [...git.stale];
       const stale = coverage.some(c => c.stale && (!c.to || c.to <= day.date));
       if (stale) {
-        day.staleMetrics = ["agents", "subagents", "tokens"];
+        day.staleMetrics.push("agents", "subagents", "tokens");
         if (day.tokens != null) day.tokensKnowledge = "partial";
       }
       if (project || stale || coverage.some(c => !c.from || c.from > day.date || c.to < day.date)) {
@@ -320,8 +329,7 @@ async function showDashboard() {
     const latest = newest([data.generatedAt, account?.checked, commitsAt, pushesAt, ...devices.flatMap(([, device]) => [device.syncedAt, device.generatedAt])]);
     through = {
       today: calendarToday,
-      commits: dateInZone(commitsAt, data.timeZone),
-      pushes: dateInZone(pushesAt, data.timeZone),
+      ...gitCoverage([data.coverage, ...deviceGit], data.timeZone, Date.now(), staleAfterMinutes),
     };
     const updateDate = element("time", updateFormat.format(new Date(latest)));
     updateDate.dateTime = latest;
@@ -352,11 +360,7 @@ async function showDashboard() {
     period.replaceChildren(new Option("Month", ""), ...monthList.map(month => new Option(monthLabel(month), month)));
     earliest = monthList.at(-1) + "-01";
     for (const input of [startInput, endInput]) { input.min = earliest; input.max = calendarToday; }
-    todayView = selectToday(monthsWithActivity, data, devices, data.timeZone);
-    if (!available || !devices.some(([id]) => id === "windows-pc")) {
-      todayView.partialMetrics = [...new Set([...todayView.partialMetrics, "agents", "subagents", "tokens"])];
-      if (todayView.tokens !== null) todayView.tokensKnowledge = "partial";
-    }
+    todayView = selectToday(monthsWithActivity, data, devices, data.timeZone, { expectedDevices: ["windows-pc"], available });
     todayView.tokenDescription = todayView.dailyCounters ? "Tokens count observed usage during this window."
       : "Legacy tokens cover sessions started during this window.";
     todayView.stale = Date.now() - Date.parse(todayView.bounds.endAt) > staleAfterMinutes * 60_000;
@@ -368,7 +372,11 @@ async function showDashboard() {
     const project = projectFilter.value, device = deviceFilter.value;
     scope = project || device ? dashboardScope(data, devices, device, project) : full;
     allDays = scope === full ? fullDays : buildDays(scope, project);
-    heatmap.refresh({ days: allDays, today: calendarToday, earliest, timeZone: data.timeZone, account: scope === full && account, focusDay });
+    heatmap.refresh({
+      days: allDays, today: calendarToday, earliest, timeZone: data.timeZone,
+      account: scope === full && account, focusDay,
+      filters: [projectLabel(project), device && deviceName(device) + " Codex"].filter(Boolean).join(" · "),
+    });
   }
   loadSnapshot();
   changeScope();
@@ -390,8 +398,7 @@ async function showDashboard() {
   }
   readRange(new URLSearchParams(location.search));
   function openDay(date) {
-    if (date < bounds.start || date > bounds.end || selection === "24h") applyPeriod("custom", date, date);
-    historyView.openDate(date);
+    if (date >= earliest && date <= calendarToday) historyView.openDate(date);
   }
   const overview = createOverview(metrics);
   const explorer = createMetricExplorer({
@@ -399,7 +406,7 @@ async function showDashboard() {
     onDay: openDay, onRange: applyPeriod,
     charts: activity,
   });
-  let currentSelection;
+  let currentSelection, historyOptions;
   function renderPeriod(refresh = false) {
     const isToday = selection === "24h";
     const limited = scope !== full;
@@ -428,9 +435,15 @@ async function showDashboard() {
     const stale = scope.sources.filter(s => !s.syncedAt || Date.now()-Date.parse(s.syncedAt) >= staleAfterMinutes*60000);
     // Project observations stay local, including their own quality and freshness.
     const projectDays = official ? selectRange([], localDays, bounds, calendarToday) : selected;
+    const missingAttribution = scope.sources.some(source => {
+      const months = source.months.filter(m => m.month >= bounds.start.slice(0, 7) && m.month <= bounds.end.slice(0, 7));
+      return !months.length || months.some(m => !Array.isArray(m.projectDays));
+    });
+    const aiPartial = missingAttribution ? ["tokens", "agents", "subagents"] : projectDays.partialMetrics;
+    const aiStale = [...new Set(projectDays.days.flatMap(day => day.staleMetrics ?? []))];
     for (const p of projects) {
-      p.aiPartial = projectDays.partialMetrics.includes("tokens") || scope.sources.some(s => !s.months.some(m => m.projectDays));
-      p.aiStale = projectDays.days.some(day => day.staleMetrics?.length);
+      p.aiPartialMetrics = aiPartial;
+      p.aiStaleMetrics = aiStale;
     }
     const captions = [label];
     if (isToday) captions.push(selected.reason || todayView.tokenDescription);
@@ -443,6 +456,8 @@ async function showDashboard() {
     }
     caption.textContent = captions.join(" · ");
     if (!isToday) {
+      const staleGit = ["commits", "pushes"].filter(key => selected.days.some(day => day.staleMetrics?.includes(key)));
+      if (staleGit.length) caption.append(element("span", "GitHub " + staleGit.join(" and ") + " stale", "overview-stale"));
       for (const source of stale) {
         const state = source.syncedAt ? "stale" : "unavailable";
         caption.append(element("span", deviceName(source.id) + " " + state, "overview-stale"));
@@ -453,7 +468,7 @@ async function showDashboard() {
       provenance.replaceChildren();
       if (official) {
         provenance.append(element("strong", "Codex account"), official.last
-          ? " · Reported through " + dayLabel(official.last) : " · Daily usage unavailable");
+          ? " · Reported through " + dayLabel(official.last).replace(" ", "\u00a0") : " · Daily usage unavailable");
         const recent = recentObservations(localDays, official, bounds);
         if (recent) {
           const dates = recent.start === recent.end ? dayLabel(recent.start) : dayLabel(recent.start) + " – " + dayLabel(recent.end);
@@ -481,10 +496,20 @@ async function showDashboard() {
     explorer.refresh(bounds, { months:scope.months, days:allDays, today:limited ? null : todayView,
       selection, latestDate:calendarToday, scopeLabel, account:limited ? null : account, refresh });
     currentSelection = selected;
-    historyView.render(selected, refresh);
-    renderAI(document.querySelector("#ai-usage"), {
+    const periodLabel = isToday ? todayView.label : monthDayYear.formatRange(new Date(bounds.start), new Date(bounds.end));
+    const filters = limited ? scopeLabel : "";
+    historyOptions = {
+      period: periodLabel, filters, earliest, latest: calendarToday,
+      selectDay: date => inRange({ start: date, end: date }),
+    };
+    historyView.render(selected, historyOptions, refresh);
+    ageAllowance = renderAI(document.querySelector("#ai-usage"), {
       usageHistory: data.usageHistory, bounds, timeZone: data.timeZone, refresh,
+      periodLabel: periodLabel + (limited ? " · Account-wide" : ""),
     });
+    const projectInfo = [periodLabel, filters, !isToday && "Local Codex observations"];
+    if (selected.days.some(day => day.staleMetrics?.includes("projects"))) projectInfo.push("Stale GitHub report");
+    document.querySelector("#project-scope").textContent = projectInfo.filter(Boolean).join(" · ");
     renderDevices(document.querySelector("#devices"), {
       sources:full.sources, bounds, project:projectFilter.value, displayProject:projectLabel(projectFilter.value), timeZone:data.timeZone, rolling:isToday, refresh,
       device:deviceFilter.value, onSelect(id) { deviceFilter.value = id; applyScope(); },
@@ -494,8 +519,10 @@ async function showDashboard() {
   function applyPeriod(next, start, end) {
     try {
       const nextBounds = resolveSelection(next, start, end);
+      const changedRange = selection !== next || bounds.start !== nextBounds.start || bounds.end !== nextBounds.end;
       selection = next; bounds = nextBounds; error.textContent = "";
       const url = new URL(location.href);
+      if (changedRange) url.searchParams.delete("day");
       for (const key of ["month", "range", "start", "end"]) url.searchParams.delete(key);
       if (selection === "custom") {
         url.searchParams.set("start", bounds.start); url.searchParams.set("end", bounds.end);
@@ -535,7 +562,7 @@ async function showDashboard() {
   let activeQuery = location.search;
   window.addEventListener("popstate", () => {
     if (activeQuery === location.search) {
-      historyView.render(currentSelection);
+      historyView.render(currentSelection, historyOptions);
       return;
     }
     activeQuery = location.search;

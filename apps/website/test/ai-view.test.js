@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allowanceScale, allowanceSeries, projectStats } from "../src/ai-view.js";
+import { allowanceLabels, allowanceScale, allowanceSeries, projectStats } from "../src/ai-view.js";
 
 const range = { start: "2026-12-01", end: "2026-12-04" };
 const zone = "America/Denver";
@@ -18,12 +18,35 @@ test("project AI totals keep each recording device's contribution and avoid turn
   const known = { localDate: "2026-12-01", agents: 1, subagents: 2, tokens: 120, tokensKnowledge: "complete" };
   const second = { ...known, agents: 0, subagents: 3, tokens: 50 };
   assert.deepEqual(projectStats({ aiDays: [known, second] }),
-    { tokens: 170, agents: 1, subagents: 5, partial: false, stale: false });
+    { tokens: 170, agents: 1, subagents: 5, partialMetrics: [], staleMetrics: [] });
   const unknown = { ...second, tokens: null, tokensKnowledge: "unknown" };
-  assert.deepEqual(projectStats({ aiDays: [known, unknown], aiStale: true }),
-    { tokens: 120, agents: 1, subagents: 5, partial: true, stale: true });
+  assert.deepEqual(projectStats({ aiDays: [known, unknown], aiStaleMetrics: ["agents"] }),
+    { tokens: 120, agents: 1, subagents: 5, partialMetrics: ["tokens"], staleMetrics: ["agents"] });
   assert.equal(projectStats({ aiDays: [unknown] }).tokens, null);
   assert.equal(projectStats({ aiDays: [] }), null);
+});
+
+test("project quality belongs to the measured counter, including a measured zero", () => {
+  const row = { agents: 1, subagents: 0, tokens: 150, tokensKnowledge: "complete" };
+  assert.deepEqual(projectStats({
+    aiDays: [row], aiPartialMetrics: ["agents", "subagents", "pushes"], aiStaleMetrics: ["commits"],
+  }), { agents: 1, subagents: 0, tokens: 150, partialMetrics: ["agents", "subagents"], staleMetrics: [] });
+  assert.deepEqual(projectStats({ aiDays: [{ ...row, tokensKnowledge: "partial", staleMetrics: ["tokens"] }] }),
+    { agents: 1, subagents: 0, tokens: 150, partialMetrics: ["tokens"], staleMetrics: ["tokens"] });
+  assert.deepEqual(projectStats({ aiDays: [{ ...row, agents: null }], aiPartialMetrics: ["agents"] }).partialMetrics, []);
+});
+
+test("a static allowance becomes historical on reset or after 35 minutes without a feed change", () => {
+  const time = Date.parse("2026-12-01T07:15:00Z");
+  const reset = time + 6 * 60_000;
+  const point = { time, reset };
+  assert.deepEqual(allowanceLabels(point, true, reset - 1), { caption: "remaining", reset: "Resets" });
+  assert.deepEqual(allowanceLabels(point, true, reset), { caption: "at reading", reset: "Reset" });
+  assert.equal(allowanceLabels(point, false, time).caption, "at reading");
+  assert.equal(allowanceLabels(point, true, time - 1).caption, "at reading");
+  const weekly = { time, reset: time + 10080 * 60_000 };
+  assert.equal(allowanceLabels(weekly, true, time + 35 * 60_000 - 1).caption, "remaining");
+  assert.deepEqual(allowanceLabels(weekly, true, time + 35 * 60_000), { caption: "at reading", reset: "Resets" });
 });
 
 const hourly = { durationMinutes: 60, remainingPercent: 90, resetsAt: "2026-12-01T08:00:00Z" };

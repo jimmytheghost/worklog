@@ -80,6 +80,37 @@ test("legacy, missing and stale devices do not gain invented daily tokens or age
   });
 });
 
+test("a legacy device retains a monthly subtotal without allocating it to dates or projects", () => {
+  const { primary, secondary } = dashboardFeeds({ legacy: true });
+  const [, windows] = deviceSources(primary, Object.entries(secondary.devices));
+  const month = { ...options, bounds: { start: "2026-11-01", end: "2026-11-30" } };
+  const total = deviceTotals(windows, month);
+  assert.equal(total.tokens, 50);
+  assert.equal(total.monthlyOnly, true);
+  assert.equal(total.measuredDays, 0);
+  assert.equal(total.tokensPartial, true);
+  assert.ok(deviceSeries(windows, month, "tokens").every(p => p.value === null));
+  assert.equal(deviceTotals(windows, { ...month, project: unassigned }).tokens, null);
+  assert.equal(deviceTotals(windows, { ...month, bounds: { ...month.bounds, end: "2026-11-29" } }).tokens, null);
+  assert.equal(deviceTotals(windows, { ...month, bounds: { ...month.bounds, start: "2026-11-02" } }).tokens, null);
+  const long = { ...month, bounds: { ...month.bounds, start: "2024-01-01" } };
+  assert.deepEqual(deviceSeries(windows, long, "tokens").at(-1), { ...month.bounds, value: 50, partial: true });
+  windows.months[0].tokens = 0;
+  assert.equal(deviceTotals(windows, month).tokens, 0);
+  windows.months[0].tokensKnowledge = "unknown";
+  assert.equal(deviceTotals(windows, month).tokens, null);
+});
+
+test("current legacy month runs through today and never adds to a daily report", () => {
+  const { primary, secondary } = dashboardFeeds({ legacy: true });
+  const [, windows] = deviceSources(primary, Object.entries(secondary.devices));
+  const now = Date.parse("2026-11-19T12:00:00Z");
+  const current = { ...options, now, bounds: { start: "2026-11-01", end: "2026-11-19" } };
+  assert.equal(deviceTotals(windows, current).tokens, 50);
+  windows.months[0].tokenDays = [{ localDate: "2026-11-16", tokens: 7, tokensKnowledge: "complete" }];
+  assert.equal(deviceTotals(windows, current).tokens, 7);
+});
+
 test("project-specific and unattributed counts reconcile per device with no invented allocation", () => {
   const {primary} = dashboardFeeds();
   const [mac] = deviceSources(primary, []);

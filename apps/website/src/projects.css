@@ -133,7 +133,8 @@
   .project-panel .panel-segments { grid-column: 3 / -1; justify-self: end; }
   .project-panel .project-search { grid-column: 1 / 4; width: 100%; }
   .project-panel .project-search input { width: 100%; }
-  .project-search input, .project-panel .project-sort select { min-height: 44px; }
+  .project-search input, .project-panel .project-sort select, .project-panel .panel-segments button { min-height: 44px; }
+  .project-unassigned summary { padding-block: 12px; }
   .project-unassigned { margin-left: 0; }
 }
 @media (max-width: 760px) {
@@ -145,7 +146,7 @@
   .project-plot { grid-area: 2 / 1 / 3 / -1; height: 36px; }
   .project-plot.project-volume { height: 6px; margin-top: 5px; }
   .project summary > svg { grid-area: 1 / 4; }
-  .project-unit { position: static; clip-path: none; width: auto; height: auto; display: block; font-size: .65rem; color: var(--soft); }
+  .project-unit { position: static; clip-path: none; width: auto; height: auto; display: block; font-size: .72rem; color: var(--soft); }
   .project-unit::before { width: 5px; height: 5px; margin-right: 4px; }
   .project-value b { font-size: 1rem; }
   .project-id strong { font-size: .97rem; }
@@ -159,20 +160,22 @@
 @media (max-width: 500px) {
   .project-panel .dashboard-heading { display: flex; gap: 8px; margin-bottom: 12px; }
   .project-panel .panel-segments { grid-column: 1 / -1; width: 100%; margin: 0; }
-  .project-panel .panel-segments button { flex: 1; min-height: 36px; }
+  .project-panel .panel-segments button { flex: 1; }
   .project-panel .project-search { flex: 1 1 90px; }
-  .project-panel .project-sort { flex: 0 0 142px; }
-  .project-panel .project-sort select { width: 100%; padding-left: 9px; font-size: .7rem; }
+  .project-panel .project-sort { flex: 0 0 150px; }
+  .project-panel .project-sort select { width: 100%; padding-left: 9px; font-size: .77rem; }
   .project-panel .project-sort svg { display: none; }
-  .project-panel .project-search input { font-size: .7rem; min-width: 0; }
+  .project-panel .project-search input { font-size: 1rem; min-width: 0; }
+  .project-panel .project-search input::placeholder { font-size: .77rem; }
   .project-layout { gap: 5px 8px; }
-  .project-owner { font-size: .63rem; }
 }
 
+@media (min-width: 371px) and (max-width: 404px) {
+  .project-panel .project-search svg { display: none; }
+  .project-panel .project-search input { padding-left: 9px; }
+}
 @media (max-width: 370px) {
   .project-panel .project-search, .project-panel .project-sort { flex: 1 1 100%; }
   .project-layout { gap: 5px; }
   .project-id strong { font-size: .86rem; }
-  .project-owner { font-size: .6rem; }
-  .project-unit { font-size: .59rem; }
 }

@@ -185,3 +185,11 @@
   .day-links { flex-wrap: wrap; }
   .heatmap-meta { column-gap: 4px; font-size: .66rem; }
 }
+
+.heatmap-dates { overflow-wrap: anywhere; text-wrap: balance; }
+@media (max-width: 790px) {
+  .heatmap-meta, .week-recap, #view-day { font-size: .74rem; }
+  .day-controls button, .week-recap summary, #view-day { min-height: 44px; }
+  .day-controls button { min-width: 40px; }
+  .day-header { flex-wrap: wrap; }
+}

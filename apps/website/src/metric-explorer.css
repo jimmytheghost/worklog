@@ -81,6 +81,8 @@
   .explorer-ranges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
   .explorer-stats dt, .explorer-options, .explorer-inspector { font-size: .875rem; }
   .explorer-svg { min-height: 220px; }
+  .explorer-toolbar select, .explorer-custom input { min-height: 44px; }
+  .explorer-stat-caption, .explorer-inspect-quality, .explorer-foot { font-size: .75rem; }
   .explorer-options { gap: 12px; }
   .explorer-options label { min-height: 44px; }
   .explorer-stepper button { min-width: 44px; }

@@ -1,8 +1,8 @@
 import names from "./project-names.js?v=2";
-import { addProjectAI, projectStats } from "./ai-view.js?v=5";
-import { unassigned } from "./scope.js?v=2";
-import { gitDescription } from "./work-history.js?v=5";
-import { svgNode } from "./metric-explorer.js?v=12";
+import { addProjectAI, projectStats } from "./ai-view.js?v=6";
+import { unassigned } from "./scope.js?v=3";
+import { gitDescription } from "./work-history.js?v=6";
+import { svgNode } from "./metric-explorer.js?v=13";
 import { validDate } from "./date-ranges.js?v=4";
 
 const privateProject = /^Private project ([0-9a-f]{12})$/;
@@ -186,8 +186,8 @@ function projectRow(entry, bounds, metric, partial, maxTotal, previouslyOpen) {
   summary.append(title, timeline(project, bounds, maxTotal, partial));
   for (const key of ["commits", "pushes"]) summary.append(stat(key, project[key], partial.includes(key)));
   if (metric) {
-    const amount = stat(metric, stats?.[metric], stats?.partial);
-    if (stats?.stale) amount.append(node("small", "ai-flags", "Stale"));
+    const amount = stat(metric, stats?.[metric], stats?.partialMetrics.includes(metric));
+    if (stats?.staleMetrics.includes(metric)) amount.append(node("small", "ai-flags", "Stale"));
     summary.append(amount);
   } else {
     const when = node("time", "project-last", recent ? dateLabel.format(Date.parse(recent)) : "Unavailable");
@@ -268,7 +268,7 @@ export function createProjects(panel) {
     show.setAttribute("aria-expanded", String(expanded));
     const keepUnassigned = keepOpen && note.querySelector("details[open]");
     note.replaceChildren();
-    if (partial.includes("pushes") || partial.includes("commits") || metric && matches.some(row => row.stats?.partial)) {
+    if (partial.includes("pushes") || partial.includes("commits") || metric && matches.some(row => row.stats?.partialMetrics.includes(metric))) {
       note.append(node("span", "", "* Partial totals"));
     }
     if (anonymous && visibility === "all" && (!query || unassigned.toLowerCase().includes(query))) {

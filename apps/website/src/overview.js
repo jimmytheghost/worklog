@@ -1,7 +1,7 @@
 import { compareMetric } from "./comparison.js?v=1";
-import { curvePath, svgNode } from "./metric-explorer.js?v=12";
+import { curvePath, svgNode } from "./metric-explorer.js?v=13";
 import { metricDefinitions } from "./metric-series.js?v=6";
-import { buildOverviewSeries, metricKeys, overviewSelection, peak } from "./overview-series.js?v=2";
+import { buildOverviewSeries, metricKeys, overviewInterval, overviewSelection, peak } from "./overview-series.js?v=3";
 
 const keys = ["overall", ...metricKeys];
 const full = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
@@ -71,7 +71,9 @@ function trace(svg, coords, key, bottom, primary) {
 
 export function createOverview(root) {
   root.innerHTML = `
-    <div class="overview-metrics" role="group" aria-label="Visible activity lines"></div>
+    <div class="overview-metrics" role="group" aria-label="Activity totals and chart lines">
+      <div class="overview-active"><span>Active Git days</span><strong id="active-days"></strong></div>
+    </div>
     <div id="overview-panel">
       <div class="overview-tools">
         <div class="overview-selection" role="group" aria-label="Select chart lines">
@@ -79,6 +81,7 @@ export function createOverview(root) {
           <span aria-hidden="true">/</span>
           <button type="button" aria-label="Deselect all lines" data-lines="none">None</button>
         </div>
+        <button type="button" id="overview-overall" data-series="overall" aria-controls="overview-panel" class="overview-label">Overall index</button>
         <span id="overview-unit"></span>
         <button type="button" class="overview-info" aria-label="How to read the chart" aria-expanded="false" aria-controls="overview-help">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></svg>
@@ -90,9 +93,9 @@ export function createOverview(root) {
         <button type="button" class="overview-bars" aria-pressed="false" aria-label="Bar chart" title="Bar chart" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-6m5 6V6m6 13V9m5 10V3" stroke-width="3"/></svg>
         </button>
-        <button type="button" class="overview-explore" aria-controls="metric-explorer" aria-expanded="false" hidden>Explore <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></button>
+        <button type="button" class="overview-explore" aria-controls="metric-explorer" aria-expanded="false">Explore <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></button>
       </div>
-      <p id="overview-help" hidden>Toggle metrics above to compare lines. When comparing lines, 100 represents each metric’s own peak in the selected range. Overall averages all available metrics, including hidden ones. A measured zero counts as zero. Missing values leave gaps and drop out of the average. Hollow dots mark partial values. A dash means unavailable. Pushes include branch creation and deletion. Leave one metric on for counts, a table and CSV.</p>
+      <p id="overview-help" hidden>Active Git days count dates with a commit or push. Toggle metrics above to compare lines. When comparing lines, 100 represents each metric’s own peak in the selected range. The overall index averages all available metrics, including hidden ones. A measured zero counts as zero. Missing values leave gaps and drop out of the average. Hollow dots mark partial values. A dash means unavailable. Pushes include branch creation and deletion. Leave one metric on for counts. Open Explore to choose a metric, view a table or export CSV.</p>
       <div class="overview-plot">
         <svg class="overview-svg" tabindex="0" role="group" aria-describedby="overview-instructions"></svg>
         <p class="overview-empty" role="status" hidden></p>
@@ -113,33 +116,39 @@ export function createOverview(root) {
   const tip = find(".overview-tip");
   const enabled = new Set(keys);
   let selection, series, range, coordinates, cursor, position = 0, pinned = false;
-  let top, bottom;
+  let top, bottom, preferredGroup;
   const label = key => {
-    if (key === "overall") return "Overall";
-    if (key === "tokens" && range.headline.label !== "Observed") return "Account tokens";
+    if (key === "overall") return "Overall index";
+    if (key === "tokens") return range.headline.label === "Observed" ? "Local tokens" : "Account tokens";
     return metricDefinitions[key].label;
   };
-  const toggles = keys.map((key, index) => {
+  const toggles = metricKeys.map((key, index) => {
     const button = element("button", "");
     button.type = "button";
     button.id = "overview-" + key;
     button.dataset.series = key;
     button.setAttribute("aria-controls", panel.id);
     button.addEventListener("click", () => {
-      if (enabled.has(key)) enabled.delete(key);
-      else enabled.add(key);
-      updateSelection();
+      toggleLine(key);
     });
     button.addEventListener("keydown", event => {
-      const i = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: keys.length - 1 }[event.key];
+      const i = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: metricKeys.length - 1 }[event.key];
       if (i === undefined) return;
       event.preventDefault();
-      const next = (i + keys.length) % keys.length;
+      const next = (i + metricKeys.length) % metricKeys.length;
       toggles[next].focus();
     });
     metrics.append(button);
     return button;
   });
+
+  const overall = find("#overview-overall");
+  overall.addEventListener("click", () => toggleLine("overall"));
+  function toggleLine(key) {
+    if (enabled.has(key)) enabled.delete(key);
+    else enabled.add(key);
+    updateSelection();
+  }
 
   for (const button of root.querySelectorAll("[data-lines]")) {
     button.addEventListener("click", () => {
@@ -152,33 +161,35 @@ export function createOverview(root) {
   function refresh({ selected, bounds, comparison, active, projectCount, headline, preservePoint }) {
     const inspected = preservePoint && pinned ? series.overall[position].date : null;
     const rolling = bounds.mode === "today";
-    const monthlyOnly = !rolling && !selected.dailyTokens && selected.tokens != null;
-    const wasLocked = group.disabled;
-    group.disabled = monthlyOnly || rolling || bounds.start === bounds.end;
-    if (monthlyOnly) group.value = "month";
-    else if (rolling || bounds.start === bounds.end) group.value = "day";
-    else if (range?.bounds.start !== bounds.start || range?.bounds.end !== bounds.end || wasLocked) {
+    if (range?.bounds.start !== bounds.start || range?.bounds.end !== bounds.end) {
       const maxWeeklyDays = root.clientWidth < 540 ? 180 : 540;
-      group.value = selected.days.length > maxWeeklyDays ? "month" : selected.days.length > 60 ? "week" : "day";
+      preferredGroup = selected.days.length > maxWeeklyDays ? "month" : selected.days.length > 60 ? "week" : "day";
     }
     group.parentElement.hidden = rolling || bounds.start === bounds.end;
     range = { selected, bounds, headline };
-    const totals = { ...selected.totals, projects: projectCount, tokens: headline.value, overall: active };
+    const activeDays = find("#active-days");
+    activeDays.textContent = short(active);
+    if (active == null) activeDays.setAttribute("aria-label", "Unavailable");
+    else activeDays.removeAttribute("aria-label");
+    if (active != null && selected.partialMetrics.some(key => key === "commits" || key === "pushes")) {
+      activeDays.append(element("sup", "*"));
+    }
+    const totals = { ...selected.totals, projects: projectCount, tokens: headline.value };
     toggles.forEach((button, i) => {
-      const key = keys[i], value = totals[key];
+      const key = metricKeys[i], value = totals[key];
       const partial = value != null && (key === "tokens" ? headline.partial : selected.partialMetrics.includes(key));
       const amount = element("strong", short(value));
-      if (key === "overall") {
-        amount.id = "active-days";
-        amount.append(element("small", value === 1 ? "Git day" : "Git days"));
-      }
       if (partial) amount.append(element("sup", "*"));
       const total = value == null ? "Unavailable" : (partial ? "Partial · " : "") + full.format(value);
-      button.title = key === "overall" ? total + (value === 1 ? " active Git day" : " active Git days") : total;
-      const title = key === "tokens" ? headline.label + " tokens" : label(key);
+      button.title = total;
+      const title = label(key);
       button.replaceChildren(element("span", title, "overview-label"), amount);
       let description = title + ", " + button.title;
-      if (comparison && key !== "overall") {
+      if (key === "tokens" && headline.label === "Lifetime") {
+        button.append(element("small", "Lifetime", "overview-change"));
+        description += ", lifetime";
+      }
+      if (comparison) {
         const prior = comparison.values[key];
         const change = compareMetric(value, prior, { partial: partial || comparison.partial.includes(key) || (key === "tokens" && headline.stale), open: comparison.open });
         button.append(element("small", change, "overview-change"));
@@ -188,7 +199,7 @@ export function createOverview(root) {
       button.setAttribute("aria-label", description);
     });
     find("#overview-quality").hidden = !metrics.querySelector("sup");
-    regroup();
+    updateSelection(true);
     if (inspected && empty.hidden) {
       const index = series.overall.findIndex(point => point.date === inspected);
       if (index >= 0) {
@@ -198,28 +209,25 @@ export function createOverview(root) {
     }
   }
 
-  function regroup() {
-    series = buildOverviewSeries(range.selected, range.bounds, group.value);
-    position = series.overall.length - 1;
-    updateSelection();
-  }
-
-  function updateSelection() {
+  function updateSelection(refresh = false) {
+    const { group: next, locked } = overviewInterval(range.selected, range.bounds, enabled, preferredGroup);
+    group.disabled = locked;
+    if (refresh || group.value !== next) {
+      group.value = next;
+      series = buildOverviewSeries(range.selected, range.bounds, next);
+      position = series.overall.length - 1;
+    }
     selection = overviewSelection(series, enabled);
     const key = selection.singleMetric;
-    toggles.forEach((button, i) => button.setAttribute("aria-pressed", String(enabled.has(keys[i]))));
+    overall.setAttribute("aria-pressed", String(enabled.has("overall")));
+    toggles.forEach((button, i) => button.setAttribute("aria-pressed", String(enabled.has(metricKeys[i]))));
     panel.dataset.series = key ?? "overall";
     find("#overview-unit").textContent = key ? label(key) : "Relative activity";
     bars.hidden = !key || series.overall.length === 1;
-    explore.hidden = !key;
-    if (!key) delete explore.dataset.explorerMetric;
-    else {
-      explore.dataset.explorerMetric = key;
-      explore.dataset.explorerGroup = group.value;
-      explore.setAttribute("aria-label", "Explore " + label(key).toLowerCase() + " and export CSV");
-    }
-    explore.setAttribute("aria-expanded", String(!document.querySelector("#metric-explorer")?.hidden &&
-      document.querySelector(".explorer-metric")?.value === key));
+    explore.dataset.explorerMetric = key ?? "commits";
+    explore.dataset.explorerGroup = group.value;
+    explore.setAttribute("aria-label", "Explore " + (key ? label(key).toLowerCase() : "metrics") + " and export CSV");
+    explore.setAttribute("aria-expanded", String(document.querySelector("#metric-explorer")?.hidden === false));
     draw();
   }
 
@@ -239,7 +247,9 @@ export function createOverview(root) {
     const columns = singleMetric && (single || bars.getAttribute("aria-pressed") === "true");
     empty.hidden = !missing && !(single && !singleMetric);
     empty.textContent = !visible.length ? "Choose metrics above to plot activity."
-      : missing ? "No observations for this selection" : "Select a longer range or choose one metric to view counts.";
+      : missing ? "No observations for this selection."
+      : group.value !== "day" && !group.disabled ? "Choose a shorter interval to see trends."
+      : "Choose a longer range to see trends.";
     svg.toggleAttribute("hidden", !empty.hidden);
     bars.disabled = !empty.hidden;
     svg.replaceChildren();
@@ -308,7 +318,7 @@ export function createOverview(root) {
       const row = element("div", "");
       row.dataset.series = key;
       const amount = p.value == null ? "Unavailable" : full.format(p.value) + (p.partial ? "*" : "");
-      row.append(element("span", key === "tokens" ? "Tokens" : label(key), "overview-label"), element("b", amount));
+      row.append(element("span", label(key), "overview-label"), element("b", amount));
       tip.append(row);
       messages.push(label(key) + " " + amount + (p.partial ? " partial" : "") + (p.stale ? " stale" : ""));
     }
@@ -350,7 +360,10 @@ export function createOverview(root) {
       inspect(index);
     }
   });
-  group.addEventListener("change", regroup);
+  group.addEventListener("change", () => {
+    preferredGroup = group.value;
+    updateSelection(true);
+  });
   info.addEventListener("click", () => {
     help.hidden = !help.hidden;
     info.setAttribute("aria-expanded", String(!help.hidden));

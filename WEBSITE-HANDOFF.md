@@ -87,7 +87,7 @@ For Windows, update both the service and activity publisher in the retained runt
 
 ## Build and publish
 
-1. Run `pnpm --filter @agent-dashboard/website build`. Publish only `index.html`, `styles.css`, `activity.js`, `week-recap.js`, `plot-scrollbar.js`, `date-ranges.js`, `today-range.js`, `github-history.js`, `heatmap-metrics.js`, `metric-explorer.js`, `metric-series.js`, `metric-explorer.css`, `jimmyweber-skull.svg`, and `preview.png` from `apps/website/dist` to the site's `/worklog/` directory.
+1. Run `pnpm --filter @agent-dashboard/website build`. For an authorized release, use the explicit static file list in [publish-site.py](apps/website/publish-site.py). Keep draft labels, local snapshots and feeds out of the release.
 2. Run the local Worklog service and allow its GitHub and Codex syncs to finish. The loopback endpoint `GET /api/website` produces the public data feed.
 3. The primary publisher runs `python3 apps/website/publish-activity.py SSH_ALIAS ABSOLUTE_WEB_DIRECTORY`. An additional device passes `--device DEVICE-SLUG`. The static frontend reads `activity.json` and `codex-devices.json` alongside `index.html`.
 
@@ -101,15 +101,15 @@ pnpm --filter @agent-dashboard/website preview
 
 Open [Worklog on localhost](http://127.0.0.1:4177/worklog/). The preview builds the public frontend, serves it on loopback, and fetches both published feeds from JimmyWeber.com on demand. A visible preview tab checks for new reports every minute and reloads when either feed changes. For offline testing, serve the built files under `/worklog/` with schema-version-1 fixture feeds alongside them. Keep fixtures outside the static release file list.
 
-The data export carries repository names, commit subjects, and GitHub commit links, including activity from private repositories, and aggregate counts. GitHub handles repository access when visitors follow a commit link. The export excludes Codex session identifiers and account identifiers, commit bodies, and credentials. The primary publisher adds only the optional allowlisted usage-remaining windows documented above. Keep the export, database, and SSH config out of Git. The host serves static files and Worklog's collectors run locally.
+The feeds include public repository names, public commit subjects and links, aggregate counts and event times. Private repositories use opaque labels with generic events and no commit links. The [approved alias list](apps/website/src/project-names.js) ships as public JavaScript. Keep draft names, local exports, databases and SSH configuration out of Git. See [the data contract](docs/data-contract.md) for account projections and privacy boundaries.
 
 ## Date range picker
 
-The summary header offers Today, 7 days, 30 days, All, recorded months and inclusive custom dates. Preserve links with `range`, `start`/`end` or `month`. The heatmap stays fixed on the trailing 90 calendar dates. The detailed explorer also offers Last 24 hours.
+The summary header offers Today, 7 days, 30 days, All, recorded months and inclusive custom dates. Preserve links with `range`, `start`/`end` or `month`. In the redesign preview, the heatmap has an independent 90 or 365 day window. A `day` parameter selects one calendar day in Work history while preserving the dashboard range. The detailed explorer also offers Last 24 hours.
 
 ## Metric explorer
 
-Each activity total opens an animated line-chart explorer with rounded controls and smooth curves through the observed points. Curves stay within adjacent values and break at unavailable intervals. The explorer appears in place of the heatmap and bar chart. Collapse or Escape restores the mounted overview and returns focus to the selected metric. The explorer follows the selected summary date range when that period changes; otherwise it starts with all recorded history grouped by month.
+In the redesign preview, **Explore** opens below the heatmap for the selected range. A single visible metric opens directly. Otherwise the explorer starts with commits. Choose another metric from the dropdown. Collapse or Escape returns focus to **Explore**. Curves break at unavailable intervals.
 
 Controls include a rolling 30-day preset, 3/6/12-calendar-month presets, all history, custom dates, daily/weekly/monthly grouping, chart/table views, area fill, points, and aggregate CSV download. The 30D preset includes the latest reported date and the previous 29 calendar days; longer month presets include the latest recorded month through its latest published day. Hover/touch, click-to-pin, arrow keys, and previous/next buttons inspect intervals. Range stats show observed total, average per observed interval, peak, and coverage. Project totals count distinct repositories across the range. Missing intervals remain gaps, observed zero stays zero, and intervals mixing known and unavailable days are partial. Push and Codex observations retain the existing feed coverage limits and Sync status.
 

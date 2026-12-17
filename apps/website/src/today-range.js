@@ -41,7 +41,7 @@ function windowsFor(source) {
 }
 
 /** Select one shared half-open 24-hour interval; never infer instants from date-only rows. */
-export function selectToday(monthsMerged, primaryFeed, devices = [], timeZone = "UTC") {
+export function selectToday(monthsMerged, primaryFeed, devices = [], timeZone = "UTC", { expectedDevices = [], available = true } = {}) {
   const formatter = dateFormatter(timeZone);
   const sources = [{ id: "primary", feed: primaryFeed ?? {}, git: primaryFeed?.coverage ?? {}, months: primaryFeed?.months ?? [] },
     ...devices.map(([id, feed]) => ({ id, feed, git: feed.git ?? {}, months: feed.git?.months ?? [] }))];
@@ -71,14 +71,17 @@ export function selectToday(monthsMerged, primaryFeed, devices = [], timeZone = 
     reason: eligible.length ? "No shared last-24-hours reporting window is available." : "Last-24-hours reports are unavailable.",
   };
   const missingDevices = sources.filter((source) => !eligible.includes(source)).map(({ id }) => id);
+  for (const id of expectedDevices) {
+    if (!sources.some(source => source.id === id)) missingDevices.push(id);
+  }
   const partial = new Set();
-  if (missingDevices.length) ["agents", "subagents", "tokens"].forEach((key) => partial.add(key));
+  if (!available || missingDevices.length) ["agents", "subagents", "tokens"].forEach((key) => partial.add(key));
   const chosen = eligible.map((source) => ({ ...source, window: source.windows.get(selected) }));
   const hasDailyCounters = ({ feed }) => feed.months?.some((month) => Array.isArray(month.tokenDays));
   const dailyCounters = sources.some(hasDailyCounters);
   const tokenSources = dailyCounters ? chosen.filter(hasDailyCounters) : chosen;
   const tokens = sumKnown(tokenSources.map(({ window }) => ["complete", "partial"].includes(window.tokensKnowledge) ? window.tokens : null));
-  const tokensKnowledge = tokens === null ? "unknown" : missingDevices.length || tokenSources.length !== chosen.length || tokenSources.some(({ window }) => !count(window.tokens) || window.tokensKnowledge !== "complete") ? "partial" : "complete";
+  const tokensKnowledge = tokens === null ? "unknown" : !available || missingDevices.length || tokenSources.length !== chosen.length || tokenSources.some(({ window }) => !count(window.tokens) || window.tokensKnowledge !== "complete") ? "partial" : "complete";
   if (tokensKnowledge !== "complete") partial.add("tokens");
   const totals = {};
   for (const key of ["agents", "subagents"]) {

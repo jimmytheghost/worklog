@@ -7,6 +7,15 @@ export function peak(points) {
   return points.reduce((max, point) => Math.max(max, point.value ?? 0), 0);
 }
 
+// A monthly token source limits only views that include that line.
+export function overviewInterval(selected, bounds, enabled, preferred) {
+  if (bounds.mode === "today" || bounds.start === bounds.end) return { group: "day", locked: true };
+  if (!selected.dailyTokens && selected.tokens != null && enabled.has("tokens")) {
+    return { group: "month", locked: true };
+  }
+  return { group: preferred, locked: false };
+}
+
 export function buildOverviewSeries(selected, bounds, group) {
   const series = {};
   for (const key of metricKeys) {

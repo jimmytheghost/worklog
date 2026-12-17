@@ -1,5 +1,5 @@
 import { validDate } from "./date-ranges.js?v=4";
-import { svgNode } from "./metric-explorer.js?v=12";
+import { svgNode } from "./metric-explorer.js?v=13";
 
 const pageSize = 24;
 const number = new Intl.NumberFormat("en-US");
@@ -17,7 +17,7 @@ export function gitDescription(event) {
     default: return event.subject || "Push observed";
   }
 }
-const measures = [["tokens", "Tokens"], ["agents", "Agents"], ["subagents", "Subagents"]];
+const measures = [["tokens", "Local tokens"], ["agents", "Agents"], ["subagents", "Subagents"]];
 const measured = value => Number.isSafeInteger(value) && value >= 0;
 
 function dailyMeasures(day) {
@@ -29,9 +29,13 @@ function dailyMeasures(day) {
   });
 }
 
+function staleCodex(day) {
+  return measures.some(([key]) => day.staleMetrics?.includes(key));
+}
+
 function dailySummary(day) {
   const counts = dailyMeasures(day).map(({ description, value }) => description + " " + value);
-  if (day.staleMetrics?.length) counts.push("Stale report");
+  if (staleCodex(day)) counts.push("Stale report");
   return counts.join(" · ");
 }
 
@@ -236,7 +240,7 @@ function dailyMetrics(day) {
     item.append(node("span", "", description), " ", node("b", "", value));
     list.append(item);
   }
-  if (day.staleMetrics?.length) list.append(node("span", "history-stale", "Stale report"));
+  if (staleCodex(day)) list.append(node("span", "history-stale", "Stale report"));
   return list;
 }
 
@@ -322,7 +326,7 @@ export function createWorkHistory(container, timeZone, projectLabel = name => na
   const groups = $(".history-groups"), more = $("#history-more"), less = $("#history-less");
   less.append(icon("expand"));
   let rows = [], moments = [], days = new Map(), byDate = new Map();
-  let source = "";
+  let source = "", range, historyOptions;
   let kind = "", shown = 0, entries = 0, total = 0;
 
   function appendPage(limit = pageSize) {
@@ -370,9 +374,13 @@ export function createWorkHistory(container, timeZone, projectLabel = name => na
     for (const button of kinds.children) button.setAttribute("aria-pressed", String(kind === button.dataset.kind));
     $("#history-clear").disabled = !(kind || date.value || query.value);
     const partial = matches.some(row => row.project && days.get(row.date)?.partialMetrics?.includes(series[row.kind]));
-    $("#history-zone").textContent = timeZone + (kind === "codex"
-      ? " · " + source + " · Daily active sessions" : " · 15 min intervals");
-    $("#history-quality").textContent = partial ? "* Partial counts" : "";
+    const period = date.value ? dateLabel.format(new Date(date.value)) : historyOptions.period;
+    $("#history-zone").textContent = [period, historyOptions.filters, timeZone,
+      kind === "codex" ? source + " · Daily active sessions" : "15 min intervals"].filter(Boolean).join(" · ");
+    const gitKeys = kind ? [series[kind]] : ["commits", "pushes"];
+    const staleGit = [...days.values()].some(day => gitKeys.some(key => day.staleMetrics?.includes(key)));
+    $("#history-quality").textContent = [partial && "* Partial counts", kind !== "codex" && staleGit && "Stale GitHub report"]
+      .filter(Boolean).join(" · ");
     const expanded = new Map();
     if (keepPage) {
       for (const details of groups.querySelectorAll("details[open], details:focus-within")) {
@@ -394,10 +402,19 @@ export function createWorkHistory(container, timeZone, projectLabel = name => na
     }
   }
 
-  function resetFilters(day) {
+  // A day link inspects a calendar date without rewriting the dashboard's
+  // range. Clearing the date restores that range, including a rolling window.
+  function showDate(day, keepPage = false) {
     date.value = day;
+    const scope = day ? historyOptions.selectDay(day) : range;
+    source = scope.days.some(d => d.tokenSource === "account") ? "Codex account dates" : "Local token observations";
+    rows = historyRows(scope).map(row => row.project ? { ...row, project: projectLabel(row.project), id: row.project } : row);
+    days = new Map(scope.days.map(d => [d.date, d]));
+    refresh(keepPage);
+  }
+  function resetFilters(day) {
     query.value = kind = "";
-    refresh();
+    showDate(day);
   }
 
   // Link a quarter-hour in the day overview to every visible event in that interval.
@@ -431,7 +448,7 @@ export function createWorkHistory(container, timeZone, projectLabel = name => na
   date.addEventListener("change", () => {
     if (!date.reportValidity()) return;
     history.replaceState(history.state, "", historyUrl(location.href, date.value));
-    refresh();
+    showDate(date.value);
   });
   $("#history-clear").addEventListener("click", () => {
     history.replaceState(history.state, "", historyUrl(location.href, ""));
@@ -440,16 +457,15 @@ export function createWorkHistory(container, timeZone, projectLabel = name => na
     if (focused) query.focus({ preventScroll: true });
   });
   return {
-    render(scope, keepPage = false) {
-      source = scope.days.some(day => day.tokenSource === "account") ? "Codex account dates" : "Local token observations";
-      rows = historyRows(scope).map(row => row.project ? { ...row, project: projectLabel(row.project), id: row.project } : row);
-      days = new Map(scope.days.map(day => [day.date, day]));
-      date.min = scope.days[0]?.date ?? "";
-      date.max = scope.days.at(-1)?.date ?? "";
+    render(scope, options, keepPage = false) {
+      range = scope;
+      historyOptions = options;
+      date.min = options.earliest;
+      date.max = options.latest;
       const day = new URL(location.href).searchParams.get("day");
-      date.value = validDate(day) && day >= date.min && day <= date.max ? day : "";
-      if (day && !date.value) history.replaceState(history.state, "", historyUrl(location.href, ""));
-      refresh(keepPage);
+      const valid = validDate(day) && day >= date.min && day <= date.max;
+      if (day && !valid) history.replaceState(history.state, "", historyUrl(location.href, ""));
+      showDate(valid ? day : "", keepPage);
     },
     openDate(day) {
       if (!validDate(day)) return;

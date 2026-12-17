@@ -87,3 +87,34 @@ export function mergeGitHubHistory(sources) {
   }
   return byMonth;
 }
+
+// GitHub observations are shared. Use the last successful check across devices
+// for each metric. A check early on a date cannot close that reporting day.
+export function gitCoverage(reports, timeZone, now, staleMinutes) {
+  const date = new Intl.DateTimeFormat("sv-SE", { timeZone });
+  return Object.fromEntries(["commits", "pushes"].map(key => {
+    const instants = reports.map(report => Date.parse(report?.[key + "At"]))
+      .filter(at => Number.isFinite(at) && at <= now);
+    if (!instants.length) return [key, null];
+    const at = Math.max(...instants);
+    return [key, { through: date.format(at), stale: now - at >= staleMinutes * 60_000 }];
+  }));
+}
+
+export function gitDayQuality(day, coverage) {
+  const partial = new Set(), stale = new Set();
+  for (const key of ["commits", "pushes"]) {
+    const check = coverage[key];
+    if (check?.stale && day.date >= check.through) {
+      stale.add(key);
+      stale.add("projects");
+    }
+    // Push history is a lower bound. Preserve observed events even when
+    // coverage is absent, stale or stops before the end of a closed day.
+    if (day[key] != null && (key === "pushes" || !check || day.date >= check.through)) {
+      partial.add(key);
+      partial.add("projects");
+    }
+  }
+  return { partial, stale };
+}

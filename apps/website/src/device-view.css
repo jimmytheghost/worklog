@@ -157,7 +157,8 @@
   .device-bars { height: 70px; }
   .device-bars .device-cursor::after { height: 76px; }
   .device-tip { left: clamp(126px, var(--position), 100% - 126px); }
-  .device-identity .device-toggle { min-height: 36px; }
+  .device-identity .device-toggle, .device-controls .panel-segments button { min-height: 44px; }
+  .device-link { display: inline-flex; align-items: center; min-height: 44px; }
   .device-range { order: 3; width: 100%; }
 }
 @media (max-width: 640px) {
@@ -172,18 +173,17 @@
   .device-identity .device-toggle { grid-area: 1 / 2; margin: 0; }
   .device-controls { width: 100%; margin: 0; font-size: .72rem; }
   .device-controls .panel-segments { flex: 1; min-width: 0; }
-  .device-controls .panel-segments button { flex: 1; padding-inline: 4px; min-height: 36px; }
+  .device-controls .panel-segments button { flex: 1; padding-inline: 4px; }
   .device-range { order: 0; }
   .device-coverage { margin-top: 6px; }
-  .device-footer { font-size: .69rem; }
-  .device-link { display: inline-flex; align-items: center; min-height: 38px; }
+  .device-footer, .device-coverage, .device-stamp { font-size: .75rem; }
 }
 @media (max-width: 385px) {
   .device-row { grid-template-columns: 74px minmax(0, 1fr); }
   .device-values dd { font-size: .98rem; }
-  .device-values dt, .device-controls, .device-range { font-size: .67rem; }
+  .device-values dt, .device-controls, .device-range { font-size: .72rem; }
   .device-controls { gap: 5px; }
-  .device-identity .device-toggle { padding-inline: 5px; font-size: .65rem; }
+  .device-identity .device-toggle { padding-inline: 5px; font-size: .73rem; }
   .device-toggle svg { display: none; }
   .device-identity h3 { font-size: .95rem; }
 }

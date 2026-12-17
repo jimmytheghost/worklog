@@ -70,15 +70,16 @@
 }
 @container (max-width: 520px) {
   .ai-chart-heading { gap: 2px; }
-  .ai-reading { gap: 2px; font-size: .72rem; justify-content: space-between; width: 100%; }
-  .ai-reading button { height: 40px; }
+  .ai-reading { gap: 2px; font-size: .75rem; justify-content: space-between; width: 100%; }
+  .ai-reading button { min-width: 44px; min-height: 44px; }
+  .ai-reading .ai-latest { padding-inline: 6px; }
   .ai-history { height: 96px; margin-left: 38px; font-size: .67rem; }
   .ai-dots { stroke-width: 2.5; }
-  .ai-note { font-size: .66rem; }
+  .ai-note { font-size: .72rem; }
 }
 @media (max-width: 750px) {
   .project-ai { gap: 3px 10px; }
-  .ai-allowance { font-size: .71rem; }
+  .ai-allowance { font-size: .75rem; }
   .ai-window-plot { grid-template-columns: 190px minmax(0, 1fr); }
   .ai-dial { width: 166px; }
   .ai-dial strong { font-size: 2.45rem; }
@@ -90,8 +91,4 @@
   .ai-samples { border: none; border-top: 1px solid var(--divider); padding: 12px 0 0; }
   .ai-window-heading { justify-content: space-between; gap: 4px; }
   .ai-window-heading h2 { margin-right: 0; }
-}
-@media (max-width: 370px) {
-  .ai-reading button { width: 25px; }
-  .ai-reading .ai-latest { padding-inline: 5px; }
 }

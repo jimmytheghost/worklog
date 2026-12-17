@@ -1,5 +1,5 @@
 import { mergeTokenDays, validDate } from "./date-ranges.js?v=4";
-import { deviceName, projectRows, unassigned } from "./scope.js?v=2";
+import { deviceName, projectRows, unassigned } from "./scope.js?v=3";
 
 const measured = value => Number.isSafeInteger(value) && value >= 0;
 const number = new Intl.NumberFormat("en-US");
@@ -47,9 +47,13 @@ function deviceReader(source, { bounds, project, timeZone, now = Date.now() }) {
       return { month: m.month, tokenDays: rows, agentDays: rows };
     });
   const tokens = mergeTokenDays([months]);
+  // Match Overview's fallback only for a device without any daily token feed.
+  // A monthly observation can never supply a day, a week or a project.
+  const legacy = !project && !source.months.some(m => Array.isArray(m.tokenDays));
+  const today = legacy ? localDate(now, timeZone) : null;
   const activity = months.flatMap(m => (m.agentDays ?? []).filter(row =>
     validDate(row.localDate) && row.localDate.startsWith(m.month + "-")));
-  return ({ start, end }) => {
+  return ({ start, end }, allowMonthly = false) => {
     const days = (Date.parse(end) - Date.parse(start)) / day + 1;
     let tokenTotal = null, measuredDays = 0, partial = false;
     for (const [date, row] of tokens ?? []) {
@@ -57,6 +61,13 @@ function deviceReader(source, { bounds, project, timeZone, now = Date.now() }) {
       measuredDays++;
       tokenTotal = (tokenTotal ?? 0) + row.tokens;
       if (row.tokensKnowledge !== "complete") partial = true;
+    }
+    if (allowMonthly && legacy && start.endsWith("-01") &&
+        (end === today || new Date(Date.parse(end) + day).getUTCDate() === 1)) {
+      for (const row of months) {
+        if (row.month < start.slice(0, 7) || row.month > end.slice(0, 7)) continue;
+        if (measured(row.tokens) && row.tokensKnowledge !== "unknown") tokenTotal = (tokenTotal ?? 0) + row.tokens;
+      }
     }
     const agents = { agents: null, subagents: null };
     // The unfiltered agent feed omits inactive dates inside its reported coverage.
@@ -72,6 +83,7 @@ function deviceReader(source, { bounds, project, timeZone, now = Date.now() }) {
     const stale = state !== "Current" && end >= through;
     return {
       ...agents, state, days, measuredDays, tokens: tokenTotal,
+      ...(legacy && tokenTotal !== null ? { monthlyOnly: true } : {}),
       tokensPartial: tokenTotal !== null && (partial || measuredDays < days || stale),
       agentsPartial: !covered || start < from || end > through || stale,
     };
@@ -79,7 +91,7 @@ function deviceReader(source, { bounds, project, timeZone, now = Date.now() }) {
 }
 
 export function deviceTotals(source, options) {
-  return deviceReader(source, options)(options.bounds);
+  return deviceReader(source, options)(options.bounds, true);
 }
 
 const interval = days => days <= 70 ? "Daily" : days <= 490 ? "Weekly" : "Monthly";
@@ -102,7 +114,7 @@ export function deviceSeries(source, options, metric) {
     if (period === "Monthly") cursor.setUTCMonth(cursor.getUTCMonth() + 1, 0);
     t = Math.min(+cursor, Date.parse(end));
     const bounds = { start: first, end: new Date(t).toISOString().slice(0, 10) };
-    const totals = read(bounds);
+    const totals = read(bounds, period === "Monthly");
     const value = totals[metric];
     series.push({ ...bounds, value, partial: value !== null && (metric === "tokens" ? totals.tokensPartial : totals.agentsPartial) });
   }
@@ -222,7 +234,7 @@ function deviceRow(source, totals, selected, time, onSelect) {
     field.append(node("dt", "", title), amount);
     values.append(field);
   }
-  const coverage = node("div", "device-coverage", totals.days === 1
+  const coverage = node("div", "device-coverage", totals.monthlyOnly ? "Monthly tokens only · No daily breakdown" : totals.days === 1
     ? totals.measuredDays ? "Token data recorded" : "No token data"
     : `${totals.measuredDays} of ${totals.days} days with token data`);
   stats.append(values, coverage);
