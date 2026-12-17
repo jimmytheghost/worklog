@@ -1,9 +1,8 @@
-import { buildMetricSeries, metricSummary } from "./metric-series.js?v=6";
+import { svgNode } from "./metric-explorer.js?v=13";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 
 const labels = { tokens: "Tokens", agents: "Agents", subagents: "Subagents" };
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-const dateLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
 const format = value => value == null ? "Unavailable" : number.format(value);
 const node = (tag, text, className) => {
   const item = document.createElement(tag);
@@ -12,37 +11,11 @@ const node = (tag, text, className) => {
   return item;
 };
 
-export function dailyStats(days, key, bounds) {
-  // Force the daily path even when an old publisher only has monthly counters.
-  const source = key === "tokens" ? days.map(day => ({ ...day, tokensKnowledge: day.tokensKnowledge ?? "unknown" })) : days;
-  const points = buildMetricSeries({ days: source }, key, { ...bounds, group: "day" });
-  const stats = metricSummary(points, key);
-  return { ...stats, stale: points.some(point => point.stale) };
-}
-
-function metricBlock(days, key, bounds, onDay, account) {
-  const stats = dailyStats(days, key, bounds);
-  const block = node("div", null, "ai-stat");
-  const title = node("h3", key === "tokens" ? (account ? "Account tokens" : "Observed tokens") : labels[key]);
-  const flags = [];
-  if (stats.stale) flags.push("Stale");
-  if (stats.available && (stats.partial || stats.missing)) {
-    flags.push(account && key === "tokens" ? "Daily gaps" : "Partial");
-  }
-  if (flags.length) title.append(node("span", flags.join(" · "), "ai-flags"));
-  const daysLabel = account && key === "tokens" ? "days reported" : "days measured";
-  const coverage = node("p", `${stats.available} of ${stats.available + stats.missing} ${daysLabel}`, "caption");
-  block.append(title, node("strong", format(stats.total), "ai-total"), coverage);
-  if (stats.peak) {
-    block.append(node("p", `${format(stats.average)} per measured day`, "ai-average"));
-    const date = dateLabel.format(new Date(stats.peak.date + "T00:00:00Z"));
-    const jump = node("button", `${format(stats.peak.value)} · ${date} →`, "day-jump");
-    jump.type = "button";
-    jump.setAttribute("aria-label", `View history for ${date}, highest observed ${labels[key].toLowerCase()}, ${format(stats.peak.value)}`);
-    jump.onclick = () => onDay(stats.peak.date);
-    block.append(node("p", "Highest observed", "caption"), jump);
-  }
-  return block;
+function button(label, text, className) {
+  const control = node("button", text, className);
+  control.type = "button";
+  control.setAttribute("aria-label", label);
+  return control;
 }
 
 // Validate each historical observation at its own timestamp. A reset that has
@@ -81,118 +54,238 @@ export function allowanceSeries(history, bounds, timeZone) {
   return series;
 }
 
-function renderAllowance(history, bounds, timeZone) {
-  const section = node("div", null, "ai-allowance");
-  const heading = node("div", null, "ai-window-heading");
-  heading.append(node("h3", "Allowance history"));
-  section.append(heading, node("p", "Account-wide · Independent of project and device", "caption"));
-  const series = allowanceSeries(history, bounds, timeZone);
-  if (!series.size) {
-    section.append(node("p", "No allowance observations for this period.", "ai-empty"));
-    return section;
+export function allowanceLabels(point, latest, now = Date.now()) {
+  const reset = now >= point.reset;
+  const current = latest && !reset && now >= point.time && now - point.time < 35 * 60_000;
+  return { caption: current ? "remaining" : "at reading", reset: reset ? "Reset" : "Resets" };
+}
+
+function dial() {
+  const face = node("div", null, "ai-dial");
+  const svg = svgNode("svg", { viewBox: "0 0 220 186", "aria-hidden": "true" });
+  const polar = (fraction, radius) => {
+    const angle = (140 + 260 * fraction) * Math.PI / 180;
+    return [110 + radius * Math.cos(angle), 109 + radius * Math.sin(angle)];
+  };
+  const arc = radius => `M${polar(0, radius)} A${radius},${radius} 0 1 1 ${polar(1, radius)}`;
+  const progress = svgNode("path", { d: arc(84), pathLength: 100, class: "ai-progress" });
+  const marker = svgNode("circle", { r: 4, class: "ai-pointer" });
+  const ticks = [];
+  for (let i = 0; i < 100; i++) {
+    const at = (i + .5) / 100;
+    const tick = svgNode("path", { d: `M${polar(at, 92)} L${polar(at, 104)}` });
+    ticks.push(tick);
+    svg.append(tick);
+  }
+  svg.append(svgNode("path", { d: arc(84) }), progress, marker);
+  const value = node("strong");
+  const center = node("div", null, "ai-dial-center");
+  const caption = node("span");
+  center.append(value, caption);
+  face.append(svg, center);
+  function update(percent) {
+    value.replaceChildren(format(percent), node("small", "%"));
+    value.classList.toggle("ai-fraction", format(percent).length > 3);
+    ticks.forEach((tick, i) => tick.classList.toggle("ai-lit", i < Math.round(percent)));
+    progress.setAttribute("stroke-dasharray", percent + " 100");
+    const [x, y] = polar(percent / 100, 84);
+    marker.setAttribute("cx", x);
+    marker.setAttribute("cy", y);
+  }
+  return { face, update, caption };
+}
+
+// Use three whole percentage ticks even when a window stays flat.
+export function allowanceScale(points) {
+  const low = Math.floor(points.reduce((n, p) => Math.min(n, p.remainingPercent), 100));
+  const high = Math.ceil(points.reduce((n, p) => Math.max(n, p.remainingPercent), 0));
+  const step = Math.max(1, Math.ceil((high - low) / 2));
+  const mid = Math.max(step, Math.min(100 - step, Math.round((high + low) / 2)));
+  return [mid - step, mid, mid + step];
+}
+
+function historyChart(points, timeZone) {
+  const chart = node("div", null, "ai-history");
+  const svg = svgNode("svg", { viewBox: "0 0 800 120", preserveAspectRatio: "none", "aria-hidden": "true" });
+  const ticks = allowanceScale(points);
+  const y = value => (ticks[2] - value) / (ticks[2] - ticks[0]);
+  for (const tick of ticks) {
+    const guide = node("div", null, "ai-guide");
+    guide.append(node("span", tick + "%"));
+    guide.style.top = y(tick) * 100 + "%";
+    chart.append(guide);
   }
 
-  const stamp = new Intl.DateTimeFormat("en-US", { timeZone, dateStyle: "medium", timeStyle: "short" });
+  // Space by reading to match the slider. Start a new area at every gap or reset.
+  const x = i => points.length === 1 ? .5 : i / (points.length - 1);
+  let line = "", fill = "", dots = "", start = 0;
+  points.forEach((point, i) => {
+    const at = `${x(i) * 800} ${y(point.remainingPercent) * 120}`;
+    if (!point.connected) start = i;
+    line += (point.connected ? "L" : "M") + at;
+    fill += (point.connected ? "L" : "M") + at;
+    dots += "M" + at + "h.01";
+    if (!points[i + 1]?.connected) fill += `V120H${x(start) * 800}Z`;
+  });
+  const fade = svgNode("linearGradient", { id: "ai-fade", x2: 0, y2: 1 });
+  fade.append(svgNode("stop", { offset: 0, "stop-color": "currentColor", "stop-opacity": .19 }),
+    svgNode("stop", { offset: 1, "stop-color": "currentColor", "stop-opacity": .015 }));
+  svg.append(fade, svgNode("path", { d: fill, stroke: "none", fill: "url(#ai-fade)" }),
+    svgNode("path", { d: line }), svgNode("path", { d: dots, class: "ai-dots" }));
+  const cursor = node("span", null, "ai-cursor");
+  chart.append(svg, cursor);
+
+  const labels = node("div", null, "ai-times");
+  const clock = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
+  const day = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" });
+  const dateAxis = points.at(-1).time - points[0].time >= 86400000;
+  const count = points.length < 10 ? Math.min(points.length, 3) : 5;
+  for (let t = 0; t < count; t++) {
+    const index = count === 1 ? 0 : Math.round(t * (points.length - 1) / (count - 1));
+    const time = points[index].time;
+    const end = t === 0 || t === count - 1;
+    const label = node("span", dateAxis ? day.format(time) : clock.format(time));
+    if (end && !dateAxis && day.format(points[0].time) !== day.format(points.at(-1).time)) {
+      label.prepend(day.format(time) + " ");
+    }
+    label.style.left = x(index) * 100 + "%";
+    labels.append(label);
+  }
+  chart.append(labels);
+  function highlight(index) {
+    cursor.style.left = x(index) * 100 + "%";
+    cursor.style.setProperty("--height", y(points[index].remainingPercent) * 100 + "%");
+  }
+  return { chart, highlight };
+}
+
+function renderAllowance(history, bounds, timeZone, prior, periodLabel) {
+  const section = node("div", null, "ai-allowance");
+  const heading = node("div", null, "dashboard-heading ai-window-heading");
+  heading.innerHTML = `
+    <h2 class="dashboard-title" id="ai-title">
+      <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M11 3c1 7 2 9 9 10-7 1-8 2-9 10-1-8-2-9-9-10 7-1 8-3 9-10ZM21 1v7m-3.5-3.5h7"/></svg>
+      AI usage
+    </h2>`;
+  section.append(heading);
+  const range = node("span", periodLabel, "ai-range");
+  const series = allowanceSeries(history, bounds, timeZone);
+  if (!series.size) {
+    section.append(node("p", "No account allowance readings for this period.", "ai-empty"));
+    heading.append(range);
+    return { section };
+  }
+  const stamp = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const exact = new Intl.DateTimeFormat("en-US", { timeZone, dateStyle: "medium", timeStyle: "short" });
   const durations = [...series.keys()].sort((a, b) => a - b);
   const plot = node("div", null, "ai-window-plot");
-  function show(duration) {
+  const gauge = dial();
+  let age;
+
+  function show(duration, savedTime) {
+    plot.dataset.duration = duration;
     const points = series.get(duration);
-    const first = points[0].time, last = points.at(-1).time;
-    const namespace = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(namespace, "svg");
-    svg.setAttribute("viewBox", "0 0 400 110");
-    svg.setAttribute("preserveAspectRatio", "none");
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `${windowLabel(duration)} allowance remaining, 0 to 100 percent. ${points.length} observations.`);
-    const x = point => first === last ? 200 : 5 + 390 * (point.time - first) / (last - first);
-    const path = document.createElementNS(namespace, "path");
-    // Short strokes make isolated samples visible without bridging gaps.
-    path.setAttribute("d", points.map(p =>
-      `${p.connected ? "L" : "M"}${x(p).toFixed(2)} ${105 - p.remainingPercent}${p.connected ? "" : "h.01"}`).join(" "));
-    const cursor = document.createElementNS(namespace, "line");
-    cursor.setAttribute("y1", "0");
-    cursor.setAttribute("y2", "110");
-    const marker = document.createElementNS(namespace, "path");
-    marker.classList.add("ai-marker");
-    svg.append(cursor, path, marker);
-    const text = node("p", null, "ai-reading");
-    const reset = node("p", null, "caption");
+    const text = node("span");
+    const reset = node("p", null, "ai-reset");
+    const { chart, highlight } = historyChart(points, timeZone);
     const picker = node("input");
     picker.type = "range";
     picker.min = "0";
     picker.max = String(points.length - 1);
-    picker.value = picker.max;
+    const saved = points.findIndex(p => p.time === savedTime);
+    picker.value = saved < 0 ? picker.max : String(saved);
     picker.setAttribute("aria-label", "Inspect allowance observation");
-    const update = () => {
-      const point = points[Number(picker.value)];
-      const value = `${format(point.remainingPercent)}% left`;
-      const at = stamp.format(point.time);
-      text.replaceChildren(node("strong", value), node("span", at));
-      reset.textContent = `Reset ${stamp.format(point.reset)} · ${timeZone}`;
-      picker.setAttribute("aria-valuetext", `${value} on ${at}. ${reset.textContent}`);
-      marker.setAttribute("d", `M${x(point)} ${105 - point.remainingPercent}h.01`);
-      cursor.setAttribute("x1", x(point));
-      cursor.setAttribute("x2", x(point));
+    const previous = button("Previous allowance reading", "←");
+    const next = button("Next allowance reading", "→");
+    const reading = node("div", null, "ai-reading");
+    const latest = button("Jump to latest allowance reading", "Latest", "ai-latest");
+    // Refresh only these labels on the dashboard clock, preserving the slider and its focus.
+    age = () => {
+      const i = Number(picker.value);
+      const point = points[i];
+      const labels = allowanceLabels(point, i === points.length - 1);
+      gauge.caption.textContent = labels.caption;
+      reset.textContent = labels.reset + " " + stamp.format(point.reset);
     };
+    function update() {
+      const i = Number(picker.value);
+      const point = points[i];
+      gauge.update(point.remainingPercent);
+      age();
+      text.textContent = stamp.format(point.time);
+      text.title = exact.format(point.time) + " · " + timeZone;
+      reset.title = exact.format(point.reset) + " · " + timeZone;
+      picker.dataset.time = point.time;
+      picker.setAttribute("aria-valuetext", `${format(point.remainingPercent)}% left on ${text.title}. Reset ${reset.title}`);
+      highlight(i);
+      latest.disabled = i === points.length - 1;
+      previous.disabled = i === 0;
+      next.disabled = i === points.length - 1;
+    }
+    previous.onclick = () => { picker.stepDown(); update(); };
+    next.onclick = () => { picker.stepUp(); update(); };
     picker.oninput = update;
-    update();
-    plot.replaceChildren(text, reset, svg);
+    latest.onclick = () => { picker.value = picker.max; update(); };
     if (points.length > 1) {
-      plot.append(picker, node("p", `${number.format(points.length)} observations · Breaks show resets or gaps`, "caption"));
-    } else plot.append(node("p", "One observation in this period", "caption"));
+      chart.append(picker);
+      reading.append(previous, text, next, latest);
+    } else reading.append(text);
+    update();
+    const balance = node("div", null, "ai-balance");
+    balance.append(gauge.face, reset);
+    const readings = node("div", null, "ai-samples");
+    const head = node("div", null, "ai-chart-heading");
+    head.append(node("h3", "Allowance history"), reading);
+    const note = node("p", `${format(points.length)} ${points.length === 1 ? "reading" : "readings"} · ${timeZone}`, "ai-note");
+    if (points.some((point, i) => i && !point.connected)) note.append(node("span", "Breaks show gaps or resets"));
+    readings.append(head, chart, note);
+    plot.replaceChildren(balance, readings);
   }
+  const duration = series.has(prior?.duration) ? prior.duration : durations[0];
   if (durations.length > 1) {
     const select = node("select");
     select.setAttribute("aria-label", "Allowance window");
     for (const duration of durations) select.add(new Option(windowLabel(duration), duration));
+    select.value = String(duration);
     select.onchange = () => show(Number(select.value));
-    heading.append(select);
-  } else heading.append(node("span", windowLabel(durations[0]), "caption"));
+    const field = node("label", null, "field");
+    field.append(select);
+    heading.append(node("span", "Account allowance"), field);
+  } else heading.append(node("span", windowLabel(durations[0]) + " account allowance"));
+  heading.append(range);
   section.append(plot);
-  show(durations[0]);
-  return section;
+  show(duration, prior?.duration === duration ? prior.time : undefined);
+  return { section, age: () => age() };
 }
 
-export function renderAI(container, { days, usageHistory, bounds, timeZone, onDay, rolling, account, all }) {
+export function renderAI(container, { usageHistory, bounds, timeZone, refresh, periodLabel }) {
   if (!container) return;
-  const title = node("h2", "AI usage");
-  title.id = "ai-title";
-  container.setAttribute("aria-labelledby", title.id);
-  const grid = node("div", null, "ai-grid");
-  if (rolling) {
-    grid.append(node("p", "Choose a calendar range for daily peaks and averages.", "ai-empty"));
-  } else {
-    const metrics = node("div", null, "ai-stats");
-    for (const key of Object.keys(labels)) metrics.append(metricBlock(days, key, bounds, onDay, account));
-    grid.append(metrics);
-  }
-  grid.append(renderAllowance(usageHistory, bounds, timeZone));
-  const facts = [];
-  if (account && all) {
-    if (account.lifetime !== null) facts.unshift("Lifetime " + format(account.lifetime) + " tokens");
-    if (account.peak !== null) facts.push("Peak day " + format(account.peak));
-    if (account.streak !== null) facts.push("Current streak " + format(account.streak) + (account.streak === 1 ? " day" : " days"));
-    if (account.best !== null) facts.push("Best streak " + format(account.best) + (account.best === 1 ? " day" : " days"));
-  }
-  facts.push("Agents and subagents count once per active day");
-  container.replaceChildren(title, node("p", facts.join(" · "), "caption"), grid);
+  const picker = container.querySelector(".ai-history input");
+  const prior = refresh && {
+    duration: Number(container.querySelector(".ai-window-plot")?.dataset.duration),
+    time: picker && picker.value !== picker.max ? Number(picker.dataset.time) : undefined,
+  };
+  const { section, age } = renderAllowance(usageHistory, bounds, timeZone, prior, periodLabel);
+  container.replaceChildren(section);
+  return age;
 }
 
-export function projectStats({ aiDays = [], aiPartial = false, aiStale = false }) {
+export function projectStats({ aiDays = [], aiPartialMetrics = [], aiStaleMetrics = [] }) {
   if (!aiDays.length) return null;
-  const totals = {};
-  let partial = aiPartial;
+  const totals = { partialMetrics: [], staleMetrics: [] };
   for (const key of Object.keys(labels)) {
     const known = aiDays.map(row => key === "tokens" && row.tokensKnowledge === "unknown" ? null : row[key])
       .filter(value => Number.isSafeInteger(value) && value >= 0);
-    partial ||= known.length < aiDays.length || aiDays.some(row => row.partialMetrics?.includes(key));
     totals[key] = known.length ? known.reduce((a, b) => a + b, 0) : null;
+    if (known.length && (aiPartialMetrics.includes(key) || known.length < aiDays.length ||
+        aiDays.some(row => row.partialMetrics?.includes(key) || (key === "tokens" && row.tokensKnowledge === "partial")))) {
+      totals.partialMetrics.push(key);
+    }
+    if (aiStaleMetrics.includes(key) || aiDays.some(row => row.stale || row.staleMetrics?.includes(key))) {
+      totals.staleMetrics.push(key);
+    }
   }
-  return {
-    ...totals,
-    partial: partial || aiDays.some(row => row.tokensKnowledge === "partial"),
-    stale: aiStale || aiDays.some(row => row.stale),
-  };
+  return totals;
 }
 
 export function addProjectAI(summary, project) {
@@ -201,10 +294,11 @@ export function addProjectAI(summary, project) {
   if (!stats) line.textContent = "AI activity unavailable";
   else {
     for (const [key, label] of Object.entries(labels)) {
-      line.append(node("span", `${label} ${format(stats[key])}`));
+      const value = node("span", `${label} ${format(stats[key])}`);
+      if (stats.partialMetrics.includes(key)) value.append(node("span", " (partial)", "ai-flags"));
+      if (stats.staleMetrics.includes(key)) value.append(node("span", " Stale", "ai-flags"));
+      line.append(value);
     }
-    if (stats.partial) line.append(node("span", "Partial", "ai-flags"));
-    if (stats.stale) line.append(node("span", "Stale", "ai-flags"));
   }
   summary.append(line);
 }

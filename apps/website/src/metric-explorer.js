@@ -15,7 +15,7 @@ function node(tag, text, className) {
   if (className) result.className = className;
   return result;
 }
-function svgNode(tag, attrs = {}, text) {
+export function svgNode(tag, attrs = {}, text) {
   const result = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [key, value] of Object.entries(attrs)) result.setAttribute(key, value);
   if (text !== undefined) result.textContent = text;
@@ -24,7 +24,7 @@ function svgNode(tag, attrs = {}, text) {
 
 // Monotone cubic curves pass through every observation without inventing peaks
 // or dipping below a pair of observed values. Gaps are drawn separately.
-function curvePath(points) {
+export function curvePath(points) {
   const slopes = points.slice(1).map((point, index) => (point.y - points[index].y) / (point.x - points[index].x));
   const tangents = points.map((_, index) => {
     if (index === 0) return slopes[0] ?? 0;
@@ -88,11 +88,12 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
 
   let account = null;
   const accountMode = () => metric === "tokens" && range !== "today" && account;
-  const metricLabel = () => accountMode() ? "Account tokens" : metricDefinitions[metric].label;
+  const tokenLabel = () => account && range !== "today" ? "Account tokens" : "Local tokens";
+  const metricLabel = () => metric === "tokens" ? tokenLabel() : metricDefinitions[metric].label;
 
   function refreshCards() {
     for (const button of metrics.querySelectorAll("[data-explorer-metric]")) {
-      button.setAttribute("aria-expanded", String(open && button.dataset.explorerMetric === metric));
+      button.setAttribute("aria-expanded", String(open));
     }
   }
   function animate(target) {
@@ -105,8 +106,9 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     charts.hidden = false;
     refreshCards();
     animate(charts);
-    const target = metrics.querySelector(`[data-explorer-metric="${metric}"]`) ?? opener;
+    const target = opener?.isConnected ? opener : metrics.querySelector("[data-explorer-metric]");
     target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest" });
   }
   let legacyTokens = !days.some((day) => Object.hasOwn(day, "tokensKnowledge"));
   function bounds(expandLegacy = true) {
@@ -230,7 +232,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
     const monthlyOnly = legacyTokens && metric === "tokens" && !isToday;
     groupControl.disabled = monthlyOnly || windowTokens;
     groupControl.value = windowTokens ? "day" : monthlyOnly ? "month" : group;
-    metricControl.querySelector('[value="tokens"]').textContent = range !== "today" && account ? "Account tokens" : "Observed tokens";
+    metricControl.querySelector('[value="tokens"]').textContent = tokenLabel();
     metricControl.value = metric;
     for (const button of panel.querySelectorAll("[data-range]")) button.setAttribute("aria-pressed", String(button.dataset.range === range));
     $(".explorer-custom").hidden = range !== "custom";
@@ -302,7 +304,7 @@ export function createMetricExplorer({ months, days, latestDate, metrics, charts
   }
   function openMetric(key, button) {
     metric = key; opener = button;
-    if (!open && metric === "tokens" && !legacyTokens) group = "day";
+    group = button.dataset.explorerGroup ?? group;
     if (!open) {
       open = true;
       panel.hidden = false;

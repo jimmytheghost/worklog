@@ -10,10 +10,12 @@ function renderStory(dialog, data) {
   const { days, split, peak, averages, change, scale, ticks, metrics, periods } = data;
   const latest = days.at(-1).date;
   const launch = days[split];
-  find("#story-change").textContent = change;
+  const result = find("#story-change");
+  result.textContent = data.quality || change;
+  result.classList.toggle("story-quality", Boolean(data.quality));
   find("#story-measure").textContent = "Agents + subagents per day";
-  find("#story-peak").textContent = peak ? "Peak on " + peak.label + " · " + peak.count : "Peak unavailable";
-  find("#story-launch-count").textContent = "Launch day · " + (launch.count ?? "N/A");
+  find("#story-peak").textContent = peak ? (data.quality ? "High on " : "Peak on ") + peak.label + " · " + peak.count + peak.flags : "Peak unavailable";
+  find("#story-launch-count").textContent = "Launch day · " + (launch.count ?? "N/A") + launch.flags;
   find("#story-end").textContent = days.at(-1).label;
   find("#story-year").textContent = latest.slice(0, 4) === "2026" ? "2026" : "2026 – " + latest.slice(0, 4);
   find("#story-scale").textContent = scale === "sqrt" ? "Square-root scale" : "Linear scale";
@@ -23,11 +25,11 @@ function renderStory(dialog, data) {
     tick.style.bottom = height + "%";
     return tick;
   }));
-  find("#story-bars").replaceChildren(...days.map(({ date, label, count, height }, index) => {
+  find("#story-bars").replaceChildren(...days.map(({ date, label, count, height, flags }, index) => {
     const day = span("", index < split ? "before" : "after");
-    day.dataset.readout = label + " · " + (count ?? "N/A");
+    day.dataset.readout = label + " · " + (count ?? "N/A") + flags;
     day.setAttribute("role", "img");
-    day.setAttribute("aria-label", date + " · " + (count ?? "Unavailable"));
+    day.setAttribute("aria-label", date + " · " + (count ?? "Unavailable") + flags);
     if (count == null) day.classList.add("missing");
     else {
       const bar = document.createElement("i");
@@ -53,7 +55,8 @@ function renderStory(dialog, data) {
     }
     return card;
   }));
-  find("#story-coverage").hidden = !data.partial;
+  find("#story-coverage").textContent = data.coverage;
+  find("#story-coverage").hidden = !data.coverage;
 }
 
 // Embed the scoped stylesheet and existing landscape so the saved document works offline.
@@ -117,10 +120,26 @@ export function initializeStory(buildData) {
       }
     };
   }
-  open.onclick = () => { location.hash = "gta-story"; };
+  const gallery = document.querySelector("#gallery-story");
+  let fromGallery = false;
+  if (gallery) {
+    gallery.hidden = false;
+    gallery.onclick = () => {
+      fromGallery = true;
+      location.hash = "gta-story";
+    };
+  }
+  open.onclick = () => { fromGallery = false; location.hash = "gta-story"; };
   dialog.querySelector("#story-close").onclick = () => dialog.close();
   dialog.addEventListener("close", () => {
+    const returnToGallery = fromGallery;
+    fromGallery = false;
     if (location.hash !== "#gta-story") return;
+    if (returnToGallery) {
+      history.replaceState(null, "", "#reports");
+      gallery.focus();
+      return;
+    }
     history.replaceState(null, "", "#gta-report");
     document.querySelector("#gta-report").open = true;
     open.focus();

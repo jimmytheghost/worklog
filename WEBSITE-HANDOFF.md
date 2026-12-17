@@ -11,9 +11,15 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Dashboard redesign published December 16, 2026
+
+The [live dashboard](https://www.jimmyweber.com/worklog/) runs `worklog-a2f90eff0835` from `1d91e0f`. The publisher verified 30 installed files and 40 public responses. A fresh comparison found no differences between the build and the server. The private recovery tag is `worklog--20261217T043509Z-2feb8c5f`. The frontend rollback above restores the December 13 dashboard. This release left the live feeds and services untouched.
+
+The complete Roboto Mono license ships as HTML. Cloudflare inserts analytics before the closing body tag, which triggered an automatic rollback on the first publish. Public checks now verify the HTML through the end of the supplied body content. The publisher still checks exact file hashes on the server.
+
 ## Source mirror published December 13, 2026
 
-The live frontend is `worklog-a27de4c6d93b` from `d02a05a`. Its private recovery tag is `worklog--20261213T180236Z-4ac9df8f`. The Mac service runs `6cb3eb1` with [verified token recovery and duplicate corrections](docs/macos-token-recovery.md#verified-outcome) and the sync-driven publisher from `2a73677`. See [current publishers](#current-publishers) before updating either machine. Earlier dated instructions document retired configurations.
+The December 13 frontend was `worklog-a27de4c6d93b` from `d02a05a`. Its private recovery tag is `worklog--20261213T180236Z-4ac9df8f`. The Mac service runs `6cb3eb1` with [verified token recovery and duplicate corrections](docs/macos-token-recovery.md#verified-outcome) and the sync-driven publisher from `2a73677`. See [current publishers](#current-publishers) before updating either machine. Earlier dated instructions document retired configurations.
 
 For frontend rollback use the guarded command above. To suspend publication, move the local publisher config outside its directory and restart the same service. Keep the last sanitized feeds in place. Restore the saved service bundle and matching migration files together if required. Preserve new observations and keep the private pre-migration database backup separate. Never republish the old unredacted exports or reactivate the legacy jobs.
 
@@ -93,7 +99,7 @@ For Windows, update both the service and activity publisher in the retained runt
 
 ## Build and publish
 
-1. Use the [guarded frontend publisher](#current-frontend-publisher) for the current static file list.
+1. Use the [guarded frontend publisher](#current-frontend-publisher) and the explicit static file list in [publish-site.py](apps/website/publish-site.py). Keep draft labels, local snapshots and feeds out of the release.
 2. Run the local Worklog service and allow its GitHub and Codex syncs to finish. The loopback endpoint `GET /api/website` produces the public data feed.
 3. The primary publisher runs `python3 apps/website/publish-activity.py SSH_ALIAS ABSOLUTE_WEB_DIRECTORY`. An additional device passes `--device DEVICE-SLUG`. The static frontend reads `activity.json` and `codex-devices.json` alongside `index.html`.
 
@@ -107,15 +113,15 @@ pnpm --filter @agent-dashboard/website preview
 
 Open [Worklog on localhost](http://127.0.0.1:4177/worklog/). The preview builds the public frontend, serves it on loopback, and fetches both published feeds from JimmyWeber.com on demand. A visible preview tab checks for new reports every minute and reloads when either feed changes. For offline testing, serve the built files under `/worklog/` with schema-version-1 fixture feeds alongside them. Keep fixtures outside the static release file list.
 
-Only confirmed public repositories have names, commit subjects and links. Other Git activity uses anonymous labels. Public account figures include token totals, daily counts, peak, streaks and allowance windows. Keep identifiers, pairing details, local exports, the database and SSH configuration out of Git. [Public activity contract](docs/data-contract.md#public-activity-feeds)
+The feeds include public repository names, public commit subjects and links, aggregate counts and event times. Private repositories use opaque labels with generic events and no commit links. The [approved alias list](apps/website/src/project-names.js) ships as public JavaScript. Public account figures include token totals, daily counts, peak, streaks and allowance windows. Keep identifiers, pairing details, draft names, local exports, databases and SSH configuration out of Git. [Public activity contract](docs/data-contract.md#public-activity-feeds)
 
 ## Date range picker
 
-The summary header offers Today, 7 days, 30 days, All, recorded months and inclusive custom dates. Preserve links with `range`, `start`/`end` or `month`. The heatmap stays fixed on the trailing 90 calendar dates. The detailed explorer also offers Last 24 hours.
+The summary header offers Today, 7 days, 30 days, All, recorded months and inclusive custom dates. Preserve links with `range`, `start`/`end` or `month`. The heatmap has an independent 90 or 365 day window. A `day` parameter selects one calendar day in Work history while preserving the dashboard range. The detailed explorer also offers Last 24 hours.
 
 ## Metric explorer
 
-Each activity total opens an animated line-chart explorer with rounded controls and smooth curves through the observed points. Curves stay within adjacent values and break at unavailable intervals. The explorer appears in place of the heatmap and bar chart. Collapse or Escape restores the mounted overview and returns focus to the selected metric. The explorer follows the selected summary date range when that period changes; otherwise it starts with all recorded history grouped by month.
+**Explore** opens below the heatmap for the selected range. A single visible metric opens directly. Otherwise the explorer starts with commits. Choose another metric from the dropdown. Collapse or Escape returns focus to **Explore**. Curves break at unavailable intervals.
 
 Controls include a rolling 30-day preset, 3/6/12-calendar-month presets, all history, custom dates, daily/weekly/monthly grouping, chart/table views, area fill, points, and aggregate CSV download. The 30D preset includes the latest reported date and the previous 29 calendar days; longer month presets include the latest recorded month through its latest published day. Hover/touch, click-to-pin, arrow keys, and previous/next buttons inspect intervals. Range stats show observed total, average per observed interval, peak, and coverage. Project totals count distinct repositories across the range. Missing intervals remain gaps, observed zero stays zero, and intervals mixing known and unavailable days are partial. Push and Codex observations retain the existing feed coverage limits and Sync status.
 

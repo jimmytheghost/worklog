@@ -16,7 +16,7 @@ TOOLS_DIRECTORY = Path("JimmyWeber.com_5.3-rebuild/scripts")
 SIBLING_TOOLS = HERE.parents[2] / TOOLS_DIRECTORY
 TOOLS = SIBLING_TOOLS if SIBLING_TOOLS.is_dir() else Path.home() / "Dropbox/_Personal Projects" / TOOLS_DIRECTORY
 FILES = (
-    "feed-refresh.js", "account-tokens.js", "ai-view.js", "ai-view.css", "device-view.js", "device-view.css", "scope.js", "comparison.js", "work-history.js", "work-history.css", "gta-story.js", "gta-story.css", "gta-report.js", "gta-report.css", "sunset.svg", "usage-remaining.js", "activity.js", "week-recap.js", "plot-scrollbar.js", "date-ranges.js",
+    "dashboard-panel.css", "projects.js", "projects.css", "project-names.js", "heatmap.js", "heatmap.css", "overview.js", "overview-series.js", "overview.css", "roboto-mono-latin.woff2", "roboto-mono-license.html", "feed-refresh.js", "account-tokens.js", "ai-view.js", "ai-view.css", "device-view.js", "device-view.css", "scope.js", "comparison.js", "work-history.js", "work-history.css", "gta-story.js", "gta-story.css", "gta-report.js", "gta-report.css", "sunset.svg", "usage-remaining.js", "activity.js", "week-recap.js", "date-ranges.js",
     "today-range.js", "github-history.js", "heatmap-metrics.js", "metric-explorer.js",
     "metric-series.js", "metric-explorer.css", "styles.css", "jimmyweber-skull.svg", "preview.png",
     "index.html",
@@ -47,10 +47,20 @@ def main():
     else:
         build = HERE / "dist"
         sources = [f"html/worklog/{name}={build / name}" for name in FILES]
-        checks = [{"path": "/worklog/", "contains": "<title>Worklog | Jimmy Weber</title>"}]
-        for name in FILES[:-1]:
-            digest = hashlib.sha256((build / name).read_bytes()).hexdigest()
-            checks.append({"path": f"/worklog/{name}?v={digest[:16]}", "sha256": digest})
+        checks = []
+        for name in FILES:
+            body = (build / name).read_bytes()
+            digest = hashlib.sha256(body).hexdigest()
+            path = "/worklog/" if name == "index.html" else f"/worklog/{name}?v={digest[:16]}"
+            if name.endswith(".html"):
+                # Cloudflare can inject analytics before </body>. Check the full
+                # page up to that point publicly and the exact file at origin.
+                content, closing, _ = body.decode("utf-8").partition("</body>")
+                if not closing or not content.strip():
+                    raise ValueError(f"Invalid HTML release file: {name}")
+                checks.append({"path": path, "contains": content})
+            else:
+                checks.append({"path": path, "sha256": digest})
         result = deploy.prepare("worklog", sources, checks)
     print(json.dumps(result, indent=2))
 

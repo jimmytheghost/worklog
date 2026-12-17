@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chartScale, storyData, vacationStats } from "../src/gta-report.js";
+import { chartScale, galleryPreview, storyData, vacationStats } from "../src/gta-report.js";
 
 test("two calendar months end the day before GTA VI, and all days since launch count", () => {
   const days = Array.from({ length: 88 }, (_, i) => {
@@ -30,10 +30,10 @@ test("missing dates and unavailable metrics stay distinct from quiet days and ze
   assert.equal(commits.before.rate, 10);
   assert.equal(commits.after.observed, 1);
   assert.equal(commits.after.days.length, 44);
-  assert.equal(commits.change, -1);
+  assert.equal(commits.change, null);
   assert.equal(pushes.before.rate, 0);
   assert.equal(pushes.change, null);
-  assert.equal(agents.change, 1);
+  assert.equal(agents.change, null);
   assert.equal(subagents.after.total, null);
   assert.equal(subagents.after.rate, null);
   assert.equal(subagents.change, null);
@@ -45,6 +45,40 @@ test("wait for the first vacation report and avoid fabricating earlier activity"
   assert.equal(commits.after.days.length, 1);
   assert.equal(commits.before.rate, null);
   assert.equal(commits.change, null);
+});
+
+test("gallery compares agent rates and flags only agent coverage issues", () => {
+  const days = Array.from({ length: 63 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 8, 19 + i)).toISOString().slice(0, 10),
+    agents: i < 61 ? 4 : 1, subagents: 8, partialMetrics: ["pushes"], staleMetrics: ["subagents"],
+  }));
+  const preview = () => galleryPreview(vacationStats(days, "2026-11-20"));
+  const expected = {
+    change: -.75, partial: false, stale: false, split: 61,
+    days: days.map(({ date, agents }) => ({ date, count: agents, partial: false, stale: false })),
+  };
+  assert.deepEqual(preview(), expected);
+  days[0].partialMetrics.push("agents");
+  expected.days[0].partial = true;
+  assert.deepEqual(preview(), { ...expected, change: null, partial: true });
+  days.at(-1).staleMetrics.push("agents");
+  expected.days.at(-1).stale = true;
+  assert.deepEqual(preview(), { ...expected, change: null, partial: true, stale: true });
+});
+
+test("gallery preserves missing days and measured zero and waits for a valid comparison", () => {
+  assert.equal(galleryPreview(vacationStats([], "2026-11-18")), null);
+  const preview = galleryPreview(vacationStats([
+    { date: "2026-11-18", agents: 0 },
+    { date: "2026-11-20", agents: 2 },
+  ], "2026-11-20"));
+  assert.equal(preview.change, null);
+  assert.equal(preview.partial, true);
+  assert.deepEqual(preview.days.slice(-3).map(({ date, count }) => ({ date, count })), [
+    { date: "2026-11-18", count: 0 },
+    { date: "2026-11-19", count: null },
+    { date: "2026-11-20", count: 2 },
+  ]);
 });
 
 test("square-root and linear axes preserve zero, peak and original tick units", () => {
@@ -103,12 +137,45 @@ test("Story requires both session counts on the same day and distinguishes gaps 
   ], "2026-11-20");
   const story = storyData(stats, labels);
   assert.equal(story.partial, true);
-  assert.deepEqual(story.averages, ["3", "0"]);
-  assert.equal(story.change, "−100%*");
+  assert.deepEqual(story.averages, ["3*", "0*"]);
+  assert.equal(story.change, "—");
   assert.equal(story.peak.count, 3);
   assert.deepEqual(story.days.slice(-2).map(d => d.height), [0, null]);
   assert.equal(story.metrics[2].rates[0].label, "N/A");
   const missing = storyData(vacationStats([], "2026-11-19"), labels);
   assert.equal(missing.change, "—");
   assert.equal(missing.peak, null);
+});
+
+test("partial and stale numeric observations qualify reports and saved Story without hiding measured rates", () => {
+  const days = Array.from({ length: 63 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 8, 19 + i)).toISOString().slice(0, 10),
+    agents: i < 61 ? 4 : 1, subagents: 0, commits: i < 61 ? 8 : 0, pushes: 1,
+  }));
+  const read = () => vacationStats(days, "2026-11-20");
+  const clean = read();
+  assert.equal(clean.agents.change, -.75);
+  assert.equal(clean.subagents.change, null);
+  assert.equal(clean.commits.change, -1);
+  assert.equal(storyData(clean, labels).coverage, "");
+  days.at(-1).staleMetrics = ["subagents"];
+  const stale = read();
+  assert.equal(stale.agents.change, -.75);
+  assert.equal(storyData(stale, labels).change, "—");
+  assert.equal(storyData(stale, labels).quality, "Stale report");
+  days[0].partialMetrics = ["agents"];
+  days.at(-1).staleMetrics.push("agents");
+  const partial = read();
+  assert.equal(partial.agents.change, null);
+  assert.equal(partial.agents.after.rate, 1);
+  assert.equal(galleryPreview(partial).change, null);
+  const story = storyData(partial, labels);
+  assert.equal(story.quality, "Partial data · Stale report");
+  assert.equal(story.coverage, "* Partial data · † Stale report");
+  assert.equal(story.change, "—");
+  assert.deepEqual(story.averages, ["4*", "1†"]);
+  assert.deepEqual(story.metrics.map(m => m.change), ["—", "—", "−100%", "0%"]);
+  assert.deepEqual(story.metrics[0].rates.map(r => r.label), ["4*", "1†"]);
+  assert.equal(story.days[0].flags, "*");
+  assert.equal(story.days.at(-1).flags, "†");
 });

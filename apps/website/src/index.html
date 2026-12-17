@@ -21,45 +21,72 @@
   <meta name="twitter:description" content="Jimmy Weber’s projects, work activity, tokens, commits, and pushes.">
   <meta name="twitter:image" content="https://www.jimmyweber.com/worklog/preview.png">
   <meta name="twitter:image:alt" content="Worklog app icon and wordmark">
-  <meta name="theme-color" content="#101410">
-  <link rel="stylesheet" href="./styles.css?v=19">
-  <link rel="stylesheet" href="./metric-explorer.css?v=4">
-  <link rel="stylesheet" href="./gta-report.css?v=4">
-  <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=1">
-  <link rel="stylesheet" href="./work-history.css?v=1">
-  <link rel="stylesheet" href="./ai-view.css?v=1">
-  <link rel="stylesheet" href="./device-view.css?v=1">
-  <script type="module" src="./activity.js?v=28"></script>
+  <meta name="theme-color" content="#070b0f">
+  <link rel="stylesheet" href="./styles.css?v=26">
+  <link rel="stylesheet" href="./metric-explorer.css?v=7">
+  <link rel="stylesheet" href="./gta-report.css?v=6">
+  <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=2">
+  <link rel="stylesheet" href="./work-history.css?v=4">
+  <link rel="stylesheet" href="./ai-view.css?v=5">
+  <link rel="stylesheet" href="./device-view.css?v=5">
+  <link rel="stylesheet" href="./dashboard-panel.css?v=4">
+  <link rel="stylesheet" href="./projects.css?v=3">
+  <link rel="stylesheet" href="./overview.css?v=6">
+  <link rel="stylesheet" href="./heatmap.css?v=4">
+  <script type="module" src="./activity.js?v=43"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
-  <header class="shell topbar">
-    <a class="home" href="https://www.jimmyweber.com/home/">
-      <span class="home-mark" aria-hidden="true"></span>
-      Jimmy Weber
-    </a>
-    <div class="palette-switcher" role="group" aria-label="Color palette" hidden>
-      <button type="button" data-palette-option="green" aria-pressed="true" aria-label="Green" title="Green"></button>
-      <button type="button" data-palette-option="blue" aria-pressed="false" aria-label="Neon blue" title="Neon blue"></button>
-      <button type="button" data-palette-option="grey" aria-pressed="false" aria-label="Grey" title="Grey"></button>
+  <header class="topbar">
+    <div class="shell">
+      <a class="home" href="https://www.jimmyweber.com/home/">
+        <span class="home-mark" aria-hidden="true"></span>Jimmy Weber
+      </a>
+      <div class="sections">
+        <button type="button" id="section-toggle" aria-label="Sections" aria-controls="section-links" aria-expanded="false" data-dashboard-link hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg>
+          <span>Sections</span>
+        </button>
+        <nav id="section-links" aria-label="Worklog">
+          <a href="#summary-title" data-dashboard-link hidden>Overview</a>
+          <a href="#activity" data-dashboard-link hidden>Activity</a>
+          <a href="#ai-usage" data-dashboard-link hidden>AI usage</a>
+          <a href="#devices" data-dashboard-link hidden>Devices</a>
+          <a href="#history-title" data-dashboard-link hidden>Projects</a>
+          <a href="#work-history" data-dashboard-link hidden>Work history</a>
+          <a href="#reports" data-dashboard-link hidden>Reports</a>
+          <a href="#sync-title" data-dashboard-link hidden>Data status</a>
+        </nav>
+      </div>
+      <div class="palette-switcher" hidden>
+        <button type="button" id="theme-toggle" aria-controls="themes" aria-expanded="false">
+          <span>Lime</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+        </button>
+        <div id="themes" role="group" aria-labelledby="themes-label" hidden>
+          <strong id="themes-label">Color theme</strong>
+          <svg width="0" height="0" aria-hidden="true">
+            <defs>
+              <path id="theme-line" d="M0 24C11 24 13 12 22 12S33 21 40 21 53 4 64 4 77 15 86 15 98 7 104 7"/>
+            </defs>
+          </svg>
+          <button type="button" data-palette-option="green"><svg aria-hidden="true" viewBox="0 0 104 28"><use href="#theme-line"/></svg>Lime</button>
+          <button type="button" data-palette-option="blue"><svg aria-hidden="true" viewBox="0 0 104 28"><use href="#theme-line"/></svg>Neon blue</button>
+          <button type="button" data-palette-option="violet"><svg aria-hidden="true" viewBox="0 0 104 28"><use href="#theme-line"/></svg>Violet</button>
+          <button type="button" data-palette-option="coral"><svg aria-hidden="true" viewBox="0 0 104 28"><use href="#theme-line"/></svg>Coral</button>
+          <button type="button" data-palette-option="amber"><svg aria-hidden="true" viewBox="0 0 104 28"><use href="#theme-line"/></svg>Amber</button>
+          <button type="button" data-palette-option="grey"><svg aria-hidden="true" viewBox="0 0 104 28"><use href="#theme-line"/></svg>Mono</button>
+        </div>
+      </div>
     </div>
-    <nav aria-label="Worklog">
-      <a href="#summary-title" data-dashboard-link hidden>Overview</a>
-      <a href="#activity" data-dashboard-link hidden>Activity</a>
-      <a href="#ai-usage" data-dashboard-link hidden>AI usage</a>
-      <a href="#history-title" data-dashboard-link hidden>Projects</a>
-      <a href="#work-history" data-dashboard-link hidden>Work history</a>
-      <a href="#reports" data-dashboard-link hidden>Reports</a>
-      <a href="#sync-title" data-dashboard-link hidden>Data status</a>
-      <a href="https://www.jimmyweber.com/pages/projects/worklog/">About Worklog</a>
-    </nav>
   </header>
   <main class="shell" id="main">
     <div class="intro">
-      <div>
-        <h1>Worklog</h1>
-        <p>Projects, activity &amp; usage</p>
-      </div>
+      <h1>
+        <svg viewBox="0 0 44 44" aria-hidden="true"><path d="M4 20v5m6-12v19m6-27v34m6-24v14m6-20v26m6-20v14m6-10v6"/></svg>
+        Worklog
+      </h1>
+      <p class="tagline">Projects, activity &amp; usage</p>
       <p id="updated" class="updated" hidden></p>
     </div>
     <p id="status" role="status">Loading work history…</p>
@@ -85,7 +112,7 @@
                   <option value="linear">Linear</option>
                 </select>
               </label>
-              <button type="button" id="gta-story-open" aria-haspopup="dialog" aria-controls="gta-story">
+              <button type="button" id="gta-story-open" aria-haspopup="dialog" aria-controls="gta-story" aria-label="Open IG Story for agents and subagents">
                 <svg width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                   <rect x="1" y="1" width="10" height="16" rx="2"/><path d="M4 14h4"/>
                 </svg>
@@ -109,18 +136,18 @@
         <p id="gta-status" role="status" hidden></p>
       </details>
 
-      <section class="overview" aria-labelledby="summary-title">
-        <div class="section-header summary-header">
-          <h2 id="summary-title" tabindex="-1">Overview</h2>
+      <section class="dashboard-panel overview" aria-labelledby="summary-title">
+        <div class="section-header dashboard-heading summary-header">
+          <h2 class="dashboard-title" id="summary-title" tabindex="-1"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M1 13h6l4-10 6 18 4-11 2 3h4"/></svg>Overview</h2>
           <div class="range-picker">
-            <div class="range-presets" role="group" aria-label="Activity date range">
+            <div class="panel-segments range-presets" role="group" aria-label="Activity date range">
               <button type="button" data-period="today" aria-pressed="false">Today</button>
               <button type="button" data-period="7" aria-pressed="false">7 days</button>
               <button type="button" data-period="30" aria-pressed="false">30 days</button>
               <button type="button" data-period="all" aria-pressed="true">All</button>
               <button type="button" data-period="custom" aria-pressed="false" aria-controls="custom-range" aria-expanded="false">Custom</button>
             </div>
-            <label class="field month-picker"><span class="month-label">Month</span> <select id="period" aria-label="Choose a recorded month"></select></label>
+            <label class="field month-picker"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg> <select id="period" aria-label="Choose a recorded month"></select></label>
           </div>
         </div>
         <form id="custom-range" class="custom-range" hidden>
@@ -130,124 +157,117 @@
           <span id="range-error" role="status"></span>
         </form>
         <div class="scope-controls">
-          <label class="field">Project <select id="project-filter"><option value="">All projects</option></select></label>
-          <label class="field">Codex device <select id="device-filter"><option value="">All devices</option></select></label>
-          <button class="scope-clear" id="clear-scope" type="button">Reset</button>
-          <span id="active-days"></span>
+          <label class="field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+            <select id="project-filter" aria-label="Project"><option value="">All projects</option></select>
+          </label>
+          <label class="field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+            <select id="device-filter" aria-label="Codex device"><option value="">All devices</option></select>
+          </label>
+          <button class="scope-clear" id="clear-scope" type="button" aria-label="Reset filters and date range">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1.3 7"/></svg><span>Reset</span>
+          </button>
+          <p id="range-caption" class="range-caption" role="status"></p>
         </div>
-        <p id="range-caption" class="caption range-caption" role="status"></p>
-        <p id="token-source" class="caption"></p>
-        <dl class="metrics" id="metrics"></dl>
+        <div id="metrics"></div>
+        <p id="token-source"></p>
         <div class="usage-inline" id="usage-remaining" role="group" aria-label="Codex usage remaining"><span>Usage remaining</span><span>Unavailable</span></div>
       </section>
 
-      <div id="activity" class="charts" tabindex="-1">
-      <section class="panel heatmap" aria-labelledby="heatmap-title">
-        <div class="section-header">
-          <div>
-            <h2 id="heatmap-title">Activity heatmap</h2>
-            <p class="caption">Last 90 days</p>
-          </div>
-          <div class="heatmap-metrics" role="group" aria-label="Heatmap metric">
-            <button type="button" data-metric="all" aria-pressed="true">All</button>
-            <button type="button" data-metric="commits" aria-pressed="false">Commits</button>
-            <button type="button" data-metric="pushes" aria-pressed="false">Pushes</button>
-            <button type="button" data-metric="both" aria-pressed="false">Both</button>
-            <button type="button" data-metric="agents" aria-pressed="false">Agents</button>
-            <button type="button" data-metric="subagents" aria-pressed="false">Subagents</button>
-            <button type="button" data-metric="tokens" aria-pressed="false">Tokens</button>
-          </div>
-        </div>
-        <div class="plot-scroll">
-          <div class="heatmap-grid" id="heatmap-grid" role="group" aria-label="Daily activity, Monday through Sunday"></div>
-        </div>
-        <div class="heatmap-legend" role="group" aria-label="Heatmap shading from zero to highest activity, with hatching for unavailable data">
-          <span>0</span>
-          <i data-level="0" aria-hidden="true"></i><i data-level="1" aria-hidden="true"></i><i data-level="2" aria-hidden="true"></i><i data-level="3" aria-hidden="true"></i><i data-level="4" aria-hidden="true"></i>
-          <span>Most</span><i class="heatmap-missing" aria-hidden="true"></i><span>Unavailable</span>
-        </div>
-        <div class="heatmap-detail">
-          <div class="day-header">
-            <time id="day-date"></time>
-            <div class="day-controls" role="group" aria-label="Inspect a heatmap date">
-              <button type="button" id="day-previous" aria-label="Previous day">←</button>
-              <button type="button" id="day-today">Today</button>
-              <button type="button" id="day-next" aria-label="Next day">→</button>
-            </div>
-          </div>
-          <button id="view-day" type="button" class="day-jump">View day in history →</button>
-          <div id="heatmap-detail" aria-live="polite" aria-atomic="true"></div>
-          <details class="week-recap">
-            <summary>Week of <span id="week-dates"></span></summary>
-            <p id="week-tokens"></p>
-            <p id="week-coverage" class="caption"></p>
-          </details>
-        </div>
-      </section>
+      <section id="activity" class="dashboard-panel heatmap" tabindex="-1" aria-labelledby="heatmap-title"></section>
 
-      <section class="panel activity" aria-labelledby="chart-title">
-        <div class="section-header">
-          <div>
-            <h2 id="chart-title">Activity over time</h2>
-            <p class="caption" id="chart-period"></p>
+      <section id="ai-usage" class="dashboard-panel" aria-labelledby="ai-title" tabindex="-1"></section>
+      <section id="devices" class="dashboard-panel" tabindex="-1"></section>
+      <section class="dashboard-panel project-panel" aria-labelledby="history-title">
+        <div class="dashboard-heading">
+          <h2 class="dashboard-title" id="history-title" tabindex="-1">
+            <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 18V5a2 2 0 0 1 2-2h6l3 3h7a2 2 0 0 1 2 2v2M3 19l2-8a2 2 0 0 1 2-1.5h16a1.5 1.5 0 0 1 1.4 2L22 19a2 2 0 0 1-2 1.5H5A2 2 0 0 1 3 19Z"/></svg>
+            Projects
+          </h2>
+          <span id="project-count" role="status"></span>
+          <div class="panel-segments" role="group" aria-label="Project visibility">
+            <button type="button" data-visibility="all" aria-pressed="true">All</button>
+            <button type="button" data-visibility="public" aria-pressed="false">Public</button>
+            <button type="button" data-visibility="private" aria-pressed="false">Private</button>
           </div>
-          <label class="field"><span class="chart-metric-label">Metric</span>
-            <select id="chart-metric" aria-label="Activity chart metric">
-              <option value="commits">Commits</option>
-              <option value="pushes">Pushes</option>
-              <option value="agents">Agents</option>
-              <option value="subagents">Subagents</option>
-            </select>
+          <label class="field project-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="search" type="search" aria-label="Search projects or commits" placeholder="Search projects">
+          </label>
+          <label class="field project-sort">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11M3 11h8M3 16h5M18 5v15m-4-4 4 4 4-4"/></svg>
+            <select id="project-order" aria-label="Sort projects by"><option value="commits">Most commits</option><option value="pushes">Most pushes</option><option value="recent">Last active</option><option value="tokens">Most tokens</option><option value="agents">Most agents</option><option value="subagents">Most subagents</option></select>
           </label>
         </div>
-        <div class="plot-scroll">
-          <div class="chart" id="chart" role="group" aria-label="Choose a date to inspect"></div>
-        </div>
-        <div class="chart-detail" id="chart-detail" aria-live="polite" aria-atomic="true"></div>
-      </section>
-      </div>
-
-      <section id="ai-usage" tabindex="-1"></section>
-      <section id="devices" tabindex="-1"></section>
-      <section class="history" aria-labelledby="history-title">
-        <div class="section-header">
-          <div>
-            <h2 id="history-title" tabindex="-1">Projects</h2>
-            <p class="caption" id="project-count" aria-live="polite"></p>
-          </div>
-          <label class="field">Sort by <select id="project-order"><option value="commits">Commits</option><option value="pushes">Pushes</option><option value="tokens">Observed tokens</option><option value="agents">Agents</option><option value="subagents">Subagents</option></select></label>
-          <label class="field search">Search <input id="search" type="search" placeholder="Find a project or commit"></label>
-        </div>
-        <p class="caption" id="attribution-note"></p>
-        <div class="project-legend"><span><i></i> Commits</span><span><i></i> Pushes</span></div>
+        <p id="project-scope"></p>
         <div id="projects"></div>
-        <button type="button" id="show-projects" class="show-projects" hidden>Show all projects</button>
+        <button type="button" id="show-projects" aria-controls="projects" hidden>Show all projects</button>
+        <div id="attribution-note"></div>
       </section>
 
-      <section id="work-history" tabindex="-1"></section>
-      <section id="reports" tabindex="-1" aria-labelledby="reports-title">
-        <div class="section-header">
-          <h2 id="reports-title">Reports</h2>
-          <a class="gta-link" href="#gta-report">GTA REPORT ↗</a>
+      <section class="dashboard-panel" id="work-history" tabindex="-1"></section>
+      <section class="dashboard-panel" id="reports" tabindex="-1" aria-labelledby="reports-title">
+        <div class="dashboard-heading">
+          <h2 class="dashboard-title" id="reports-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            Reports
+          </h2>
+          <span id="report-count"></span>
+          <p class="gallery-scope">All projects and devices · Filters don’t apply</p>
+          <a class="report-return" href="#summary-title">Back to overview
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+          </a>
         </div>
-        <p class="caption report-scope">All projects and devices · Sep 19 – Nov 18, 2026 compared with Nov 19 onward · Independent of dashboard filters</p>
-        <a class="device-link report-return" href="#summary-title">Back to overview ↑</a>
+        <div class="report-gallery">
+          <article class="report-tile" id="gta-preview" aria-labelledby="gta-cover-title">
+            <div class="report-card">
+              <div class="report-cover gta-cover">
+                <div class="gta-cover-type">
+                  <span aria-hidden="true">★★★★★</span>
+                  <h3 id="gta-cover-title">GTA <span>REPORT</span></h3>
+                </div>
+              </div>
+              <div class="report-content">
+                <p class="report-title">Vibe coding before and after GTA VI</p>
+                <div class="gta-sample" hidden>
+                  <div class="gta-stat">
+                    <strong></strong>
+                    <span>Agents per day</span>
+                  </div>
+                  <div class="gta-trend">
+                    <div class="gta-mini" role="img"></div>
+                    <div class="gta-dates"></div>
+                  </div>
+                </div>
+                <p class="gta-note" hidden></p>
+                <div class="report-actions">
+                  <a class="report-open gta-link" href="#gta-report" aria-label="Open GTA report">Open report
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                  </a>
+                  <button type="button" id="gallery-story" aria-haspopup="dialog" aria-controls="gta-story" aria-label="Open IG Story for agents and subagents" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>
+                    IG Story
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
       </section>
-      <details class="sync-status" id="data-status">
-        <summary id="sync-title">Data status</summary>
-        <table class="sync-table">
-          <caption id="sync-caption"></caption>
-          <thead>
-            <tr>
-              <th scope="col">Device</th>
-              <th scope="col">GitHub commits</th>
-              <th scope="col">GitHub pushes</th>
-              <th scope="col">Codex</th>
-            </tr>
-          </thead>
-          <tbody id="sync-devices"></tbody>
-        </table>
-        <p class="context">Push history and token counts may be incomplete. Sessions count once per active day on each device. Missing data is shown as unavailable; older reports are marked stale.</p>
+      <details class="dashboard-panel sync-status" id="data-status" open>
+        <summary class="dashboard-heading" id="sync-title">
+          <span class="dashboard-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>
+            Data status
+          </span>
+          <span id="sync-overall"></span>
+          <span id="sync-caption"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+        </summary>
+        <div id="sync-devices"></div>
+        <div id="sync-account"></div>
+        <p class="sync-note">GitHub times show when each device checked for activity. Push history and token counts may be incomplete. Sessions count once per active day on each device.</p>
       </details>
     </div>
   </main>
@@ -266,7 +286,7 @@
         </header>
         <div class="story-result">
           <strong id="story-change"></strong>
-          <div>Daily OpenAI Usage<small id="story-measure"></small><span id="story-averages"></span></div>
+          <div>Codex sessions<small id="story-measure"></small><span id="story-averages"></span></div>
         </div>
         <div class="story-plot">
           <div id="story-ticks" aria-hidden="true"></div>
@@ -291,6 +311,10 @@
       </article>
     </div>
   </dialog>
-  <footer class="shell"><span>Worklog</span><a href="https://www.jimmyweber.com/home/">JimmyWeber.com</a></footer>
+  <footer class="shell">
+    <a href="https://www.jimmyweber.com/home/">JimmyWeber.com</a>
+    <a href="https://www.jimmyweber.com/pages/projects/worklog/">About Worklog</a>
+    <a href="#main">Back to top ↑</a>
+  </footer>
 </body>
 </html>

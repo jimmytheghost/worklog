@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mergeGitHubHistory } from "../src/github-history.js";
+import { buildMetricSeries, seriesCsv } from "../src/metric-series.js";
+import { compareMetric } from "../src/comparison.js";
+import { gitCoverage, gitDayQuality, mergeGitHubHistory } from "../src/github-history.js";
 
 const month = "2026-11";
 const date = `${month}-16`;
@@ -55,4 +57,31 @@ test("anonymous commits stay deduplicated and redacted even beside named older o
     assert.equal(merged.commits, 1);
     assert.doesNotMatch(JSON.stringify(merged), /example|Synthetic|https:/);
   }
+});
+
+test("a stale check ten minutes into a Denver day cannot support a full-day decline", () => {
+  const now = Date.parse("2026-12-01T07:00:00Z");
+  const coverage = gitCoverage([{ commitsAt: "2026-11-17T07:10:00Z" }], "America/Denver", now, 35);
+  const day = { date: "2026-11-17", commits: 0, pushes: null };
+  const { partial, stale } = gitDayQuality(day, coverage);
+  assert.deepEqual([...partial], ["commits", "projects"]);
+  assert.deepEqual([...stale], ["commits", "projects"]);
+  assert.equal(compareMetric(0, 3, { partial: partial.has("commits") }), "Prior 3");
+  const series = buildMetricSeries({ days: [{ ...day, partialMetrics: [...partial], staleMetrics: [...stale] }] },
+    "commits", { start: day.date, end: day.date });
+  assert.match(seriesCsv(series, "commits"), /,0,partial,true/);
+  assert.equal(gitDayQuality({ ...day, date }, coverage).partial.size, 0);
+});
+
+test("a later shared check closes earlier dates and ages independently of pushes", () => {
+  const now = Date.parse("2026-11-18T07:20:00Z");
+  const coverage = gitCoverage([
+    { commitsAt: "2026-11-18T06:50:00Z", pushesAt: "2026-11-18T06:45:00Z" },
+    { commitsAt: "2026-11-18T07:15:00Z" },
+  ], "America/Denver", now, 35);
+  const { partial, stale } = gitDayQuality({ date: "2026-11-17", commits: 0, pushes: 2 }, coverage);
+  assert.deepEqual([...partial], ["pushes", "projects"]);
+  assert.deepEqual([...stale], ["pushes", "projects"]);
+  assert.equal(coverage.commits.through, "2026-11-18");
+  assert.equal(coverage.pushes.through, "2026-11-17");
 });

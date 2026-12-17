@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { historyRows } from "../src/work-history.js";
+import { buildMetricSeries, seriesCsv } from "../src/metric-series.js";
 import { selectToday } from "../src/today-range.js";
 
 const end = "2026-11-18T05:30:00.000Z";
@@ -150,4 +152,21 @@ test("rolling totals omit legacy session-start counters when a daily-counter sou
   assert.equal(result.tokens, 7);
   assert.equal(result.tokensKnowledge, "partial");
   assert.equal(result.dailyCounters, true);
+});
+
+test("a missing companion qualifies every 24-hour session subtotal, history row and CSV cell", () => {
+  const report = primary([window({ agents: 1, agentDays: [{ localDate: "2026-11-17", agents: 1, subagents: 0 }] })]);
+  for (const options of [{ expectedDevices: ["windows-pc"] }, { available: false }]) {
+    const result = selectToday([], report, [], "America/Denver", options);
+    assert.equal(result.tokensKnowledge, "partial");
+    assert.equal(result.totals.agents, 1);
+    assert.ok(historyRows(result).every(row => /Agents [01] \(partial\) · Subagents 0 \(partial\)/.test(row.subject)));
+    for (const key of ["agents", "subagents"]) {
+      const points = buildMetricSeries(result, key, result.bounds);
+      assert.equal(points.length, 2);
+      assert.ok(points.every(point => point.partial));
+      const csv = seriesCsv(points, key, result.bounds);
+      assert.equal(csv.match(/,partial/g)?.length, 2);
+    }
+  }
 });

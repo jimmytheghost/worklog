@@ -113,40 +113,46 @@ The path can be overridden with `GITHUB_IDENTITIES_PATH`. Restart the local serv
 
 ## Website
 
-[Open the dashboard](https://www.jimmyweber.com/worklog/). Start with **Overview** and choose Today, 7 days, 30 days, All, a month or a custom range. The fixed 90-day heatmap gives you a quick way to inspect individual dates. Use the range controls and explorer to go further back. Choose a completed month to compare it with the preceding month. A rolling or custom range uses the preceding equal number of days. Incomplete periods show prior values where available and skip percentage changes.
+[Open the live dashboard](https://www.jimmyweber.com/worklog/).
+
+Start with **Overview** and choose Today, 7 days, 30 days, All, a month or a custom range. The heatmap has its own trailing 90 or 365 days. Open any day in Work history, then clear the day or go Back to return to your original range. Choose a completed month to compare it with the preceding month. A rolling or custom range uses the preceding equal number of days. Incomplete periods show prior values where available and skip percentage changes.
+
+**Active Git days** counts dates with at least one commit or push. The **Overall index** line averages available metrics after scaling each to its own peak. Toggling individual lines leaves the index unchanged.
 
 **Which token number am I looking at?** With all projects and devices selected, **All** uses the signed-in Codex account’s lifetime figure. Calendar ranges and daily CSV rows use the dates and counts Codex supplies. The last reported date can lag today. Recent local activity is shown separately and never added to the account total.
 
-Selecting a project, a device or **24H** switches to **Observed tokens**. These are local measurements. The service uses precise session activity where available and can fill gaps from short, same-day changes in the Codex thread index. A first reading establishes a baseline. Missing history stays missing. The account total can be larger than the sum of the available device observations.
+Selecting a project or device switches to **Local tokens**. The **24H** view shows **Observed tokens**. These are local measurements. The service uses precise session activity where available and can fill gaps from short, same-day changes in the Codex thread index. A first reading establishes a baseline. Missing history stays missing. The account total can be larger than the sum of the available device observations.
 
 Choose a project or recording device in Overview. The Codex device filter changes local usage counts. Shared GitHub history stays visible because observing a commit on a machine does not establish where it was written. The URL keeps your dates and filters. CSV files contain the filtered numbers and coverage without project names or commit text.
 
 | To find out… | Where to look |
 | --- | --- |
-| How many tokens did I use on a particular day? | Choose **Tokens** for the daily chart, data table and CSV export. Under the heatmap, use the arrows to inspect recent dates or expand the week for a subtotal and the number of measured days. |
-| Which projects did I work on? | Search **Projects** by repository or commit subject. Sort by tokens to find observed AI work, including projects without commits. Expand a project to see commits and pushes separately. |
-| What happened on a busy day? | Choose a peak in **AI usage** or a date under the heatmap. In **Work history**, search, filter by activity type and load more entries. Codex counts appear by day. |
-| Where did the tokens come from? | Compare device coverage in **AI usage**. Named project totals require one confirmed public GitHub match. Private, missing and ambiguous associations stay in **Unattributed**. A device with monthly totals alone cannot supply daily project figures. |
-| How busy were my agents? | Compare **Sessions** (top-level agents) and **Subagents** over the same dates. A session active on three days contributes three to the range total. |
+| How many tokens did I use on a particular day? | Open **Explore**, select **Account tokens** or **Local tokens** as available, and group by day. Use **Data table** or **Export CSV** for exact values. Under the heatmap, use the arrows to inspect recent dates or expand the week for a subtotal and the number of measured days. |
+| Which projects did I work on? | Search **Projects** by repository, codename or commit subject. Filter by visibility and sort by activity or local Codex totals. Each timeline scales to the project’s own peak, with commits above and pushes below. Expand a row for exact totals and individual Git events. |
+| What happened on a busy day? | Choose a day on the activity heatmap. In **Work history**, search, filter by activity type and load more entries. Codex counts appear by day. |
+| Where did the tokens come from? | Compare device coverage in **Codex by device**. Named project totals require one confirmed public GitHub match. Private, missing and ambiguous associations stay in **Unattributed**. A device with monthly totals alone cannot supply daily project figures. |
+| How busy were my agents? | Compare **Agents** (top-level sessions) and **Subagents** over the same dates. A session active on three days contributes three to the range total. |
 | How current are the numbers? | Open **Data status** for each machine’s collection times. **Usage remaining** shows the latest verified account allowance and reset time, independently of the selected dates. |
 
 **Reading the totals.** Today follows the reporting calendar, which defaults to Denver time. The explorer’s **24H** view uses a rolling 24-hour interval. Shared GitHub commits and identified pushes count once across devices. Local Codex observations add across recording devices. A resumed session contributes the token increase observed on each day. Monthly-only reports cannot fill daily gaps. A partial count is a known subtotal. Unavailable means there is no usable value. [Daily validation and rollout](https://github.com/jimmytheghost/worklog/blob/main/docs/daily-token-validation.md)
 
-**Allowance history** shows remaining percentages, window durations, reset times and observation times from successful primary account readings. Use the slider to inspect a sample. Breaks indicate gaps or resets. This history begins with the first saved sample on December 12, 2026. It stays independent of project and device filters. The current gauge hides expired windows and reports at least 35 minutes old.
+**Private project names** are optional display labels. Only add approved names to [project-names.js](apps/website/src/project-names.js), keyed by the 12-character suffix of a published anonymous label. Everyone who can load the site can read this list. A name changes how a project appears in the dashboard and search. It leaves private Git details hidden and preserves the original filters, counts and attribution.
 
-The header squares switch between green, neon blue and grey palettes. The browser remembers the selection. Each palette uses five heatmap tones and hatching for unavailable days.
+**Allowance history** shows remaining percentages, window durations, reset times and observation times from successful primary account readings. Use the slider to inspect a sample. Breaks indicate gaps or resets. This history begins with the first saved sample on December 12, 2026. It stays independent of project and device filters. Usage remaining hides expired windows and reports at least 35 minutes old. The history dial labels earlier or expired observations **at reading**.
 
 **When computers sleep.** The site keeps the last verified publication and shows its age. An enrolled Worklog service publishes after successful or partial syncs, including the next sync after reconnecting. A paired computer can update the shared account figures. Each device can refresh only its own local observations. Open tabs check for changes every visible minute and when you return or reconnect. No separate scheduled publisher is needed.
 
-**Public data.** Only confirmed public repositories get names, subjects and links. Other Git projects retain anonymous labels and activity times. Unconfirmed Codex project matches stay unattributed. The site receives aggregate usage and account statistics. Credentials stay on the enrolled machines. [Live Worklog](https://www.jimmyweber.com/worklog/) · [Website operations and Mac mini setup](WEBSITE-HANDOFF.md)
+**Dashboard controls.** Open the color swatch in the header to choose Lime, Neon blue, Violet, Coral, Amber or Mono. The browser remembers your choice when local storage is available. In Work history, **Show less** returns to the first 24 rows and keeps your filters.
+
+**Public data.** The feeds include aggregate Codex activity, Git event counts and timestamps. Public repositories can include names, commit subjects and links. Private repositories use opaque labels and omit original subjects and links. Unconfirmed Codex project matches stay unattributed. Credentials stay on the enrolled machines. The dashboard shows approved display names from the separate public list above. [Live Worklog](https://www.jimmyweber.com/worklog/) · [Website operations and Mac mini setup](WEBSITE-HANDOFF.md)
 
 ### Special report
 
-Open the [GTA REPORT](https://www.jimmyweber.com/worklog/#gta-report) banner above Overview or follow the link in [Reports](https://www.jimmyweber.com/worklog/#reports) for my GTA VI vacation graph. It compares September 19–November 18, 2026 with November 19 through the latest published day, independently of the date picker. Choose commits, pushes, agents, or subagents to see the daily chart. The Y-axis defaults to a square-root scale to make smaller counts easier to see. Choose Linear for bar heights proportional to daily counts. Averages include recorded zeros and skip unavailable days. [IG Story](https://www.jimmyweber.com/worklog/#gta-story) opens a 9:16 HTML report with all four comparisons. Daily OpenAI Usage measures observed Codex agents plus subagents per day. Only days with both counts contribute to the combined average. The Story uses the current chart scale. **Save HTML** downloads a self-contained copy with the displayed data and artwork.
+Open the [GTA REPORT](https://www.jimmyweber.com/worklog/#gta-report) banner above Overview or follow the link in [Reports](https://www.jimmyweber.com/worklog/#reports) for my GTA VI vacation graph. It compares September 19–November 18, 2026 with November 19 through the latest published day, independently of the date picker. Choose commits, pushes, agents, or subagents to see the daily chart. The Y-axis defaults to a square-root scale to make smaller counts easier to see. Choose Linear for bar heights proportional to daily counts. Averages include recorded zeros and skip unavailable days. [IG Story](https://www.jimmyweber.com/worklog/#gta-story) opens a 9:16 HTML report with all four comparisons. The banner compares agents per day. The Story combines agents and subagents under **Codex sessions**. Only days with both counts contribute to the combined average. Comparisons omit percentages for incomplete or stale data and zero baselines. The Story keeps the current chart scale and coverage notes. **Save HTML** downloads a self-contained copy with the displayed data and artwork.
 
 ## Dashboard build plan
 
-The [dashboard build plan and results](docs/dashboard-build-plan.md) cover metric definitions, privacy limits, subagent assignments and release checks. The Mac publishes account usage, daily project totals and allowance history. The Windows report remains available while its service and publisher await upgrade and reconciliation.
+The [dashboard build plan and results](docs/dashboard-build-plan.md) cover metric definitions, privacy limits, subagent assignments and release checks. Both the Mac and Windows services publish automatically after syncs. The [release record](docs/dashboard-build-plan.md#release-record) covers the checks and remaining gaps for each device.
 
 ## Make it yours
 
@@ -161,7 +167,7 @@ The [Windows heatmap handoff](docs/windows-heatmap-handoff.md) covers the pendin
 - [`packages/collector-github`](packages/collector-github) and [`packages/collector-codex`](packages/collector-codex): source adapters.
 - [`packages/domain`](packages/domain) and [`packages/storage`](packages/storage): event contracts and SQLite ledger.
 
-For browser development, run `pnpm --filter @agent-dashboard/website preview` to serve the public frontend with live published feeds. See the [local preview instructions](WEBSITE-HANDOFF.md#build-and-publish).
+For browser development, run `pnpm --filter @agent-dashboard/website preview` to serve the public frontend with live published feeds. See the [local preview instructions](WEBSITE-HANDOFF.md#build-and-publish). To review draft names, pass `--project-names /path/to/drafts.json` to `preview.mjs`. Supply a JSON object mapping anonymous suffixes to proposed names, such as `{"012345abcdef":"Example"}`. Keep the draft out of version control and the published files. The loopback server substitutes it in memory for the preview only.
 
 To develop the local API:
 
