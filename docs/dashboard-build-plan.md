@@ -1,8 +1,8 @@
 # Worklog dashboard build plan
 
-**Mac service and website live · December 12, 2026 · Windows verification pending**
+**Dashboard redesign live · December 16, 2026 · Windows verification pending**
 
-The [README](../README.md#website) covers shipped behavior. The next version is proposed below. The [release record](#release-record) and original build sequence document the December 12 implementation.
+The [README](../README.md#website) covers shipped behavior. The next version is proposed below. The [release record](#release-record) covers the dashboard rollout and the original December 12 implementation.
 
 ## Next version — mirror the source
 
@@ -64,6 +64,12 @@ For local tokens, test the optional thread index counter alongside existing evid
 The lead owns the metric definitions, privacy review and integration. For implementation, split independent work across account projection and fixtures, local counter reconciliation, and dashboard refresh and export checks. Use the [handoff rules](#subagent-assignments). Verify the deployed state in the release record before assuming either machine has been upgraded.
 
 ## Release record
+
+### December 16 dashboard redesign
+
+[Release and rollback](../WEBSITE-HANDOFF.md#dashboard-redesign-published-december-16-2026) · All 302 workspace tests, typecheck and build passed. Live browser checks covered Chromium at 320 and 1280 px, WebKit at 390 px and Firefox at 768 px. They verified day selection and browser history, keyboard focus after closing Explore, device filters, CSV totals and the standalone Story download. The November CSV contained 30 days and summed to 845 commits.
+
+### December 12 validation
 
 | Check | Result |
 | --- | --- |

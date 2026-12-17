@@ -11,9 +11,15 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Dashboard redesign published December 16, 2026
+
+The [live dashboard](https://www.jimmyweber.com/worklog/) runs `worklog-a2f90eff0835` from `1d91e0f`. The publisher verified 30 installed files and 40 public responses. A fresh comparison found no differences between the build and the server. The private recovery tag is `worklog--20261217T043509Z-2feb8c5f`. The frontend rollback above restores the December 12 dashboard. This release left the live feeds and services untouched.
+
+The complete Roboto Mono license ships as HTML. Cloudflare inserts analytics before the closing body tag, which triggered an automatic rollback on the first publish. Public checks now verify the HTML through the end of the supplied body content. The publisher still checks exact file hashes on the server.
+
 ## Dashboard published December 12, 2026
 
-The current frontend is `worklog-e900da990eac` from `705ee93`. The guarded publisher verified 16 changed files and 28 HTTP checks. Its private recovery tag is `worklog--20261213T053823Z-513bd507`. Use the frontend rollback command above only for the static assets. It leaves the live feeds, ledger and collectors in place.
+The December 12 frontend was `worklog-e900da990eac` from `705ee93`. The guarded publisher verified 16 changed files and 28 HTTP checks. Its private recovery tag is `worklog--20261213T053823Z-513bd507`. Use the frontend rollback command above only for the static assets. It leaves the live feeds, ledger and collectors in place.
 
 The Mac runs `caf2609` with migration 0003 and the corresponding activity publisher. The retained private backup includes the pre-migration ledger, runtime, migration files, launch agents and publisher. For a runtime rollback restore the prior service bundle, migration directory and publisher together, restart the one service and check health. Preserve newer observations and the additive table. Keep the ledger backup for recovery. Windows has yet to verify daily and project rows.
 
@@ -105,11 +111,11 @@ The feeds include public repository names, public commit subjects and links, agg
 
 ## Date range picker
 
-The summary header offers Today, 7 days, 30 days, All, recorded months and inclusive custom dates. Preserve links with `range`, `start`/`end` or `month`. In the redesign preview, the heatmap has an independent 90 or 365 day window. A `day` parameter selects one calendar day in Work history while preserving the dashboard range. The detailed explorer also offers Last 24 hours.
+The summary header offers Today, 7 days, 30 days, All, recorded months and inclusive custom dates. Preserve links with `range`, `start`/`end` or `month`. The heatmap has an independent 90 or 365 day window. A `day` parameter selects one calendar day in Work history while preserving the dashboard range. The detailed explorer also offers Last 24 hours.
 
 ## Metric explorer
 
-In the redesign preview, **Explore** opens below the heatmap for the selected range. A single visible metric opens directly. Otherwise the explorer starts with commits. Choose another metric from the dropdown. Collapse or Escape returns focus to **Explore**. Curves break at unavailable intervals.
+**Explore** opens below the heatmap for the selected range. A single visible metric opens directly. Otherwise the explorer starts with commits. Choose another metric from the dropdown. Collapse or Escape returns focus to **Explore**. Curves break at unavailable intervals.
 
 Controls include a rolling 30-day preset, 3/6/12-calendar-month presets, all history, custom dates, daily/weekly/monthly grouping, chart/table views, area fill, points, and aggregate CSV download. The 30D preset includes the latest reported date and the previous 29 calendar days; longer month presets include the latest recorded month through its latest published day. Hover/touch, click-to-pin, arrow keys, and previous/next buttons inspect intervals. Range stats show observed total, average per observed interval, peak, and coverage. Project totals count distinct repositories across the range. Missing intervals remain gaps, observed zero stays zero, and intervals mixing known and unavailable days are partial. Push and Codex observations retain the existing feed coverage limits and Sync status.
 

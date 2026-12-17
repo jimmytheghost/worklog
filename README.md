@@ -113,7 +113,7 @@ The path can be overridden with `GITHUB_IDENTITIES_PATH`. Restart the local serv
 
 ## Website
 
-[Open the live dashboard](https://www.jimmyweber.com/worklog/). The following controls describe the [redesign preview](WEBSITE-HANDOFF.md#build-and-publish), pending review.
+[Open the live dashboard](https://www.jimmyweber.com/worklog/).
 
 Start with **Overview** and choose Today, 7 days, 30 days, All, a month or a custom range. The heatmap has its own trailing 90 or 365 days. Open any day in Work history, then clear the day or go Back to return to your original range. Choose a completed month to compare it with the preceding month. A rolling or custom range uses the preceding equal number of days. Incomplete periods show prior values where available and skip percentage changes.
 
@@ -136,9 +136,9 @@ Choose a project or recording device in Overview. The Codex device filter change
 
 **Allowance history** shows remaining percentages, window durations, reset times and observation times from successful primary account readings. Use the slider to inspect a sample. Breaks indicate gaps or resets. This history begins with the first saved sample on December 12, 2026. It stays independent of project and device filters. Usage remaining hides expired windows and reports at least 35 minutes old. The history dial labels earlier or expired observations **at reading**.
 
-**Dashboard preview.** Open the color swatch in the header to choose Lime, Neon blue, Violet, Coral, Amber or Mono. The browser remembers your choice when local storage is available. In Work history, **Show less** returns to the first 24 rows and keeps your filters.
+**Dashboard controls.** Open the color swatch in the header to choose Lime, Neon blue, Violet, Coral, Amber or Mono. The browser remembers your choice when local storage is available. In Work history, **Show less** returns to the first 24 rows and keeps your filters.
 
-**Public data.** The feeds include aggregate Codex activity, Git event counts and timestamps. Public repositories can include names, commit subjects and links. Private repositories use opaque labels and omit original subjects and links. The preview shows approved display names from the separate public list above. [Live Worklog](https://www.jimmyweber.com/worklog/) · [Website operations and Mac mini setup](WEBSITE-HANDOFF.md)
+**Public data.** The feeds include aggregate Codex activity, Git event counts and timestamps. Public repositories can include names, commit subjects and links. Private repositories use opaque labels and omit original subjects and links. The dashboard shows approved display names from the separate public list above. [Live Worklog](https://www.jimmyweber.com/worklog/) · [Website operations and Mac mini setup](WEBSITE-HANDOFF.md)
 
 ### Special report
 
