@@ -16,7 +16,7 @@ TOOLS_DIRECTORY = Path("JimmyWeber.com_5.3-rebuild/scripts")
 SIBLING_TOOLS = HERE.parents[2] / TOOLS_DIRECTORY
 TOOLS = SIBLING_TOOLS if SIBLING_TOOLS.is_dir() else Path.home() / "Dropbox/_Personal Projects" / TOOLS_DIRECTORY
 FILES = (
-    "dashboard-panel.css", "projects.js", "projects.css", "project-names.js", "heatmap.js", "heatmap.css", "overview.js", "overview-series.js", "overview.css", "roboto-mono-latin.woff2", "roboto-mono-license.txt", "feed-refresh.js", "account-tokens.js", "ai-view.js", "ai-view.css", "device-view.js", "device-view.css", "scope.js", "comparison.js", "work-history.js", "work-history.css", "gta-story.js", "gta-story.css", "gta-report.js", "gta-report.css", "sunset.svg", "usage-remaining.js", "activity.js", "week-recap.js", "date-ranges.js",
+    "dashboard-panel.css", "projects.js", "projects.css", "project-names.js", "heatmap.js", "heatmap.css", "overview.js", "overview-series.js", "overview.css", "roboto-mono-latin.woff2", "roboto-mono-license.html", "feed-refresh.js", "account-tokens.js", "ai-view.js", "ai-view.css", "device-view.js", "device-view.css", "scope.js", "comparison.js", "work-history.js", "work-history.css", "gta-story.js", "gta-story.css", "gta-report.js", "gta-report.css", "sunset.svg", "usage-remaining.js", "activity.js", "week-recap.js", "date-ranges.js",
     "today-range.js", "github-history.js", "heatmap-metrics.js", "metric-explorer.js",
     "metric-series.js", "metric-explorer.css", "styles.css", "jimmyweber-skull.svg", "preview.png",
     "index.html",
