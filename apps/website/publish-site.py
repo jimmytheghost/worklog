@@ -47,10 +47,20 @@ def main():
     else:
         build = HERE / "dist"
         sources = [f"html/worklog/{name}={build / name}" for name in FILES]
-        checks = [{"path": "/worklog/", "contains": "<title>Worklog | Jimmy Weber</title>"}]
-        for name in FILES[:-1]:
-            digest = hashlib.sha256((build / name).read_bytes()).hexdigest()
-            checks.append({"path": f"/worklog/{name}?v={digest[:16]}", "sha256": digest})
+        checks = []
+        for name in FILES:
+            body = (build / name).read_bytes()
+            digest = hashlib.sha256(body).hexdigest()
+            path = "/worklog/" if name == "index.html" else f"/worklog/{name}?v={digest[:16]}"
+            if name.endswith(".html"):
+                # Cloudflare can inject analytics before </body>. Check the full
+                # page up to that point publicly and the exact file at origin.
+                content, closing, _ = body.decode("utf-8").partition("</body>")
+                if not closing or not content.strip():
+                    raise ValueError(f"Invalid HTML release file: {name}")
+                checks.append({"path": path, "contains": content})
+            else:
+                checks.append({"path": path, "sha256": digest})
         result = deploy.prepare("worklog", sources, checks)
     print(json.dumps(result, indent=2))
 
