@@ -1,13 +1,13 @@
 # Worklog PC handoff
 
-**December 13, 2026 • Windows agent • Upgrade and verify this PC**
+**Migration completed December 13, 2026.** The active checkout is `%LOCALAPPDATA%\WorklogRuntime\source-mirror`. Two independent refreshes verified automatic delivery, and the archive backfill reconciled with the dashboard. [Release evidence](dashboard-build-plan.md#release-record) · [Remaining checks](handoff.md#pending-work)
 
-When Jimmy points you here for setup, carry out the migration in this Windows session. Finish with a working tray, one local service and a verified automatic update on [live Worklog](https://www.jimmyweber.com/worklog/). Leave the Mac, server configuration and frontend alone. Report any blocked checks separately. Do not create scheduled tasks, monitoring jobs or reminders.
+For routine updates, follow the [Windows update instructions](../apps/windows/README.md#updating). For verification, start with the [acceptance checks](#6-acceptance-checks). The migration steps below are for setup or recovery. Skip steps that already pass. Leave the Mac, server configuration and frontend alone. Do not create scheduled tasks, monitoring jobs or reminders.
 
 ## What is already live
 
 - The Mac and site run the source mirror. The primary feed `activity.json` supplies the newest verified Codex account total and daily buckets. A paired PC can advance that reading even with the Mac asleep. Device, project and rolling 24-hour views use separate local observations. Missing data stays unknown.
-- This PC must remain the secondary `windows-pc` in `codex-devices.json` with reporting zone `America/Denver`. At rollout its last report was December 10 at 10:16:25 UTC, without daily token rows. Check current timestamps before changing anything. If already upgraded, verify and repair only what is missing.
+- This PC must remain the secondary `windows-pc` in `codex-devices.json` with reporting zone `America/Denver`. The December 13 backfill added daily token rows. Check current timestamps before changing anything.
 - The host rejects the old Windows uploader to protect private Git activity. Leave the guarded feed link and private pairing file alone. **Never run the publisher without `--device windows-pc` on this PC.** Never copy a Mac ledger, login, account proof or SSH key. Both machines may be off. Visitors should still see the previous report and its age.
 
 ## 1. Start from the correct checkout

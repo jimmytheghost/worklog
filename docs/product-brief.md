@@ -33,10 +33,10 @@ The macOS menu bar and Windows tray provide quick local checks. The public websi
 
 ### Public Worklog
 
-- Activity totals, a 90-day heatmap for commits, pushes, agents, and subagents, a period chart, and searchable project history with clickable GitHub commit subjects. The range picker offers Today, 7 days, 30 days, All, individual months, and inclusive custom dates. Each total opens a curved metric explorer with chart/table views and aggregate CSV export.
-- Static feeds from enrolled machines supply repository history and aggregate Codex usage. Shared commits and identified pushes count once. The heatmap ends on the current reporting date.
-- Sync status shows the last reported GitHub commit, GitHub push, and Codex collection per machine, with distinct current, stale, and unavailable states.
-- The header offers green, neon blue, and grey palettes. The browser remembers the selection, and each palette distinguishes zero and four activity levels in the heatmap.
+- Overview offers Today, 7 days, 30 days, All, individual months and inclusive custom dates. Explore opens a chart, data table and CSV export. The independent 90 or 365 day heatmap opens a day in Work history without losing the original range.
+- Static feeds supply GitHub activity and Codex usage. Shared commits and identified pushes count once. Account totals stay separate from local device and project observations.
+- Data status shows GitHub and Codex freshness for each machine. Project timelines and searchable Work history link to public GitHub commits where available.
+- The browser remembers the selected [color theme](../README.md#website) when storage is available.
 
 [JimmyWeber.com/worklog](https://www.jimmyweber.com/worklog/)
 

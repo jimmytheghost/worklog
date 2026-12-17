@@ -35,7 +35,7 @@ acquire_launch_lock() {
     sleep 0.1
   done
 
-  echo "Agent Dashboard is already being started by another launcher."
+  echo "Worklog is already being started by another launcher."
   echo "Try opening it again in a few seconds."
   pause_before_close
   exit 1
@@ -67,7 +67,7 @@ if service_is_ready; then
 fi
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "Agent Dashboard needs Node.js 24 or newer."
+  echo "Worklog needs Node.js 24 or newer."
   echo "Install Node.js, then run this launcher again."
   pause_before_close
   exit 1
@@ -75,7 +75,7 @@ fi
 
 NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
 if (( NODE_MAJOR < 24 )); then
-  echo "Agent Dashboard needs Node.js 24 or newer; found $(node --version)."
+  echo "Worklog needs Node.js 24 or newer. Found $(node --version)."
   pause_before_close
   exit 1
 fi
@@ -86,7 +86,7 @@ APP_STATE_DIR="$(node -p 'require("node:os").homedir() + "/.agent-dashboard"')"
 SERVICE_PID_FILE="$APP_STATE_DIR/service.pid"
 SERVICE_LOG_FILE="$APP_STATE_DIR/service.log"
 mkdir -p -m 700 "$APP_STATE_DIR" || {
-  echo "Could not create the local Agent Dashboard data directory."
+  echo "Could not create the local Worklog data directory."
   pause_before_close
   exit 1
 }
@@ -100,7 +100,7 @@ if [[ -f "$SERVICE_PID_FILE" ]]; then
     && "$SERVICE_PROJECT" == "$PROJECT_DIR" \
     && "$SERVICE_COMMAND" == *"apps/service/dist/server.js"* ]] \
     && kill -0 "$SERVICE_PID" >/dev/null 2>&1; then
-    echo "Agent Dashboard is still starting (process $SERVICE_PID)."
+    echo "Worklog is still starting (process $SERVICE_PID)."
     if wait_until_ready; then
       exit 0
     fi
@@ -120,7 +120,7 @@ fi
 
 if [[ ! -d node_modules || "$NEEDS_BUILD" -eq 1 ]]; then
   if ! command -v pnpm >/dev/null 2>&1; then
-    echo "Building Agent Dashboard requires pnpm 11."
+    echo "Building Worklog requires pnpm 11."
     echo "Install it with: corepack enable && corepack prepare pnpm@11.18.0 --activate"
     pause_before_close
     exit 1
@@ -128,7 +128,7 @@ if [[ ! -d node_modules || "$NEEDS_BUILD" -eq 1 ]]; then
 fi
 
 if [[ ! -d node_modules ]]; then
-  echo "Installing Agent Dashboard dependencies (first launch only)..."
+  echo "Installing Worklog dependencies (first launch only)..."
   CI=true pnpm install --frozen-lockfile || {
     echo "Dependency installation failed."
     pause_before_close
@@ -153,19 +153,19 @@ export CODEX_SYNC_ON_START="${CODEX_SYNC_ON_START:-1}"
 export GITHUB_SYNC_INTERVAL_MS="${GITHUB_SYNC_INTERVAL_MS:-900000}"
 export CODEX_SYNC_INTERVAL_MS="${CODEX_SYNC_INTERVAL_MS:-300000}"
 
-echo "Starting Agent Dashboard in the background..."
+echo "Starting Worklog in the background..."
 nohup node --max-old-space-size=192 --expose-gc apps/service/dist/server.js </dev/null >>"$SERVICE_LOG_FILE" 2>&1 &
 SERVICE_PID=$!
 print -r -- "$SERVICE_PID|$PROJECT_DIR" > "$SERVICE_PID_FILE"
 disown "$SERVICE_PID" 2>/dev/null || true
 
 if wait_until_ready; then
-  echo "Agent Dashboard is ready."
+  echo "Worklog is ready."
   echo "It will keep itself current in the background."
   exit 0
 fi
 
-echo "Agent Dashboard did not become ready within 30 seconds."
+echo "Worklog did not become ready within 30 seconds."
 echo "Details are in: $SERVICE_LOG_FILE"
 if ! kill -0 "$SERVICE_PID" >/dev/null 2>&1; then
   echo "The service exited during startup."

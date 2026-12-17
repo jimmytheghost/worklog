@@ -107,7 +107,7 @@ The lead owns the metric definitions, privacy review and integration. For implem
 | Validation | 235 workspace test results, type checking, production builds and 19 Swift tests passed. The Mac models decoded the live and cached snapshots and all five summary periods. The native website link resolved. |
 | Reconciliation | Two Codex syncs preserved closed dates. December 9 showed 1,147,800 tokens in eight Mac minute rows, the API, the primary feed, the Mac dashboard table and its CSV. Project rows reconciled on all 120 represented dates. |
 | Browser | Tested 320, 390, 768 and 1280 px, three palettes, keyboard controls, deep links, monthly comparisons, search, drill-down and CSV. A 320 px preview reached all 2,546 November entries and handled a long synthetic name and an empty range. |
-| Still open | Windows last reported on December 10 without daily token rows. Keep combined figures partial. [Reconcile Windows when available](handoff.md#next-session-priority). |
+| Windows at rollout | The December 10 report lacked daily token rows, so combined totals were partial. [Windows migration and backfill](#december-13-2026) followed the next day. |
 
 ### Evidence and cost
 

@@ -2,7 +2,7 @@
 
 ## December 12 integration
 
-The current dashboard retains its date picker, mobile layout, usage gauge, activity chart and GTA report. It adds heatmap date navigation and a weekly summary to the existing detail area. The November preview layout described below is historical. The token chart and CSV preserve unavailable dates, observed zeroes and partial subtotals. A stale source also makes a known current-day subtotal partial.
+The December 12 dashboard retained its date picker, mobile layout, usage gauge, activity chart and GTA report. It added heatmap date navigation and a weekly summary to the existing detail area. The November preview layout described below is historical. The token chart and CSV preserve unavailable dates, observed zeroes and partial subtotals. A stale source also makes a known current-day subtotal partial.
 
 An isolated Mac ledger replay found 95 known subtotals on 120 activity dates. Of these, five had full evidence for represented sessions and 90 were partial. The other 25 dates were unknown. Only 24 of 857 indexed rollouts were readable. December 9 reconciled to 1,147,800 tokens across eight session-minute rows. Replaying the same collection inserted no events and left the feed unchanged. The Windows report dated December 10 lacked daily rows, so the combined December 9 figure remained partial.
 
@@ -10,7 +10,7 @@ An isolated Mac ledger replay found 95 known subtotals on 120 activity dates. Of
 
 Merged [PR 2](https://github.com/jimmytheghost/worklog/pull/2) at `907cb2e`. All 197 workspace tests, type checking and production builds passed. A private backup of the runtime and SQLite ledger was verified before migration. The original service path, native package, publisher and schedules are unchanged. The service bundle SHA-256 is `ddf97d44c383dd35cd1578783976bf49167d2ec4c5c7b5e262d3dd09bfbbd4a7`. Back up again before future changes. The installed bundle and migration are in the existing runtime directory. Rebuilding from stale Dropbox sources could revert the service.
 
-After startup there was one loopback listener. The ledger passed its integrity check. Two additional Codex refreshes preserved all closed dates. The service, website feed, dashboard and downloaded CSV agreed on December 9. The existing publishing job exited successfully and the public feed retained its separate allowance field. Live browser checks at 1280, 390 and 320 pixels covered day navigation, unknown dates, the weekly summary, seven-day totals, chart grouping, CSV quality labels and page width. Windows reconciliation is still pending. The November evidence and proposed steps below describe the earlier branch.
+After startup there was one loopback listener. The ledger passed its integrity check. Two additional Codex refreshes preserved all closed dates. The service, website feed, dashboard and downloaded CSV agreed on December 9. The existing publishing job exited successfully and the public feed retained its separate allowance field. Live browser checks at 1280, 390 and 320 pixels covered day navigation, unknown dates, the weekly summary, seven-day totals, chart grouping, CSV quality labels and page width. Windows reconciliation followed on [December 13](dashboard-build-plan.md#december-13-2026). The November evidence and proposed steps below describe the earlier branch.
 
 ## November 27 isolated work
 

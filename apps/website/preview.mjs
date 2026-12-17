@@ -1,13 +1,12 @@
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { assets } from "./assets.mjs";
 
 const publicWorklog = "https://www.jimmyweber.com/worklog/";
 const feeds = new Set(["activity.json", "codex-devices.json"]);
 const dist = new URL("./dist/", import.meta.url);
-const assets = new Set((await readdir(dist, { withFileTypes: true }))
-  .filter((entry) => entry.isFile()).map((entry) => entry.name));
 const contentTypes = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",

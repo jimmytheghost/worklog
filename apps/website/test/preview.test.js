@@ -3,9 +3,25 @@ import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { promisify } from "node:util";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { assets } from "../assets.mjs";
+
+test("rebuilding removes retired assets and preserves separate feed snapshots", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "worklog-build-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  for (const name of ["src", "assets.mjs", "build.mjs"]) {
+    await cp(new URL(`../${name}`, import.meta.url), join(cwd, name), { recursive: true });
+  }
+  const dist = join(cwd, "dist");
+  await mkdir(dist);
+  await writeFile(join(dist, "retired.js"), "obsolete");
+  await writeFile(join(dist, "activity.json"), "{}");
+  await promisify(execFile)(process.execPath, ["build.mjs"], { cwd });
+  assert.deepEqual((await readdir(dist)).sort(), [...assets, "activity.json"].sort());
+  assert.equal(await readFile(join(dist, "activity.json"), "utf8"), "{}");
+});
 
 test("isolated preview uses only local feeds and preserves missing devices", async () => {
   await promisify(execFile)(process.execPath, ["build.mjs"], { cwd: new URL("../", import.meta.url) });

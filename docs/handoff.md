@@ -1,6 +1,6 @@
 # Worklog Handoff
 
-Dashboard, Mac publisher and Windows source mirror updated December 13, 2026. [Release record](dashboard-build-plan.md#release-record)
+The dashboard redesign shipped December 16, 2026. Both services have published automatically since December 13. [Release record](dashboard-build-plan.md#release-record)
 
 ## Start here
 
@@ -11,6 +11,8 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 ## Next session priority
 
 The [Mac storage audit](mac-storage-audit.md) found that September 2 depends on two saved checkpoints. Preserve the ledger and existing project associations. The first performance change to consider is sharing the full-range agent and token calculations within one public report. Verify new observations appear on the next request and compare every closed month and project detail. The audit ran on copies and made no runtime changes.
+
+## December 13 migrations and remaining checks
 
 The [MacBook Pro recovery](macos-token-recovery.md#verified-outcome) shipped December 13 in two passes. The installed service runs `6cb3eb1` with migration 0005. After recovering verified readings and removing copies, the 120 closed Denver activity dates through December 12 total 9,039,480,584 observed tokens. Of those dates, 82 are complete for represented sessions and 38 remain partial. The existing publisher delivered both refreshes automatically.
 
@@ -23,8 +25,6 @@ The December 13 Windows migration is complete. Its durable independent checkout 
 The Windows collector now reads indexed Zstandard archives, including extended-length drive paths. The December 13 backfill recovered 170 archives. November 17 now has 73,575,271 observed tokens from 83 minute rows, four agents and zero subagents. The minute evidence supersedes the earlier 2,140,135 checkpoint subtotal. The ledger, API, Windows feed, live table and CSV agree. Two PC refreshes advanced the Windows feed and shared account reading while Mac observations stayed unchanged. See the [release evidence](dashboard-build-plan.md#release-record) and [Windows operations](../apps/windows/README.md#website-publishing).
 
 Private backups and replay evidence are under `%LOCALAPPDATA%\WorklogBackups\tokens-20261213-140320`. Of 75 completed Windows activity dates through December 12, 43 had complete evidence for represented sessions and 31 had partial subtotals. January 23 had two sessions without timestamped token readings. Leave that date unknown. No observed zero day was available for live verification. Keep gaps separate from account usage and undated thread totals.
-
-The current website design keeps exact daily counts and navigation under the heatmap. The weekly disclosure reports measured days. The Tokens explorer starts with a daily chart and exports coverage with the numbers. Keep the GTA report, the separate allowance gauge and the selected-range chart intact.
 
 ## Closing checkpoint
 
@@ -58,7 +58,8 @@ The Mac release checkout at `/tmp/worklog-today-release-source` is temporary and
 - Daily counts of distinct top-level Codex sessions and spawned subagents. Range totals sum those daily counts.
 - Recent commit subjects and repository/ref push descriptions.
 - Complete monthly Work History through the local API, with daily Codex activity and GitHub links on commit rows where available.
-- Static public dashboard with calendar Today, a separate rolling 24-hour explorer, date presets/custom ranges, a curved metric explorer with chart/table views and CSV export, persistent activity-chart scrolling, activity totals, a 90-day heatmap with All (the default), Both, and four individual metrics, a period chart, searchable project history, and per-device Sync status. Visitors can switch between green, neon blue, and grey. The header skull follows the selected palette, and each palette uses five heatmap tones with hatching for unavailable days. GitHub events are merged across machines and aggregate Codex activity is added across recording devices. [Website handoff](../WEBSITE-HANDOFF.md)
+- The [public dashboard](../README.md#website) offers six color themes, a multi-metric Overview, a 90 or 365 day heatmap, searchable Projects and Work history, and downloadable reports. Explore shows charts, tables and CSV exports. Today follows the reporting calendar. The 24H view uses a rolling interval.
+- Shared GitHub commits and identified pushes count once across machines. Unfiltered account totals use Codex readings. Device and project views use local observations. Data status shows freshness per device. [Website operations](../WEBSITE-HANDOFF.md)
 - Read-only GitHub collection across accessible owned, collaborator, and organization-member repositories.
 - Experimental privacy-safe local Codex metadata/token collection.
 - Official signed-in Codex account limits, reset times, lifetime usage facts, credits, and banked-reset collection.
@@ -83,13 +84,16 @@ The Windows Core project decodes display fields, App owns tray, service, cache, 
 | GitHub synchronization | `apps/service/src/github-sync.ts` |
 | Codex synchronization | `apps/service/src/codex-sync.ts`, `apps/service/src/codex-account-sync.ts` |
 | Public activity frontend and publisher | `apps/website`, `apps/service/src/public-activity.ts` |
-| Website header, palettes, and heatmap | `apps/website/src/index.html`, `apps/website/src/styles.css`, `apps/website/src/activity.js` |
+| Website header, palettes and navigation | `apps/website/src/index.html`, `apps/website/src/styles.css`, `apps/website/src/activity.js` |
 | Website calendar ranges and exact 24-hour selection | `apps/website/src/date-ranges.js`, `apps/website/src/today-range.js` |
 | Filters and prior periods | `apps/website/src/scope.js`, `apps/website/src/comparison.js` |
 | AI, recording devices and chronological history | `apps/website/src/ai-view.js`, `apps/website/src/device-view.js`, `apps/website/src/work-history.js` |
 | Project evidence and allowance samples | `packages/storage/src/storage.ts`, `packages/storage/src/allowance-history.ts`, `packages/storage/drizzle/0003_allowance_history.sql` |
 | Curved metric explorer, qualified series, and CSV | `apps/website/src/metric-explorer.js`, `apps/website/src/metric-series.js` |
-| Persistent activity-chart scrolling | `apps/website/src/plot-scrollbar.js` |
+| Overview and metric lines | `apps/website/src/overview.js`, `apps/website/src/overview-series.js` |
+| Heatmap and weekly details | `apps/website/src/heatmap.js`, `apps/website/src/week-recap.js` |
+| Project timelines and approved display names | `apps/website/src/projects.js`, `apps/website/src/project-names.js` |
+| Static assets, build and release | `apps/website/assets.mjs`, `apps/website/build.mjs`, `apps/website/publish-site.py` |
 | Cross-device GitHub merge and Windows publisher enrollment | `apps/website/src/github-history.js`, `apps/website/publish-activity.py`, `apps/windows/scripts/register-website-publisher.ps1` |
 | Durable storage | `packages/storage` |
 | Event contracts | `packages/domain` |
@@ -179,7 +183,7 @@ A follow-up Windows check exercised current and legacy saved-data rendering in a
 
 ## Pending work
 
-- Preserve the [remaining Windows gaps](#next-session-priority). Check an observed zero day against the live table and CSV if one becomes available during a future review.
+- Keep January 23 Windows tokens unknown. Check an observed zero day against the live table and CSV when one becomes available. [Migration results](#december-13-migrations-and-remaining-checks)
 - Back up and deliberately migrate or repair the shared Mac Git metadata before reusing its linked worktrees. Use an independent clone outside Dropbox for new work, and reconcile the preserved Windows conflict copies and missing files separately. [Recovery status](git-storage.md)
 - Enroll the Mac mini when it is ready. It has no live feed yet. Use [Mac mini enrollment](../WEBSITE-HANDOFF.md#mac-mini-enrollment) from that machine.
 - The native Windows tray has All, Commit, Push, and Both modes; individual Agents and Subagents filters remain pending. Use the [Windows heatmap handoff](windows-heatmap-handoff.md) when working on native Agents and Subagents parity.

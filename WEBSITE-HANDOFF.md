@@ -27,17 +27,17 @@ For frontend rollback use the guarded command above. To suspend publication, mov
 
 The December 12 frontend was `worklog-e900da990eac` from `705ee93`. The guarded publisher verified 16 changed files and 28 HTTP checks. Its private recovery tag is `worklog--20261213T053823Z-513bd507`. Use the frontend rollback command above only for the static assets. It leaves the live feeds, ledger and collectors in place.
 
-The Mac ran `caf2609` with migration 0003 and the corresponding activity publisher. The retained private backup includes the pre-migration ledger, runtime, migration files, launch agents and publisher. For a runtime rollback restore the prior service bundle, migration directory and publisher together, restart the one service and check health. Preserve newer observations and the additive table. Keep the ledger backup for recovery. Windows has yet to verify daily and project rows.
+The Mac ran `caf2609` with migration 0003 and the corresponding activity publisher. The retained private backup includes the pre-migration ledger, runtime, migration files, launch agents and publisher. For a runtime rollback restore the prior service bundle, migration directory and publisher together, restart the one service and check health. Preserve newer observations and the additive table. Keep the ledger backup for recovery. Windows verification followed on December 13.
 
-[Release checks and measurements](docs/dashboard-build-plan.md#release-record) · [Field definitions](docs/data-contract.md#project-and-allowance-observations) · [Windows follow-up](docs/handoff.md#next-session-priority)
+[Release checks and measurements](docs/dashboard-build-plan.md#release-record) · [Field definitions](docs/data-contract.md#project-and-allowance-observations) · [Windows verification](docs/dashboard-build-plan.md#december-13-2026)
 
 ## Daily tokens published December 12, 2026
 
-Release `worklog-53250620916a` from `907cb2e` updated the HTML, main stylesheet, dashboard script, date ranges, weekly recap and metric explorer. The publisher verified all six installed hashes and 20 public checks with a separate rollback. The Mac activity publisher and schedule are unchanged. Windows still needs its service and publisher checked for daily reporting. [Daily counts and validation](docs/daily-token-validation.md#december-12-integration)
+Release `worklog-53250620916a` from `907cb2e` updated the HTML, main stylesheet, dashboard script, date ranges, weekly recap and metric explorer. The publisher verified all six installed hashes and 20 public checks with a separate rollback. The Mac activity publisher and schedule stayed unchanged during this release. Both services switched to automatic publication on December 13. [Daily counts and validation](docs/daily-token-validation.md#december-12-integration)
 
 ## Mobile layout published November 29, 2026
 
-Current production is `worklog-mobile-20261129-01`. This is a separate presentation-only release over the working usage-remaining feature. Phone date controls now occupy one row, with the month picker beside the Overview heading. Totals use three compact columns with readable labels and mini trends. Usage remaining has its own grouped gauge/reset/update block. All 90 heatmap days fit within the phone width; filters and graph/explorer controls have 44-pixel targets. Selected-day counts remain exact, missing tokens remain unavailable, and redundant chart scroll controls disappear when the plot fits. Project names use their own row above separate commit/push counts. Inputs/selects use 16-pixel text. Desktop layout and all data/publishing/app behavior are unchanged.
+This release was `worklog-mobile-20261129-01`. This is a separate presentation-only release over the working usage-remaining feature. Phone date controls now occupy one row, with the month picker beside the Overview heading. Totals use three compact columns with readable labels and mini trends. Usage remaining has its own grouped gauge/reset/update block. All 90 heatmap days fit within the phone width; filters and graph/explorer controls have 44-pixel targets. Selected-day counts remain exact, missing tokens remain unavailable, and redundant chart scroll controls disappear when the plot fits. Project names use their own row above separate commit/push counts. Inputs/selects use 16-pixel text. Desktop layout and all data/publishing/app behavior are unchanged.
 
 Validation: workspace tests, typecheck, build and diff checks passed. Local responsive checks covered 320, 390 and 430 px with no page overflow and no clipped totals/date controls; the entire heatmap fit at every phone width. Checked date/filter switching, selected-day inspection, custom form, chart metric selection, and explorer open/collapse with 44-pixel controls. Desktop 1280 px retained side-by-side charts at the same vertical position. Live 390 px confirmed the three-column totals, usage in the first screen, fitted heatmap, selected day, and explorer controls. Three installed hashes, four public URL/content/MIME/hash checks, and canonical/shortcut preview checks passed. These were responsive browser checks, not a physical iOS/Android device run.
 
@@ -46,7 +46,7 @@ Evidence outside Git: `mobile-pass-overview.jpg` and `mobile-pass-charts.jpg` in
 
 ## Usage remaining published November 29, 2026
 
-Current production is `worklog-usage-20261129-01`. Usage remaining now works on the website, superseding the unavailable-only notes in earlier release records. At verification the official default Codex bucket reported **95% weekly remaining**, resetting December 1 at 4:45 PM Denver time. Only the returned weekly window was shown; no five-hour window was assumed.
+This release was `worklog-usage-20261129-01`. Usage remaining now works on the website, superseding the unavailable-only notes in earlier release records. At verification the official default Codex bucket reported **95% weekly remaining**, resetting December 1 at 4:45 PM Denver time. Only the returned weekly window was shown; no five-hour window was assumed.
 
 The November 29 publisher read the existing local `/api/snapshot` route and projects only observation time and numeric windows (remaining percent, duration, reset time) into optional `activity.json.usageRemaining`. It exports no account identifiers, plan, credits, credentials, or lifetime usage facts. The service, app, collectors, ledger, and additional-device feed remain unchanged. Missing/failed/old account reports do not block activity publishing. Windows at/past reset and reports at least 35 minutes old are unavailable; zero remains zero. The browser revalidates every minute and refreshes the allowance from the feed every five minutes while visible and on tab return. [Projection contract](docs/data-contract.md#public-usage-remaining)
 
@@ -59,7 +59,7 @@ Rollback the static frontend through release `worklog-usage-20261129-01`; option
 
 ## Visual hierarchy correction, November 29, 2026
 
-Current production is `worklog-visual-20261129-02`. This supersedes the earlier refresh below following user review: the main graphs must be visible, the heatmap must retain its side-by-side relationship with the activity chart, and repeated text/link lists must not dominate the page.
+This release was `worklog-visual-20261129-02`. This supersedes the earlier refresh below following user review: the main graphs must be visible, the heatmap must retain its side-by-side relationship with the activity chart, and repeated text/link lists must not dominate the page.
 
 The compact header and six totals lead directly into the always-visible heatmap and activity chart. Totals have small bar trends (projects and tokens by month; other metrics follow the summary grouping). Unavailable values remain gaps and unavailable totals have no trend. Opening a detailed metric chart leaves both overview graphs visible. Daily/weekly prose cards were removed from the overview. Project rows compare commits and pushes with two colored bars and exact separate counts. Eight projects show initially; Show all, search, and expandable complete commit history preserve access to every recorded project/event. Usage remaining is one compact, honest unavailable line. Native apps and all data collection/storage are unchanged.
 
@@ -70,7 +70,7 @@ Screenshot evidence outside Git: `/Users/jimmytheghost/Developer/worklog-site-re
 
 ## Visual refresh published November 29, 2026
 
-Release `worklog-refresh-20261129-02` is live at [Worklog](https://www.jimmyweber.com/worklog/). The overview now leads with projects, commits, pushes, tokens, sessions, and subagents. All recorded history is the default; explicit range links still work. The existing skull, three palettes, heatmap, project history, and metric explorer remain. Weekly project highlights from the existing frontend source are included in this static release. More activity trends and Data status expand on demand. Metric trends open outside the collapsed trends section.
+Release `worklog-refresh-20261129-02` shipped at [Worklog](https://www.jimmyweber.com/worklog/). The overview now leads with projects, commits, pushes, tokens, sessions, and subagents. All recorded history is the default; explicit range links still work. The existing skull, three palettes, heatmap, project history, and metric explorer remain. Weekly project highlights from the existing frontend source are included in this static release. More activity trends and Data status expand on demand. Metric trends open outside the collapsed trends section.
 
 Usage remaining is explicitly unavailable on the website. The public feeds exclude account limits, and the card directs readers to the existing app. Token counts stay separate from account limits; daily totals remain unavailable when only monthly tokens are published. Native apps, collectors, service, publishers, ledgers, and live feeds were not changed.
 
@@ -81,13 +81,9 @@ The independent source checkout is outside Dropbox at `/Users/jimmytheghost/Deve
 For production rollback, use the existing website release runner and the retained `worklog-refresh-20261129-02` backup. This restores the complete preceding frontend independently of source rollback. The frozen plan, exact command, and backup location are recorded in the website workspace's `PROJECTS-OPERATIONS.md`. No activity feeds participate in rollback. The source refresh is a single commit and can also be reverted with `git revert`.
 
 
-Session close 2026-11-18: production is `worklog-today-20261117-01`, following `worklog-evening-20261117-01`. The portfolio refresh is also live. No static release is pending for these features. [Runtime and remaining work](docs/handoff.md#closing-checkpoint)
+## November 18 dashboard history
 
-The MacBook Pro and Windows PC publish to the [live Worklog dashboard](https://www.jimmyweber.com/worklog/). The top navigation links to **History** and **Sync status**. The 90-day heatmap uses the latest published date, while the activity chart follows the selected period. The default All filter sums available commits, pushes, agents, and subagents. Both combines commits and pushes; the four individual filters remain available. All labels partially observed totals as partial, and selected-day details keep unavailable counts distinct from zero. Select a date to see all four counts. Hatching marks unavailable days for the selected heatmap metric. Searchable project history includes direct GitHub commit links where available.
-
-The frontend has persistent horizontal scroll controls to the activity bar chart with square canvas-colored buttons and accent-colored arrows, a canvas-colored proportional thumb with an accent grip, and a checkerboard track. The heatmap keeps its ordinary horizontal scrolling without custom controls. The controls support dragging, arrow/page keys, Home/End, and ordinary chart scrolling. They stay visible when all dates fit, with scrolling disabled. Native overlay scrollbars are hidden only after the custom controls initialize. Desktop and 320-pixel browser checks verified dragging, keyboard/button scrolling, chart metric/range changes, and the disabled state when dates fit. Published in `worklog-evening-20261117-01`.
-
-The header squares switch between green, neon blue, and grey. Green is the default, and the browser remembers the selected palette when storage is available. Each palette has a zero tone and four activity tones scaled to the highest observed day for the selected metric.
+By November 18, `worklog-today-20261117-01` had replaced `worklog-evening-20261117-01`. That version used a scrolling activity bar chart and three palettes. The December 16 redesign introduced the current [Overview, heatmap and color themes](README.md#website). [November checkpoint](docs/handoff.md#closing-checkpoint)
 
 Worklog counts each top-level Codex session or spawned subagent once per reporting date with observed activity. Range totals sum those daily counts. Historical coverage depends on retained metadata. Commit subjects open their exact GitHub commit when the export includes a URL. [Local API contract](docs/data-contract.md)
 
@@ -95,15 +91,13 @@ Worklog counts each top-level Codex session or spawned subagent once per reporti
 
 With all projects and devices selected, calendar totals use the provider’s dates. All uses the reported lifetime value. Device and project scopes use local evidence. Rolling 24-hour windows require timestamped activity. The daily chart, table and CSV identify their source. Missing Windows days leave local totals partial.
 
-For Windows, update both the service and activity publisher in the retained runtime checkout when the machine is available. Check the ledger, local API, published device feed and combined dashboard for the same closed date. [Daily token data contract](docs/data-contract.md#daily-observed-token-evidence) · [Project handoff](docs/handoff.md#next-session-priority)
+Windows completed its [migration and backfill](docs/dashboard-build-plan.md#december-13-2026). For future checks, compare the ledger, local API, published device feed and combined dashboard for the same closed date. [Daily token data contract](docs/data-contract.md#daily-observed-token-evidence) · [Remaining checks](docs/handoff.md#pending-work)
 
 ## Build and publish
 
-1. Use the [guarded frontend publisher](#current-frontend-publisher) and the explicit static file list in [publish-site.py](apps/website/publish-site.py). Keep draft labels, local snapshots and feeds out of the release.
-2. Run the local Worklog service and allow its GitHub and Codex syncs to finish. The loopback endpoint `GET /api/website` produces the public data feed.
-3. The primary publisher runs `python3 apps/website/publish-activity.py SSH_ALIAS ABSOLUTE_WEB_DIRECTORY`. An additional device passes `--device DEVICE-SLUG`. The static frontend reads `activity.json` and `codex-devices.json` alongside `index.html`.
+The [build](apps/website/build.mjs) and loopback preview share a [static asset list](apps/website/assets.mjs). Rebuilding removes obsolete static files from `apps/website/dist`. Keep private files, draft names and feed snapshots outside that directory. When changing the asset list, check the independent release list in [publish-site.py](apps/website/publish-site.py). Give changed CSS and JavaScript references a new cache version.
 
-Use the site's existing explicit-file release workflow and retain the production backup. Give changed CSS and JavaScript asset references a new cache version. Verify the deployed assets and browser behavior at desktop and mobile widths. The live JSON feeds are owned by the machine publishers. Keep both out of static releases and Git.
+Use the [guarded frontend publisher](#current-frontend-publisher) for an approved release. Keep the plan local and verify the deployed assets and browser behavior at desktop and mobile widths. The [enrolled services](#current-publishers) maintain `activity.json` and `codex-devices.json` independently of frontend releases.
 
 To preview the public dashboard locally, run:
 
@@ -111,7 +105,7 @@ To preview the public dashboard locally, run:
 pnpm --filter @agent-dashboard/website preview
 ```
 
-Open [Worklog on localhost](http://127.0.0.1:4177/worklog/). The preview builds the public frontend, serves it on loopback, and fetches both published feeds from JimmyWeber.com on demand. A visible preview tab checks for new reports every minute and reloads when either feed changes. For offline testing, serve the built files under `/worklog/` with schema-version-1 fixture feeds alongside them. Keep fixtures outside the static release file list.
+Open [Worklog on localhost](http://127.0.0.1:4177/worklog/). The preview builds the public frontend, serves it on loopback, and fetches both published feeds from JimmyWeber.com on demand. A visible preview tab checks for new reports every minute and reloads when either feed changes. For offline testing, run `node apps/website/preview.mjs --feed-dir /path/to/fixtures` after building. Use synthetic schema-version-1 feeds in that directory.
 
 The feeds include public repository names, public commit subjects and links, aggregate counts and event times. Private repositories use opaque labels with generic events and no commit links. The [approved alias list](apps/website/src/project-names.js) ships as public JavaScript. Public account figures include token totals, daily counts, peak, streaks and allowance windows. Keep identifiers, pairing details, draft names, local exports, databases and SSH configuration out of Git. [Public activity contract](docs/data-contract.md#public-activity-feeds)
 
@@ -123,7 +117,7 @@ The summary header offers Today, 7 days, 30 days, All, recorded months and inclu
 
 **Explore** opens below the heatmap for the selected range. A single visible metric opens directly. Otherwise the explorer starts with commits. Choose another metric from the dropdown. Collapse or Escape returns focus to **Explore**. Curves break at unavailable intervals.
 
-Controls include a rolling 30-day preset, 3/6/12-calendar-month presets, all history, custom dates, daily/weekly/monthly grouping, chart/table views, area fill, points, and aggregate CSV download. The 30D preset includes the latest reported date and the previous 29 calendar days; longer month presets include the latest recorded month through its latest published day. Hover/touch, click-to-pin, arrow keys, and previous/next buttons inspect intervals. Range stats show observed total, average per observed interval, peak, and coverage. Project totals count distinct repositories across the range. Missing intervals remain gaps, observed zero stays zero, and intervals mixing known and unavailable days are partial. Push and Codex observations retain the existing feed coverage limits and Sync status.
+Controls include a rolling 30-day preset, 3/6/12-calendar-month presets, all history, custom dates, daily/weekly/monthly grouping, chart/table views, area fill, points, and aggregate CSV download. The 30D preset includes the latest reported date and the previous 29 calendar days; longer month presets include the latest recorded month through its latest published day. Hover/touch, click-to-pin, arrow keys, and previous/next buttons inspect intervals. Range stats show observed total, average per observed interval, peak, and coverage. Project totals count distinct repositories across the range. Missing intervals remain gaps, observed zero stays zero, and intervals mixing known and unavailable days are partial. Push and Codex observations retain the existing feed coverage limits and Data status.
 
 The explorer uses daily token observations where available. Monthly-only feeds support a legacy monthly view. A measurement from one device remains partial if an expected device has no daily report. CSV exports include the selected aggregate and its coverage.
 

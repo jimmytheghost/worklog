@@ -31,6 +31,12 @@ For `swift run`, start the local service yourself or set `AGENT_DASHBOARD_PROJEC
 swift test
 ```
 
+Check for a test count in the output. If the standalone Command Line Tools report only a successful build, expose the Swift Testing framework to the generated test runner as well. From `apps/macos`, run
+
+```sh
+swift test -Xswiftc -F -Xswiftc /Library/Developer/CommandLineTools/Library/Developer/Frameworks --enable-swift-testing --disable-xctest
+```
+
 ## Package
 
 ```sh

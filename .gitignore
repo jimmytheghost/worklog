@@ -21,3 +21,16 @@ test-results/
 *.sqlite3-wal
 **/bin/
 **/obj/
+
+# Local publishing plans, feed snapshots and review drafts
+WORKLOG_PLAN*.json
+worklog-plan*.json
+activity.json
+codex-devices.json
+codex-devices-v2.json
+project-names.json
+
+# Python caches and cloud-sync conflict copies
+__pycache__/
+*.py[cod]
+*conflicted copy*
