@@ -26,6 +26,8 @@ test-results/
 WORKLOG_PLAN*.json
 worklog-plan*.json
 activity.json
+suno-credits.json
+suno-credits.json.tmp
 codex-devices.json
 codex-devices-v2.json
 project-names.json

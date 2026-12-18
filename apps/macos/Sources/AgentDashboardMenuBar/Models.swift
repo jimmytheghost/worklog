@@ -26,6 +26,14 @@ struct PeriodSummary: Codable, Equatable {
 }
 
 struct DashboardSnapshot: Codable, Equatable {
+    private static func timestamp(_ string: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: string) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: string)
+    }
+
     struct CodexAccount: Codable, Equatable {
         struct Window: Codable, Equatable {
             let usedPercent: Double
@@ -33,14 +41,7 @@ struct DashboardSnapshot: Codable, Equatable {
             let resetsAt: String?
 
             var remainingPercent: Double { max(0, min(100, 100 - usedPercent)) }
-            var resetDate: Date? {
-                guard let resetsAt else { return nil }
-                let formatter = ISO8601DateFormatter()
-                formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                if let date = formatter.date(from: resetsAt) { return date }
-                formatter.formatOptions = [.withInternetDateTime]
-                return formatter.date(from: resetsAt)
-            }
+            var resetDate: Date? { resetsAt.flatMap(DashboardSnapshot.timestamp) }
 
             func remainingLabel(at now: Date) -> String {
                 guard let resetDate else { return "\(title) remaining" }
@@ -127,6 +128,83 @@ struct DashboardSnapshot: Codable, Equatable {
         }
     }
 
+    struct Suno: Codable, Equatable {
+        struct Credits: Codable, Equatable {
+            let scope: String
+            let remaining: Int?
+            let allowance: Int?
+            let resetsAt: String?
+            let observedAt: String?
+            let totalRemaining: Int?
+            let monthlyUsed: Int?
+            let downloadRemaining: Int?
+            let visualRemaining: Int?
+            let purchasedRemaining: Int?
+            let dailyRemaining: Int?
+            let plan: String?
+            let renewsAt: String?
+
+            var details: [(label: String, value: String)] {
+                let counts = [
+                    ("Total available", scope == "monthly" ? totalRemaining : nil),
+                    ("Monthly used", monthlyUsed),
+                    ("Purchased left", purchasedRemaining),
+                    ("Daily left", dailyRemaining),
+                    ("Downloads left", downloadRemaining),
+                    ("Visuals left", visualRemaining),
+                ]
+                var facts: [(String, String)] = []
+                if let plan, !plan.isEmpty { facts.append(("Plan", plan)) }
+                for (label, amount) in counts {
+                    if let amount, amount >= 0 { facts.append((label, amount.formatted())) }
+                }
+                return facts
+            }
+
+            var renewalDate: Date? { renewsAt.flatMap(DashboardSnapshot.timestamp) }
+        }
+
+        struct Reading {
+            let monthly: Bool
+            let label: String
+            let fraction: Double?
+            let checked: Date
+            let reset: Date?
+        }
+
+        let status: String
+        let credits: Credits?
+
+        func reading(at now: Date) -> Reading? {
+            guard status != "disconnected", let credits,
+                  credits.scope == "monthly" || credits.scope == "balance",
+                  let remaining = credits.remaining, remaining >= 0,
+                  let checked = credits.observedAt.flatMap(DashboardSnapshot.timestamp),
+                  checked <= now else { return nil }
+
+            // A total balance can include top-ups and daily credits. It has no monthly denominator.
+            let monthly = credits.scope == "monthly"
+            let allowance = monthly ? credits.allowance : nil
+            var reset: Date?
+            if monthly, let timestamp = credits.resetsAt {
+                guard let date = DashboardSnapshot.timestamp(timestamp), date > checked else { return nil }
+                reset = date
+            }
+            if let allowance, allowance <= 0 || remaining > allowance { return nil }
+
+            let current = status == "connected" && now.timeIntervalSince(checked) < 35 * 60
+                && (reset.map { $0 > now } ?? true)
+            let amount = remaining.formatted() + (allowance.map { " of \($0.formatted())" } ?? "")
+                + (monthly ? " monthly credits" : " total credits")
+            return Reading(
+                monthly: monthly,
+                label: current ? "\(amount) left" : "Last reported · \(amount)",
+                fraction: current ? allowance.map { Double(remaining) / Double($0) } : nil,
+                checked: checked, reset: reset
+            )
+        }
+    }
+
     struct Metric: Codable, Equatable {
         let metric: String
         let value: Double?
@@ -173,6 +251,7 @@ struct DashboardSnapshot: Codable, Equatable {
     let generatedAt: String
     let timezone: String
     let codexAccount: CodexAccount?
+    let suno: Suno?
     let summary: [Metric]
     let projects: [Project]
     let recentActivity: [Activity]

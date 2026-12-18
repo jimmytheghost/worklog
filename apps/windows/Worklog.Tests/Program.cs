@@ -26,6 +26,44 @@ Check(snapshot.CodexAccount is null, "Missing account stays unavailable");
 var cache = JsonSerializer.Serialize(snapshot, Snapshot.Json);
 Check(!cache.Contains("private"), "Cache only display allowlist");
 Check(Snapshot.Parse(cache).Summary.Single().Value == 0, "Cache round trip");
+Check(snapshot.Suno is null, "Legacy snapshots omit Suno");
+var withSuno = Snapshot.Parse(raw.Replace("\"codexAccount\":null", """
+    "codexAccount":null,"suno":{"status":"connected","accountId":"private-id","credits":{
+      "scope":"monthly","remaining":1250,"allowance":2500,"resetsAt":"2026-11-01T15:00:00Z",
+      "observedAt":"2026-10-25T11:55:00Z","accessToken":"private-token"}}
+    """));
+var stored = JsonSerializer.Serialize(withSuno, Snapshot.Json);
+Check(!stored.Contains("private") && Snapshot.Parse(stored).Suno == withSuno.Suno, "Only Suno display fields survive caching");
+var suno = withSuno.Suno!;
+var monthly = suno.Credits!;
+var reading = suno.Present(now, withSuno.Timezone);
+Check(reading.RemainingPercent == 50 && reading.Label == "1,250 of 2,500 monthly credits left", "Exact monthly balance");
+Check(reading.Detail == "Resets Nov 1, 8:00 AM · Observed Oct 25, 5:55 AM", "Suno reporting timezone across daylight saving");
+SunoDisplay Show(SunoCredits? credits) => (suno with { Credits = credits }).Present(now, "UTC");
+Check(reading.Extras is null, "No guessed extras for a monthly-only reading");
+var detailed = JsonSerializer.Deserialize<SunoCredits>("""
+    {"scope":"monthly","remaining":1250,"observedAt":"2026-10-25T11:55:00Z","plan":"Pro",
+     "totalRemaining":1500,"monthlyUsed":1250,"downloadRemaining":0,"visualRemaining":41,
+     "purchasedRemaining":250,"dailyRemaining":0,"renewsAt":"2027-01-01T10:00:00Z"}
+    """, Snapshot.Json)!;
+Check(Show(detailed).Extras == "Pro · 1,500 total available · 1,250 used this month · 250 purchased · " +
+    "0 daily · 0 downloads · 41 visual credits · Billing renewal Jan 1, 2027, 10:00 AM", "Separate Suno counters, measured zeros and billing renewal");
+var overall = Show(detailed with { Scope = "balance", Remaining = 1500 });
+Check(!overall.Extras!.Contains("total available") && overall.Extras.Contains("0 downloads"), "Avoid duplicating total balance");
+Check(Show(monthly with { Remaining = 0 }).RemainingPercent == 0, "Suno measured zero");
+Check(Show(monthly with { Remaining = null }).Label == "Credits unavailable", "Missing Suno balance is not zero");
+Check(Show(monthly with { Allowance = null, ResetsAt = null }) is { RemainingPercent: null, Label: "1,250 monthly credits left" }, "No invented denominator");
+Check(Show(monthly with { Scope = "balance" }) is { RemainingPercent: null, Label: "1,250 total credits left" } balance &&
+    balance.Detail!.Contains("Monthly split unavailable"), "Total credits are separate from monthly credits");
+Check(Show(monthly with { ResetsAt = "2026-10-25T12:00:00Z" }) is { RemainingPercent: null } expired &&
+    expired.Label.StartsWith("Last reported") && expired.Detail!.Contains("Reset passed"), "Expired reading");
+Check(suno.Present(now.AddMinutes(30).AddSeconds(-1), "UTC").RemainingPercent == 50 &&
+    suno.Present(now.AddMinutes(30), "UTC").RemainingPercent is null, "Saved reading expires at 35 minutes");
+Check(Show(monthly with { ResetsAt = "unknown" }).RemainingPercent is null, "Invalid reset cannot assert current credits");
+Check(suno.Present(now.AddMinutes(-6), "UTC").RemainingPercent is null, "Future reading is not current");
+Check((suno with { Status = "failed" }).Present(now, "UTC") is { RemainingPercent: null } failed &&
+    failed.Label.StartsWith("Last reported") && failed.Detail!.Contains("Refresh failed"), "Failed refresh keeps last reading");
+Check((suno with { Status = "disconnected" }).Present(now, "UTC").Detail is null, "Disconnected accounts show no old reading");
 var full = new DayActivity("2026-11-17", 2, 3, 5, 7);
 Check(full.HeatmapValue("All") == 17 && full.HeatmapValue("Both") == 5, "All activity includes Codex, Both stays Git only");
 var codex = new DayActivity("2026-11-17", null, null, 0, 3);
@@ -43,4 +81,4 @@ Check(Snapshot.Parse(dailyCache).DisplayedHeatmapDays.Single() == codex, "Heatma
 Check(!dailyCache.Contains("displayedHeatmapDays") && !dailyCache.Contains("description") && !dailyCache.Contains("private"), "Cache only allowlisted stored display fields");
 try { Snapshot.Parse(raw.Replace("\"schemaVersion\":1", "\"schemaVersion\":2")); throw new Exception("Accepted unknown schema"); } catch (JsonException) { }
 try { Summary.Parse("""{"schemaVersion":1,"period":"week","timezone":"America/Denver","metrics":{"tokens":null,"commits":0,"pushes":0,"activeDays":0,"projects":0},"recentActivity":[]}""", "day"); throw new Exception("Mixed ranges"); } catch (JsonException) { }
-Console.WriteLine("Windows model checks passed (missing/zero, cache privacy, ranges, freshness, account windows).");
+Console.WriteLine("Windows model checks passed (missing/zero, cache privacy, ranges, freshness, account windows, Suno credits).");

@@ -5,7 +5,8 @@ namespace Worklog.Core;
 
 // Only decoded display fields are cached. Unknown service fields are discarded.
 public sealed record Snapshot(int SchemaVersion, string GeneratedAt, string Timezone,
-    Metric[] Summary, Source[] Sources, DayActivity[]? ActivityDays, Account? CodexAccount, DayActivity[]? HeatmapDays = null)
+    Metric[] Summary, Source[] Sources, DayActivity[]? ActivityDays, Account? CodexAccount, DayActivity[]? HeatmapDays = null,
+    SunoAccount? Suno = null)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public DayActivity[] DisplayedHeatmapDays => HeatmapDays ?? (ActivityDays ?? []).TakeLast(90).ToArray();
@@ -83,10 +84,10 @@ public static class Display
         var name = source.SourceSystem switch { "github" => "GitHub", "codex_local" => "Codex sessions", "codex_account" => "Codex account", _ => source.SourceSystem.Replace('_', ' ') };
         return $"{name}: {source.Status.Replace('_', ' ')} · {source.Freshness} · {source.Completeness ?? "coverage unknown"}";
     }
-    public static string Timestamp(string instant, string timezone)
+    public static string Timestamp(string instant, string timezone, bool includeYear = false)
     {
         if (!DateTimeOffset.TryParse(instant, out var date)) return "Time unavailable";
-        try { return TimeZoneInfo.ConvertTime(date, TimeZoneInfo.FindSystemTimeZoneById(timezone)).ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture); }
+        try { return TimeZoneInfo.ConvertTime(date, TimeZoneInfo.FindSystemTimeZoneById(timezone)).ToString(includeYear ? "MMM d, yyyy, h:mm tt" : "MMM d, h:mm tt", CultureInfo.InvariantCulture); }
         catch (TimeZoneNotFoundException) { return date.ToString("u", CultureInfo.InvariantCulture); }
     }
 }

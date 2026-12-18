@@ -64,7 +64,13 @@ public partial class MainWindow : Window, IDisposable
         try
         {
             await LocalService.EnsureAsync();
-            if (sync) { using var response = await LocalService.Client.PostAsync("api/sync", null); response.EnsureSuccessStatusCode(); }
+            if (sync)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, "api/sync");
+                request.Headers.Add("Prefer", "respond-async");
+                using var response = await LocalService.Client.SendAsync(request);
+                response.EnsureSuccessStatusCode();
+            }
             var next = Snapshot.Parse(await LocalService.Client.GetStringAsync("api/snapshot"));
             snapshot = next; cached = false; error = null;
             try
@@ -83,8 +89,10 @@ public partial class MainWindow : Window, IDisposable
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { error = "Snapshot is live · offline cache could not be saved"; }
             using var health = JsonDocument.Parse(await LocalService.Client.GetStringAsync("health"));
-            var states = new[] { "githubSync", "codexSync", "codexAccountSync" }.Select(k => health.RootElement.GetProperty(k).GetString()).ToArray();
-            timer.Interval = TimeSpan.FromSeconds(states.Contains("running") ? 2 : 30);
+            var states = new[] { "githubSync", "codexSync", "codexAccountSync", "sunoSync" }
+                .Select(k => health.RootElement.TryGetProperty(k, out var state) ? state.GetString() : null).ToArray();
+            // A collector can finish between the snapshot and health requests.
+            timer.Interval = TimeSpan.FromSeconds(sync || states.Contains("running") ? 2 : 30);
             if (states.Contains("running")) error = "Refreshing sources · showing available data";
             else if (states.Contains("failed")) error = "Some sources failed · showing available data";
         }
@@ -138,8 +146,7 @@ public partial class MainWindow : Window, IDisposable
             foreach (var limit in usage.RateLimits ?? [])
                 foreach (var window in new[] { limit.Primary, limit.Secondary }.OfType<UsageWindow>())
                 {
-                    account.Children.Add(Text($"{window.Remaining:0}% remaining · {limit.LimitName ?? limit.LimitId} · {window.Title}", 11));
-                    account.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = window.Remaining, Height = 4, Foreground = Brush("Mint"), Background = new SolidColorBrush(Color.FromRgb(60, 60, 60)), BorderThickness = new Thickness(0), Margin = new Thickness(0, 3, 0, 3) });
+                    AddGauge(account, $"{window.Remaining:0}% remaining · {limit.LimitName ?? limit.LimitId} · {window.Title}", window.Remaining);
                     account.Children.Add(Text(window.ResetLabel(DateTimeOffset.UtcNow), 10, "Muted"));
                 }
             var facts = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 6, 0, 0) };
@@ -152,6 +159,7 @@ public partial class MainWindow : Window, IDisposable
             account.Children.Add(facts);
         }
         else account.Children.Add(Text("Sign in with Codex, then refresh Worklog.", 11, "Muted"));
+        if (snapshot.Suno is { } suno) RenderSuno(suno, snapshot.Timezone);
         var ranges = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10), IsEnabled = !busy };
         foreach (var value in new[] { "day", "week", "month", "year", "all" })
             ranges.Children.Add(Action(char.ToUpperInvariant(value[0]) + value[1..], () => { if (busy) return; period = value; summary = null; Render(); _ = RefreshAsync(false); }, period == value, "range:" + value));
@@ -176,6 +184,39 @@ public partial class MainWindow : Window, IDisposable
             ContentPanel.Children.Add(Text(Display.Timestamp(item.OccurredAt, snapshot.Timezone), 9, "Muted"));
         }
         foreach (var source in snapshot.Sources) ContentPanel.Children.Add(Text(Display.SourceLabel(source), 9, "Muted"));
+    }
+    private void RenderSuno(SunoAccount account, string timezone)
+    {
+        var panel = Card();
+        var header = new DockPanel();
+        var manage = Action(account.Status == "disconnected" ? "Connect Suno ↗" : "Manage ↗", () =>
+        {
+            try { Process.Start(new ProcessStartInfo("http://127.0.0.1:4317/suno") { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception) { Status.Text = "Could not open Suno settings"; }
+        }, focusKey: "suno");
+        System.Windows.Automation.AutomationProperties.SetName(manage, account.Status == "disconnected" ? "Connect Suno" : "Manage Suno");
+        manage.IsEnabled = !cached;
+        DockPanel.SetDock(manage, Dock.Right);
+        header.Children.Add(manage);
+        header.Children.Add(Text("SUNO · SONG CREDITS", 10, "Muted"));
+        panel.Children.Add(header);
+        var display = account.Present(DateTimeOffset.UtcNow, timezone);
+        if (display.RemainingPercent is double percent) AddGauge(panel, display.Label, percent);
+        else panel.Children.Add(Text(display.Label, 11));
+        if (display.Detail is string detail) panel.Children.Add(Text(detail, 10, "Muted"));
+        if (display.Extras is string extras) panel.Children.Add(Text(extras, 10, "Muted"));
+    }
+    private void AddGauge(Panel panel, string label, double remainingPercent)
+    {
+        panel.Children.Add(Text(label, 11));
+        var bar = new ProgressBar
+        {
+            Minimum = 0, Maximum = 100, Value = remainingPercent, Height = 4,
+            Foreground = Brush("Mint"), Background = new SolidColorBrush(Color.FromRgb(60, 60, 60)),
+            BorderThickness = new Thickness(0), Margin = new Thickness(0, 3, 0, 3)
+        };
+        System.Windows.Automation.AutomationProperties.SetName(bar, label);
+        panel.Children.Add(bar);
     }
     private void AccountFact(Panel grid, string label, string value)
     {

@@ -124,6 +124,9 @@ struct DashboardMenuView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     ActivityHeatmapView(days: snapshot.displayedHeatmapDays)
                     codexAccountUsage(snapshot.codexAccount)
+                    if let suno = snapshot.suno {
+                        sunoUsage(suno, timezone: snapshot.timezone)
+                    }
                 }
                 .background {
                     GeometryReader { geometry in
@@ -159,9 +162,8 @@ struct DashboardMenuView: View {
             }
             .padding(14)
         }
-        // Fit the overview without extra viewport allowance, keeping the next
-        // row of metrics below the action bar until the user scrolls.
-        .frame(height: overviewHeight, alignment: .top)
+        // On smaller screens, scroll the overview while keeping the header and actions visible.
+        .frame(height: min(overviewHeight + 14, (NSScreen.main?.visibleFrame.height ?? 800) - 130), alignment: .top)
         .onPreferenceChange(OverviewHeightKey.self) { height in
             if height > 0 { overviewHeight = height }
         }
@@ -229,6 +231,83 @@ struct DashboardMenuView: View {
         }
         .padding(11)
         .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
+    }
+
+    private func sunoUsage(_ suno: DashboardSnapshot.Suno, timezone: String) -> some View {
+        let style = Date.FormatStyle(timeZone: TimeZone(identifier: timezone) ?? .current)
+            .month(.abbreviated).day().hour().minute()
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text("SUNO · SONG CREDITS")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Link(suno.status == "disconnected" ? "Connect Suno" : "Manage", destination: store.sunoURL)
+                    .font(.caption)
+                    .accessibilityLabel(suno.status == "disconnected" ? "Connect Suno" : "Manage Suno")
+            }
+
+            if suno.status != "disconnected" {
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    if let reading = suno.reading(at: context.date) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(reading.label)
+                                .font(.callout.monospacedDigit().weight(.semibold))
+                            if let fraction = reading.fraction {
+                                ProgressView(value: fraction)
+                                    .tint(.mint)
+                                    .accessibilityLabel("Monthly Suno song credits remaining")
+                            }
+                            HStack {
+                                if !reading.monthly {
+                                    Text("Monthly split unavailable")
+                                } else if let reset = reading.reset {
+                                    Text(reset > context.date
+                                         ? "Resets \(reset.formatted(style))" : "Reset due · refresh")
+                                } else {
+                                    Text("Reset unavailable")
+                                }
+                                Spacer()
+                                let age = reading.checked.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+                                Text(suno.status == "failed" ? "Refresh failed · Checked \(age)" : "Checked \(age)")
+                                    .help(reading.checked.formatted(style) + " · " + timezone)
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            if let credits = suno.credits {
+                                sunoDetails(credits, style: style)
+                            }
+                        }
+                    } else {
+                        Text(suno.status == "failed" ? "Refresh failed · Credits unavailable" : "Credits unavailable")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .padding(11)
+        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
+    }
+
+    @ViewBuilder
+    private func sunoDetails(_ credits: DashboardSnapshot.Suno.Credits, style: Date.FormatStyle) -> some View {
+        let details = credits.details
+        let renewal = credits.renewalDate
+        if !details.isEmpty || renewal != nil {
+            DisclosureGroup("Account details") {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 7) {
+                    ForEach(details, id: \.label) { item in
+                        accountFact(item.label, item.value)
+                    }
+                }
+                if let renewal {
+                    Text("Billing renewal · \(renewal.formatted(style.year()))")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.caption)
+        }
     }
 
     private func accountFact(_ label: String, _ value: String) -> some View {

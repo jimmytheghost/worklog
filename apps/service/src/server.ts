@@ -1,10 +1,11 @@
 import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 
 import { CodexAccountCollector, CodexCollector } from "@agent-dashboard/collector-codex";
 import { GitHubCollector } from "@agent-dashboard/collector-github";
 import { openStorage } from "@agent-dashboard/storage";
 
+import { localSunoStore } from "./suno.js";
 import { buildApp } from "./app.js";
 import { installedPublisher } from "./website-publisher.js";
 import { DEFAULT_DATABASE_PATH, readConfig } from "./config.js";
@@ -21,7 +22,8 @@ async function start(): Promise<void> {
     migrationsFolder: config.migrationsPath,
   });
   let publish;
-  if (config.databasePath === DEFAULT_DATABASE_PATH && config.port === 4317 && config.host === "127.0.0.1") {
+  const installed = config.databasePath === DEFAULT_DATABASE_PATH && config.port === 4317 && config.host === "127.0.0.1";
+  if (installed) {
     try {
       publish = installedPublisher();
     } catch {
@@ -29,7 +31,8 @@ async function start(): Promise<void> {
     }
   }
   const app = buildApp({
-    ...(publish ? { publish } : {}),
+    ...(installed ? { sunoStore: localSunoStore(join(dirname(config.databasePath), "suno-credits.json")) } : {}),
+    ...(publish ? { publish, primaryPublisher: publish.primary } : {}),
     logger: { level: config.logLevel },
     sseHeartbeatMs: config.sseHeartbeatMs,
     storage,

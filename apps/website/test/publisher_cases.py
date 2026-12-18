@@ -71,6 +71,15 @@ class Checks(unittest.TestCase):
         with self.assertRaises(ValueError):
             pub.public_snapshot(dict(snapshot, publicProjectionVersion=1))
 
+    def test_suno_alone_cannot_replace_published_history_with_an_empty_ledger(self):
+        source = dict(fixture(), coverage={}, accountTokens=None,
+                      sunoCredits=dict(scope="balance", remaining=70, observedAt=FIRST))
+        with patch.object(sys, "argv", ["publish", "example", "/example"]), \
+                patch.object(pub, "read_local", return_value=source), patch.object(pub, "publish") as send:
+            with self.assertRaisesRegex(SystemExit, "No successful source"):
+                pub.main()
+            send.assert_not_called()
+
     def test_proof_and_gauge_must_match_observation(self):
         for device in (True, False):
             for proof_at in (FIRST, SECOND, None):
@@ -124,6 +133,27 @@ class Host(unittest.TestCase):
 
     def install(self, snapshot, proof=BINDING, device="", guard=""):
         pub.exchange(self.script + [device, guard], snapshot, proof)
+
+    def test_suno_is_primary_only_and_independent_of_codex_pairing(self):
+        expected = dict(scope="monthly", remaining=0, allowance=2500, observedAt=FIRST, resetsAt=LAST)
+        private = dict(expected, plan="EXCLUDED", email="EXCLUDED", downloadRemaining=20,
+                       totalRemaining=50, user_id="EXCLUDED", access_token="EXCLUDED")
+        source = dict(fixture(), sunoCredits=private)
+        self.assertEqual(pub.public_snapshot(source)["sunoCredits"], expected)
+        self.assertNotIn("sunoCredits", pub.device_activity(source))
+        self.install(dict(pub.public_snapshot(source), sunoCredits=private))
+        self.assertEqual(json.loads(self.public.read_text())["sunoCredits"], expected)
+        self.install(dict(pub.device_activity(fixture(SECOND)), sunoCredits=dict(private, remaining=99),
+                          accountTokens=account(SECOND)), BINDING, "windows-pc")
+        self.assertNotIn("sunoCredits", self.devices.read_text())
+        self.assertEqual(json.loads(self.public.read_text())["sunoCredits"], expected)
+        self.install(dict(pub.public_snapshot(fixture(THIRD)), sunoCredits=None))
+        self.assertNotIn("sunoCredits", self.public.read_text())
+        for extra in (dict(remaining=True), dict(remaining=-1), dict(remaining=2501),
+                      dict(observedAt=SECOND), dict(scope="private"), dict(allowance=None)):
+            self.assertIsNone(pub.suno_credits(dict(private, **extra), pub.instant(FIRST)))
+        balance = pub.suno_credits(dict(private, scope="balance"), pub.instant(FIRST))
+        self.assertEqual(balance, dict(scope="balance", remaining=0, observedAt=FIRST))
 
     def test_cross_device(self):
         self.install(pub.public_snapshot(fixture()))

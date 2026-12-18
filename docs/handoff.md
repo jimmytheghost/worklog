@@ -8,6 +8,10 @@ Worklog has a native macOS menu-bar popover and a Windows WPF tray flyout. Each 
 
 Keep the product small. It is a personal work ledger, not an agent-control center, team analytics platform, or general project-management suite.
 
+## Suno counter in source
+
+[Account collection and cache](../apps/service/src/suno.ts) and [loopback setup](../apps/service/src/suno-setup.ts) run on the default service. Native clients read the optional snapshot field. The [website module](../apps/website/src/suno-remaining.js) uses the primary feed. See [setup](../README.md#suno-credits) and [credit definitions](data-contract.md#suno-song-credits). Update the installed publisher copy alongside the service and build the frontend separately. A connected user must enable website sharing on the primary machine. No reminder job is part of the counter.
+
 ## Next session priority
 
 The [Mac storage audit](mac-storage-audit.md) found that September 2 depends on two saved checkpoints. Preserve the ledger and existing project associations. The first performance change to consider is sharing the full-range agent and token calculations within one public report. Verify new observations appear on the next request and compare every closed month and project detail. The audit ran on copies and made no runtime changes.

@@ -128,6 +128,28 @@ def count(value):
     return value if type(value) is int and 0 <= value <= 9007199254740991 else None
 
 
+def suno_credits(source, generated):
+    """Only the primary machine shares a single signed-in Suno balance."""
+    if not isinstance(source, dict):
+        return None
+    scope = source.get("scope")
+    remaining = count(source.get("remaining"))
+    observed = instant(source.get("observedAt"))
+    if (scope not in ("monthly", "balance") or remaining is None
+            or not observed or not generated or observed > generated):
+        return None
+    result = dict(scope=scope, remaining=remaining, observedAt=source["observedAt"])
+    if scope == "monthly":
+        allowance = count(source.get("allowance"))
+        if not allowance or remaining > allowance:
+            return None
+        result["allowance"] = allowance
+        reset = instant(source.get("resetsAt"))
+        if reset and reset > observed:
+            result["resetsAt"] = source["resetsAt"]
+    return result
+
+
 def account_tokens(source):
     """Only account facts and provider-labeled dates. Never infer a date from a timestamp."""
     if not isinstance(source, dict) or not instant(source.get("observedAt")):
@@ -265,6 +287,8 @@ def public_snapshot(snapshot):
         data["rolling24Hours"] = rolling_windows(snapshot["rolling24Hours"])
     if "accountTokens" in snapshot:
         data["accountTokens"] = account_tokens(snapshot["accountTokens"])
+    if "sunoCredits" in snapshot:
+        data["sunoCredits"] = suno_credits(snapshot["sunoCredits"], instant(snapshot["generatedAt"]))
     if "usageHistory" in snapshot:
         data["usageHistory"] = primary_history(snapshot)
     return data
@@ -456,6 +480,10 @@ def install_remote():
         binding = packet.get("binding")
         if "accountTokens" in snapshot:
             snapshot["accountTokens"] = account_tokens(snapshot["accountTokens"])
+        if "sunoCredits" in snapshot:
+            credits = suno_credits(snapshot.pop("sunoCredits"), generated)
+            if credits and not device:
+                snapshot["sunoCredits"] = credits
         new_time = account_time(snapshot)
         if new_time and new_time > generated:
             raise SystemExit("Account observation is newer than the publication")
@@ -497,7 +525,7 @@ def install_remote():
 def remote_source():
     # Keep one deployable file. Share the sanitizers with the POSIX installer.
     functions = (github_digest, records, valid_date, project_days, instant, count, timestamp,
-                 account_tokens, primary_history,
+                 account_tokens, suno_credits, primary_history,
                  token_value, daily_rows, monthly_rows, public_projects, rolling_windows, scrub_device,
                  compact, map_blocks, available_blocks, unpack, atomic_write, device_paths, install_devices,
                  account_time, install_remote)

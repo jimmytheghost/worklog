@@ -30,6 +30,14 @@ Each machine runs one background service and keeps its history in a local SQLite
 
 Week includes today and the previous six local calendar days. Month includes today and the previous 29.
 
+## Suno credits
+
+With the current source build, choose **Connect Suno** in the Mac menu bar or Windows tray and sign in through your browser. Connect each computer separately. Worklog requests read access and keeps the refresh credential in the system credential store. Use **Manage** to reconnect or disconnect.
+
+The meter shows song credits left in your Suno subscription month, independent of Worklog’s date filters. Account details show the plan, usage, total available, downloads, other credit balances and billing renewal when Suno provides them. A combined balance can include extra credits. When only that balance is available, Worklog labels it separately. A reading becomes historical after 35 minutes or at the reported reset. Use **Refresh** to check again.
+
+On the primary website publisher, select the sharing checkbox during sign-in or under **Manage** and choose **Save sharing**. The public counter shows the balance, monthly allowance and reset when known, and the time of the check. Other account details stay on the computer. Existing installations need an updated service and native app. Website installations also need the updated [publisher and frontend](WEBSITE-HANDOFF.md).
+
 ## Build it yourself
 
 This is a source-only project. There is no downloadable app release.

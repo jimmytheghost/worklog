@@ -19,11 +19,12 @@ export function installedPublisher(directory = join(homedir(), ".agent-dashboard
   const config = settings.parse(JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")));
   const args = [join(directory, "publish-activity.py"), config.host, config.directory];
   if (config.device) args.push("--device", config.device);
-  return () => new Promise<void>((resolve, reject) => {
+  const publish = () => new Promise<void>((resolve, reject) => {
     execFile(process.platform === "win32" ? "python.exe" : "/usr/bin/python3", args,
       { windowsHide: true, timeout: 90_000, maxBuffer: 128_000 },
       error => error ? reject(new Error("Publication unavailable")) : resolve());
   });
+  return Object.assign(publish, { primary: !config.device });
 }
 
 export function publishAfterSync(events: ServiceEventHub, publish: () => Promise<void>, onFailure: () => void) {

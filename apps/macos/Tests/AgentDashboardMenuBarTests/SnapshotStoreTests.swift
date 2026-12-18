@@ -95,6 +95,47 @@ struct SnapshotStoreTests {
     }
 
     @Test @MainActor
+    func waitsForSunoAndPreservesItsLastResultOffline() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RefreshURLProtocol.self]
+        let session = URLSession(configuration: config)
+        let cache = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            session.invalidateAndCancel()
+            RefreshURLProtocol.handler = nil
+            try? FileManager.default.removeItem(at: cache)
+        }
+        var checks = 0
+        RefreshURLProtocol.handler = { request in
+            switch request.url!.path {
+            case "/api/sync": return (202, "{}")
+            case "/health":
+                checks += 1
+                return (200, """
+                {"githubSync":"disabled","codexSync":"disabled","codexAccountSync":"disabled","sunoSync":"\(checks == 1 ? "running" : "succeeded")"}
+                """)
+            case "/api/snapshot":
+                let suno = checks < 2 ? #"{"status":"disconnected"}"# : """
+                {"status":"connected","credits":{"scope":"monthly","remaining":0,"observedAt":"2026-12-18T12:00:00Z"}}
+                """
+                return (200, """
+                {"schemaVersion":1,"generatedAt":"2026-12-18T12:00:00Z","timezone":"UTC","summary":[],"projects":[],
+                 "recentActivity":[],"sources":[],"suno":\(suno)}
+                """)
+            default: return (503, "{}")
+            }
+        }
+        let store = SnapshotStore(session: session, cacheURL: cache)
+        #expect(store.sunoURL.absoluteString == "http://127.0.0.1:4317/suno")
+        await store.refresh()
+        #expect(checks == 2)
+        #expect(store.state == .ready)
+        #expect(store.snapshot?.suno?.credits?.remaining == 0)
+        let offline = SnapshotStore(session: session, cacheURL: cache)
+        #expect(offline.snapshot?.suno == store.snapshot?.suno)
+    }
+
+    @Test @MainActor
     func showsCompletedUpdatesWhileLocalSessionsAreStillRunning() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [RefreshURLProtocol.self]

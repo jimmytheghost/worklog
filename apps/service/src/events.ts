@@ -1,5 +1,5 @@
 export type ServiceEvent = {
-  event: "github-sync" | "codex-sync" | "codex-account-sync";
+  event: "github-sync" | "codex-sync" | "codex-account-sync" | "suno-sync";
   data: Record<string, unknown>;
 };
 

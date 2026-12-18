@@ -4,6 +4,8 @@ import type { Storage } from "@agent-dashboard/storage";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { ServerResponse } from "node:http";
 
+import { SunoAccount, type SunoStore } from "./suno.js";
+import { registerSuno } from "./suno-setup.js";
 import { publishAfterSync } from "./website-publisher.js";
 import { ServiceEventHub } from "./events.js";
 import { CodexAccountSyncCoordinator } from "./codex-account-sync.js";
@@ -28,6 +30,9 @@ type BuildAppOptions = {
   codexAccountCollector?: Pick<CodexAccountCollector, "collect">;
   eventHub?: ServiceEventHub;
   publish?: () => Promise<void>;
+  sunoStore?: SunoStore;
+  sunoRequest?: typeof fetch;
+  primaryPublisher?: boolean;
   fixtureMode?: boolean;
   githubSyncOnStart?: boolean;
   codexSyncOnStart?: boolean;
@@ -38,10 +43,21 @@ type BuildAppOptions = {
 };
 
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
-  const app = Fastify({ logger: options.logger ?? false });
+  // OAuth callback query parameters must never be written to service logs.
+  const app = Fastify({
+    logger: options.logger ? {
+      ...options.logger,
+      serializers: {
+        req: request => ({ method: request.method, url: request.url.split("?")[0]! }),
+      },
+    } : false,
+  });
   const eventHub = options.eventHub ?? new ServiceEventHub();
   const now = options.now ?? (() => new Date());
   const fixtureMode = options.fixtureMode ?? options.storage === undefined;
+  const suno = options.sunoStore && !fixtureMode
+    ? new SunoAccount(options.sunoStore, eventHub, now, options.sunoRequest) : undefined;
+  if (suno) registerSuno(app, suno, Boolean(options.publish && options.primaryPublisher));
   const githubCoordinator =
     options.storage !== undefined && options.githubCollector !== undefined
       ? new GitHubSyncCoordinator(options.storage, options.githubCollector, eventHub, now)
@@ -68,6 +84,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     service: "@agent-dashboard/service",
     version: "0.0.0",
     now: now().toISOString(),
+    sunoSync: suno?.state,
     githubSync: githubCoordinator?.state.status ?? "disabled",
     codexSync: codexCoordinator?.state.status ?? "disabled",
     codexAccountSync: codexAccountCoordinator?.state.status ?? "disabled",
@@ -82,10 +99,12 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     // An app may reconnect after a long sleep before the next regular refresh.
     // Return the cached summary immediately. The existing SSE stream signals completion.
     if (options.publish) refreshAfterIdle();
-    return buildStorageSnapshot(options.storage, {
+    suno?.refreshIfIdle();
+    const snapshot = buildStorageSnapshot(options.storage, {
       timeZone: options.timeZone ?? "America/Denver",
       now: now(),
     });
+    return suno ? { ...snapshot, suno: suno.snapshot } : snapshot;
   });
 
   app.get<{ Querystring: { month?: string } }>("/api/history", async (request, reply) => {
@@ -136,7 +155,8 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     if (fixtureMode || options.storage === undefined) {
       return reply.code(503).send({ error: "Website activity is unavailable" });
     }
-    return buildPublicActivity(options.storage, options.timeZone ?? "America/Denver", now());
+    const activity = buildPublicActivity(options.storage, options.timeZone ?? "America/Denver", now());
+    return suno && options.primaryPublisher ? { ...activity, sunoCredits: suno.shared ?? null } : activity;
   });
 
   app.post("/api/sync/github", async (_request, reply) => {
@@ -182,7 +202,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   });
 
   app.post("/api/sync", async (request, reply) => {
-    if (githubCoordinator === undefined && codexCoordinator === undefined && codexAccountCoordinator === undefined) {
+    if (!suno?.enabled && githubCoordinator === undefined && codexCoordinator === undefined && codexAccountCoordinator === undefined) {
       return reply.code(503).send({
         status: "unavailable",
         error: "Synchronization is not configured",
@@ -193,25 +213,27 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     // Keep the blocking response for scripts that need the final result.
     const preference = [request.headers.prefer].flat().join(",");
     if (preference.split(",").some((value) => value.trim() === "respond-async")) {
+      if (suno?.enabled) void suno.sync();
       if (githubCoordinator) runInBackground("GitHub", () => githubCoordinator.sync());
       if (codexCoordinator) runInBackground("Codex", () => codexCoordinator.sync());
       if (codexAccountCoordinator) runInBackground("Codex", () => codexAccountCoordinator.sync());
       return reply.code(202).header("preference-applied", "respond-async").send({ status: "running" });
     }
 
-    const [github, codex, codexAccount] = await Promise.all([
+    const [github, codex, codexAccount, sunoState] = await Promise.all([
       githubCoordinator?.sync(),
       codexCoordinator?.sync(),
       codexAccountCoordinator?.sync(),
+      suno?.enabled ? suno.sync() : undefined,
     ]);
-    const states = [github?.status, codex?.status, codexAccount?.status].filter((status) => status !== undefined);
+    const states = [github?.status, codex?.status, codexAccount?.status, sunoState?.status].filter((status) => status !== undefined);
     const status = states.every((state) => state === "failed")
       ? "failed"
       : states.some((state) => state === "failed" || state === "partial")
         ? "partial"
         : "succeeded";
 
-    return reply.code(status === "failed" ? 503 : 200).send({ status, github, codex, codexAccount });
+    return reply.code(status === "failed" ? 503 : 200).send({ status, github, codex, codexAccount, suno: sunoState });
   });
 
   app.get("/api/events", async (_request, reply) => {
@@ -315,6 +337,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   };
 
   app.addHook("onReady", () => {
+    suno?.refreshIfIdle();
     if (githubCoordinator !== undefined) {
       scheduleRefresh(
         "GitHub",

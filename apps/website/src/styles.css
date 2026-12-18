@@ -307,6 +307,10 @@ a.event-subject:hover { text-decoration-color: currentColor; }
 
 /* Official account windows remain separate from the selected activity range. */
 .usage-inline { align-items: center; padding-block: 4px; }
+#suno-remaining .usage-window { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 570px) {
+  #suno-remaining .usage-window { grid-template-columns: minmax(0, auto) minmax(55px, 1fr); }
+}
 .usage-label { margin-right: 4px; }
 .usage-window { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .usage-window strong { color: var(--accent); font-size: 1rem; }

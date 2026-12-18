@@ -17,6 +17,8 @@ final class SnapshotStore: ObservableObject {
     @Published private(set) var refreshDetail = "Refreshing collectors…"
     @Published private(set) var state: State
 
+    var sunoURL: URL { baseURL.appending(path: "suno") }
+
     private let baseURL: URL
     private let session: URLSession
     private let cacheURL: URL
@@ -145,14 +147,16 @@ final class SnapshotStore: ObservableObject {
         let githubSync: String
         let codexSync: String
         let codexAccountSync: String
+        let sunoSync: String?
 
         var runningNames: [String] {
-            [("GitHub", githubSync), ("Codex sessions", codexSync), ("Codex account", codexAccountSync)]
+            [("GitHub", githubSync), ("Codex sessions", codexSync), ("Codex account", codexAccountSync),
+             ("Suno", sunoSync)]
                 .filter { $0.1 == "running" }.map { $0.0 }
         }
 
         var failed: Bool {
-            [githubSync, codexSync, codexAccountSync].contains("failed")
+            [githubSync, codexSync, codexAccountSync, sunoSync].contains("failed")
         }
     }
 

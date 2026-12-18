@@ -22,7 +22,7 @@
   <meta name="twitter:image" content="https://www.jimmyweber.com/worklog/preview.png">
   <meta name="twitter:image:alt" content="Worklog app icon and wordmark">
   <meta name="theme-color" content="#070b0f">
-  <link rel="stylesheet" href="./styles.css?v=26">
+  <link rel="stylesheet" href="./styles.css?v=27">
   <link rel="stylesheet" href="./metric-explorer.css?v=7">
   <link rel="stylesheet" href="./gta-report.css?v=6">
   <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=2">
@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="./projects.css?v=3">
   <link rel="stylesheet" href="./overview.css?v=6">
   <link rel="stylesheet" href="./heatmap.css?v=4">
-  <script type="module" src="./activity.js?v=43"></script>
+  <script type="module" src="./activity.js?v=44"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -172,7 +172,8 @@
         </div>
         <div id="metrics"></div>
         <p id="token-source"></p>
-        <div class="usage-inline" id="usage-remaining" role="group" aria-label="Codex usage remaining"><span>Usage remaining</span><span>Unavailable</span></div>
+        <div class="usage-inline" id="usage-remaining" role="group" aria-label="Codex usage remaining"><span>Codex usage remaining</span><span>Unavailable</span></div>
+        <div class="usage-inline" id="suno-remaining" role="group" aria-label="Suno credits remaining" hidden></div>
       </section>
 
       <section id="activity" class="dashboard-panel heatmap" tabindex="-1" aria-labelledby="heatmap-title"></section>

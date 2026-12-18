@@ -83,6 +83,14 @@ Each optional `months[].projectDays[]` row contains `localDate`, `name`, `agents
 
 Consecutive identical allowance observations can extend `through_at` on a retained sample. Preserve both endpoints and separate changes, resets, account switches and gaps of 35 minutes or more. The primary feed can include `usageHistory[]` with `observedAt` and `windows[]` containing only `durationMinutes`, `remainingPercent` and `resetsAt`. Restrict the projection to the latest account since the last different account reading. Exclude account identifiers and secondary device allowance history. Validate resets at observation time. Break charts at gaps and resets. The live gauge applies its own freshness check. Never infer a missed percentage from local token use.
 
+### Suno song credits
+
+The optional Suno collector reads the signed-in account’s `GET /v0/account/usage`. The current subscription month is independent of activity filters. When a positive `monthly_limit` and nonnegative `monthly_usage` are both known, report `max(0, monthly_limit - monthly_usage)` with scope `monthly`. The separate `credits_remaining` balance may include non-monthly credits. Use scope `balance` if only the total is known and omit the meter. Never derive the monthly allowance from a plan name or infer a top-up from a difference. A missing number is unavailable. Retain a measured zero.
+
+Use a provider monthly reset or a monthly plan’s next renewal. Annual billing renewal is a local detail only. Record the successful observation time in UTC. Mark the reading historical at the reset or after 35 minutes. Failed reads keep the previous observation time. No Suno observations enter historical activity, Codex usage, filters or CSV.
+
+`/api/snapshot.suno` provides connection status and the latest optional credits. Cache only allowlisted display fields and the sharing choice in a replaceable file beside the ledger. The system credential store holds the refresh grant. Access tokens stay in memory. A primary publisher with explicit sharing enabled projects only `sunoCredits.{scope,remaining,allowance,resetsAt,observedAt}` to the static activity feed. A secondary device never supplies or combines Suno readings. Turning off sharing or disconnecting removes the field on the next successful publication.
+
 ### Deferred OpenAI API usage design
 
 - **API tokens:** usage returned by official organization usage endpoints, grouped by the dimensions present in the response (for example model, project, user, or API key).

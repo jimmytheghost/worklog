@@ -34,6 +34,7 @@ export const assets = new Set([
   "roboto-mono-license.html",
   "scope.js",
   "styles.css",
+  "suno-remaining.js",
   "sunset.svg",
   "today-range.js",
   "usage-remaining.js",

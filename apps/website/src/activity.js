@@ -1,4 +1,5 @@
-import { watchFeeds } from "./feed-refresh.js?v=1";
+import { watchFeeds } from "./feed-refresh.js?v=2";
+import { renderSunoRemaining } from "./suno-remaining.js?v=1";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
 import { renderAI } from "./ai-view.js?v=6";
 import { renderDevices, renderDataStatus, staleAfterMinutes } from "./device-view.js?v=7";
@@ -126,7 +127,7 @@ function element(tag, text, className) {
   return node;
 }
 
-function initializeUsageRemaining(report, timeZone, ageAllowance) {
+function initializeUsageRemaining(feed, timeZone, ageAllowance) {
   const container = document.querySelector("#usage-remaining");
   if (!container) return;
   const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -134,8 +135,10 @@ function initializeUsageRemaining(report, timeZone, ageAllowance) {
   });
   const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
   function render() {
+    renderSunoRemaining(document.querySelector("#suno-remaining"), feed.sunoCredits, timeZone);
+    const report = feed.usageRemaining;
     const windows = usageRemaining(report);
-    container.replaceChildren(element("span", "Usage remaining", "usage-label"));
+    container.replaceChildren(element("span", "Codex usage remaining", "usage-label"));
     if (!windows.length) {
       container.append(element("span", "Unavailable", "usage-unavailable"));
       return;
@@ -165,7 +168,7 @@ function initializeUsageRemaining(report, timeZone, ageAllowance) {
   setInterval(tick, 60_000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
   return next => {
-    report = next;
+    feed = next;
     render();
   };
 }
@@ -262,7 +265,7 @@ async function showDashboard() {
   let { devices, available } = await loadDevices(data.timeZone);
   let account, calendarToday, full, monthsWithActivity, through, localDays, fullDays, scope, allDays, earliest, todayView;
   let ageAllowance;
-  const updateUsage = initializeUsageRemaining(data.usageRemaining, data.timeZone, () => ageAllowance?.());
+  const updateUsage = initializeUsageRemaining(data, data.timeZone, () => ageAllowance?.());
   const projectFilter = document.querySelector("#project-filter");
   const deviceFilter = document.querySelector("#device-filter");
   const historyView = createWorkHistory(document.querySelector("#work-history"), data.timeZone, projectLabel);
@@ -592,7 +595,7 @@ async function showDashboard() {
     readRange(new URLSearchParams(location.search));
     changeScope(dayAtEnd ? null : day);
     renderPeriod(true);
-    updateUsage?.(data.usageRemaining);
+    updateUsage?.(data);
     updateReport?.(fullDays, calendarToday);
 
     // Reuse controls with permanent IDs. Restore the transient ones by their
