@@ -11,9 +11,13 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Suno reset countdown published December 18, 2026
+
+Release `worklog-90a5fafe884e` from `5bc9998` updated three frontend files. All 41 public checks passed. The origin comparison was clean. The private recovery tag is `worklog--20261219T001946Z-cf1c86dd`. The guarded rollback restores the initial Suno counter. The Mac service and publisher include the [estimated reset date](docs/data-contract.md#suno-song-credits) in the primary feed when applicable. The browser and Mac use the same reporting calendar. The annual billing timestamp stays local.
+
 ## Suno counter published December 18, 2026
 
-Release `worklog-5fce66aa60f3` updated five frontend files from `10a85b4`. All 41 public checks passed and the origin comparison found no outstanding files. The private recovery tag is `worklog--20261219T000636Z-3c1b6f43`. The guarded frontend rollback restores the December 16 dashboard. The Mac service and feed publisher have separate private backups.
+Release `worklog-5fce66aa60f3` updated five frontend files from `10a85b4`. All 41 public checks passed and the origin comparison found no outstanding files. The private recovery tag is `worklog--20261219T000636Z-3c1b6f43`. The rollback at that release restored the December 16 dashboard. The Mac service and feed publisher have separate private backups.
 
 The primary publisher supplies an optional [Suno counter](docs/data-contract.md#suno-song-credits) in `activity.json`. Website sharing is controlled on that Mac under **Manage**. The browser reads only the public balance, scope, monthly allowance, observation time and optional monthly reset. The public report excludes billing dates, plan details, total spendable balance when monthly figures are available, downloads and visual credits. The secondary feed carries no Suno information.
 

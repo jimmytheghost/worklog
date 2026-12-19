@@ -68,6 +68,8 @@ The lead owns the metric definitions, privacy review and integration. For implem
 
 ### December 18 Suno credits
 
+The [countdown update](../WEBSITE-HANDOFF.md#suno-reset-countdown-published-december-18-2026) shipped on Mac and web from `5bc9998`. A live read and the SwiftUI counter rendered in isolation matched the public dashboard’s estimated date and calendar-day countdown. Checks covered the year boundary, daylight saving transitions, a provider reset superseding the estimate and a past estimate preserving the reported balance. The Windows build and model checks passed on macOS. Windows installation and tray verification remain pending.
+
 The Mac app, service, primary publisher and [website](../WEBSITE-HANDOFF.md#suno-counter-published-december-18-2026) shipped from `10a85b4`. Service correction `b390364` reads the provider’s plural visual credit field. The Mac service reconnected using its stored grant after restart. The [counter](data-contract.md#suno-song-credits) and the public report agreed through refresh. The website updated without reloading. Annual billing renewal stayed separate when no monthly reset was supplied.
 
 The Mac retained one loopback service and the existing ledger. Private backups preceded installation. Eleven closed months and the completed daily activity rows in December matched before and after the upgrade. The Mac SwiftUI counter rendered with live data in an isolated test. Windows passed model tests and a cross-build on macOS. Its Suno upgrade and on-device verification remain pending.
