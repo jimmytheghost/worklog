@@ -11,6 +11,10 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Dashboard social preview published December 19, 2026
+
+Release `worklog-904df12d24a2` from `7d1226b` installed `preview-v3.jpg` and `index.html` for the [live dashboard](https://www.jimmyweber.com/worklog/). All 43 public checks passed. A second comparison found no differences at the origin. The publisher verified and promoted the private recovery tag `worklog--20261219T231427Z-dff3c428`. The [frontend rollback](#current-frontend-publisher) restores the previous share metadata and removes the new JPEG. Services and feeds were unchanged. [Preview verification](#link-preview)
+
 ## Matching usage meters published December 19, 2026
 
 Release `worklog-379625e8e6d7` from `14d977c` updated five frontend files. All 42 public checks passed and the origin comparison was clean. The private recovery tag is `worklog--20261219T210143Z-fe89fd34`. The guarded rollback restores the Suno monthly usage release. This update leaves the service and feeds unchanged.
@@ -226,7 +230,9 @@ Earlier checkpoints include `worklog-header-mark-20261116-01` (source `37a3bbc`)
 
 ## Link preview
 
-`preview.png` is the existing portfolio Worklog banner center-cropped and resized with Lanczos to 1200 × 630. The initial HTML supplies the canonical URL and Open Graph and Twitter image metadata. Browser and Facebook crawler checks verified `/worklog` and `/worklog/`, the preview image MIME type and dimensions, and the release check verified its checksum. Messages rendering was outside these checks.
+The dashboard serves its own [1200 × 630 JPEG](https://www.jimmyweber.com/worklog/preview-v3.jpg) from [the static source](apps/website/src/preview-v3.jpg). It matches the [portfolio share image](https://www.jimmyweber.com/assets/img/projects/worklog/preview-v3.jpg) byte for byte. The old `preview.png` remains available for existing links. For future replacements, version the filename and update the Open Graph and Twitter tags, build and publish lists, and preview test together.
+
+Browser, Facebook and Twitter user agents verified the initial HTML for `/worklog` and `/worklog/` on both hosts. All variants identified the canonical [www dashboard](https://www.jimmyweber.com/worklog/) and the same image, alt text, JPEG type and dimensions. Each client retrieved the original bytes. Chromium loaded the activity chart at 390 and 1440 px. Messages rendering was not tested.
 
 ## Portfolio page refresh
 
