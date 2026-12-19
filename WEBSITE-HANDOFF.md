@@ -11,6 +11,12 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Matching usage meters published December 19, 2026
+
+Release `worklog-379625e8e6d7` from `14d977c` updated five frontend files. All 42 public checks passed and the origin comparison was clean. The private recovery tag is `worklog--20261219T210143Z-fe89fd34`. The guarded rollback restores the Suno monthly usage release. This update leaves the service and feeds unchanged.
+
+The live OpenAI and Suno tabs had identical dial, percentage, detail, reset and chart bounds and the same collapsed panel height. Chromium and WebKit checks covered 16 widths from 320 to 1440 pixels, including fractional percentages and the OpenAI window selector. Expanded reports can vary in height with the number of observed cycles.
+
 ## Suno monthly usage published December 19, 2026
 
 Release `worklog-1aaef9824422` from `5cfc423` updated seven frontend files. All 42 public checks passed and a second origin comparison found no differences. The private recovery tag is `worklog--20261219T181955Z-7adf7004`. The guarded frontend rollback restores the refill marker release. It leaves the service, ledger and activity publisher in place.
