@@ -10,6 +10,8 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Suno counter on Mac and web
 
+**Next Windows session** · Follow the [Windows Suno handoff](windows-suno-handoff.md) for recent cycle support, the PC upgrade, sign-in and proof of shared readings. Suno reminders remain on hold.
+
 [Account collection and cache](../apps/service/src/suno.ts) and [loopback setup](../apps/service/src/suno-setup.ts) run on the default service. Native clients read the optional snapshot field. The [website counter](../apps/website/src/suno-remaining.js) and [AI usage tabs](../apps/website/src/ai-view.js) use the primary feed. Migration 0006 moves the old shared observations into [SQLite](../packages/storage/src/suno-history.ts) after [identity verification](../apps/service/src/suno-identity.ts). Preserve both the ledger and the current connection cache when upgrading. See [setup](../README.md#suno-credits) and [credit definitions](data-contract.md#suno-song-credits). The [December 18 rollout](dashboard-build-plan.md#december-18-suno-credits) updated the Mac app, service, installed publisher and frontend. Windows needs the updated service, publisher and native app. Enable sharing on each contributing computer. The primary selects the account. No reminder job is part of the counter.
 
 ## Next session priority

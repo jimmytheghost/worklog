@@ -2,6 +2,8 @@
 
 A native WPF notification-area app using the shared Worklog service and a ledger on the Windows machine. The 360-unit flyout follows Tipoff's charcoal, gray, white, and mint design and Worklog's account card, period summaries, and grayscale heatmap.
 
+For the next PC update, follow the [Windows Suno handoff](../../docs/windows-suno-handoff.md). It covers the remaining tray work, service migration, installed publisher and live pairing checks.
+
 ## Build and run
 
 Requires 64-bit Windows 10/11, .NET 9 SDK (including the Desktop Runtime), Node.js 24+, pnpm 11, and GitHub CLI. Authenticate with `gh auth login`. Install and sign in to Codex CLI with `codex login` for account limits; local sessions need an existing Codex state index. The Windows app has no NuGet dependencies.

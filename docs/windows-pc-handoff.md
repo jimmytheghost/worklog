@@ -1,5 +1,7 @@
 # Worklog PC handoff
 
+**For the upcoming Suno update**, start with the [Windows Suno handoff](windows-suno-handoff.md). It identifies which blocks below to reuse and supersedes the December 13 runtime and migration assumptions for this update.
+
 **Migration completed December 13, 2026.** The active checkout is `%LOCALAPPDATA%\WorklogRuntime\source-mirror`. Two independent refreshes verified automatic delivery, and the archive backfill reconciled with the dashboard. [Release evidence](dashboard-build-plan.md#release-record) · [Remaining checks](handoff.md#pending-work)
 
 For routine updates, follow the [Windows update instructions](../apps/windows/README.md#updating). For verification, start with the [acceptance checks](#6-acceptance-checks). The migration steps below are for setup or recovery. Skip steps that already pass. Leave the Mac, server configuration and frontend alone. Do not create scheduled tasks, monitoring jobs or reminders.
