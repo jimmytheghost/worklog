@@ -83,6 +83,8 @@ Each optional `months[].projectDays[]` row contains `localDate`, `name`, `agents
 
 Consecutive identical allowance observations can extend `through_at` on a retained sample. Preserve both endpoints and separate changes, resets, account switches and gaps of 35 minutes or more. The primary feed can include `usageHistory[]` with `observedAt` and `windows[]` containing only `durationMinutes`, `remainingPercent` and `resetsAt`. Restrict the projection to the latest account since the last different account reading. Exclude account identifiers and secondary device allowance history. Validate resets at observation time. Break charts at gaps and resets. The live gauge applies its own freshness check. Never infer a missed percentage from local token use.
 
+Mark a refill at the first higher observation after the prior window’s reset. Also mark an early return to 100% when the provider’s new window starts between the two readings, using its duration and new reset time. Keep the usage line broken. A changed deadline or missing reading alone cannot establish a refill.
+
 ### Suno song credits
 
 The optional Suno collector reads the signed-in account’s `GET /v0/account/usage`. The current subscription month is independent of activity filters. When a positive `monthly_limit` and nonnegative `monthly_usage` are both known, report `max(0, monthly_limit - monthly_usage)` with scope `monthly`. The separate `credits_remaining` balance may include non-monthly credits. Use scope `balance` if only the total is known and omit the meter. Never derive the monthly allowance from a plan name or infer a top-up from a difference. A missing number is unavailable. Retain a measured zero.
@@ -95,7 +97,7 @@ Count calendar days in the reporting timezone, including across daylight saving 
 
 With sharing enabled, the primary publisher projects only `sunoCredits.{scope,remaining,allowance,resetsAt,estimatedResetDate,observedAt}` and optional `sunoHistory[]` of the same shape with monthly scope. A secondary device never contributes Suno data. Turning off sharing, disconnecting or signing in again starts a new history and removes prior observations on the next successful publication.
 
-Use the previous verified shared reading as the first sample on upgrade. Retain actual endpoints of unchanged runs spanning at most 15 minutes, plus changes in balance, allowance and reset. Use the latest observation once, including on older feeds without a history. Plot monthly remaining divided by the monthly allowance. Break lines at gaps of 35 minutes or more, allowance or reset changes and credit increases. A balance-only reading supplies no percentage. Keep earlier monthly readings historical.
+Use the previous verified shared reading as the first sample on upgrade. Retain actual endpoints of unchanged runs spanning at most 15 minutes, plus changes in balance, allowance and reset. Use the latest observation once, including on older feeds without a history. Plot monthly remaining divided by the monthly allowance. Break lines at gaps of 35 minutes or more, allowance or reset changes and credit increases. A balance-only reading supplies no percentage. Keep earlier monthly readings historical. Mark a refill only when monthly credits increase for the same allowance at or after the prior reported reset, or on or after the estimated local day when no reset was reported. The bolt marks the observation time.
 
 ### Deferred OpenAI API usage design
 

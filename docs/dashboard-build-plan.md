@@ -68,6 +68,8 @@ The lead owns the metric definitions, privacy review and integration. For implem
 
 ### December 19 AI usage tabs
 
+The [refill marker update](../WEBSITE-HANDOFF.md#refill-markers-published-december-19-2026) adds a colored lightning bolt to both charts. The live OpenAI history showed one early full refill. Synthetic tests covered Suno’s estimated and reported reset dates, ordinary gaps, clock corrections and reduced motion.
+
 The [website release](../WEBSITE-HANDOFF.md#ai-usage-tabs-published-december-19-2026) and primary Mac service and publisher shipped from `d154ae5`. The live dashboard showed the OpenAI allowance by default and switched to the verified Suno balance, reset countdown and monthly credit chart. Suno history began with the existing shared observation. Earlier balances were unavailable. All eleven closed months and completed December activity rows matched before and after installation. Chromium and WebKit checks covered keyboard navigation, filters, feed refresh and phone through desktop layouts.
 
 ### December 18 Suno credits

@@ -11,6 +11,10 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Refill markers published December 19, 2026
+
+Release `worklog-80ab85fbf73e` from `2f22814` updated five frontend files. All 41 public checks passed and the origin comparison was clean. The private recovery tag is `worklog--20261219T180235Z-b6bd1817`. The guarded rollback restores the initial AI usage tabs. Both charts draw the lightning bolt from existing readings. This release leaves the service and feeds unchanged.
+
 ## AI usage tabs published December 19, 2026
 
 Release `worklog-fc7051e2a0d2` from `d154ae5` updated five frontend files. All 41 public checks passed and a second origin comparison found no differences. The private recovery tag is `worklog--20261219T174959Z-3c9d04c8`. The guarded frontend rollback restores the December 18 countdown release. The Mac service and activity publisher have separate private backups. Preserve the current Suno file during any rollback because it holds [monthly observations](docs/data-contract.md#suno-song-credits).
