@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allowanceLabels, allowanceScale, allowanceSeries, projectStats } from "../src/ai-view.js";
+import { allowanceLabels, allowanceScale, allowanceSeries, projectStats, sunoLabels, sunoSeries } from "../src/ai-view.js";
 
 const range = { start: "2026-12-01", end: "2026-12-04" };
 const zone = "America/Denver";
@@ -81,4 +81,51 @@ test("invalid or duplicate allowance windows do not produce readings", () => {
     sample("08:00", hourly),
     { observedAt: "invalid", windows: [weekly] },
   ], range, zone).size, 0);
+});
+
+const credit = (time, remaining, other = {}) => ({
+  scope: "monthly", observedAt: "2026-12-01T" + time + ":00Z", allowance: 2500, remaining,
+  estimatedResetDate: "2026-12-11", ...other,
+});
+const now = Date.parse("2026-12-01T09:00:00Z");
+
+test("Suno starts with one actual reading and never fabricates a monthly scale", () => {
+  const latest = credit("09:00", 2460);
+  const single = sunoSeries(undefined, latest, range, zone, now);
+  assert.equal(single.length, 1);
+  assert.equal(single[0].remainingPercent, 98.4);
+  assert.equal(single[0].connected, false);
+  const prior = sunoSeries([credit("08:55", 1500)], credit("09:00", 4000, { scope: "balance" }), range, zone, now);
+  assert.deepEqual(prior.map(p => [p.remainingPercent, p.latest]), [[60, false]]);
+  for (const report of [null, credit("09:01", 2000), credit("09:00", 2501),
+    credit("09:00", 100, { scope: "balance" }), credit("09:00", 100, { allowance: null })]) {
+    assert.deepEqual(sunoSeries([latest], report, range, zone, now), []);
+  }
+});
+
+test("Suno deduplicates the live reading and breaks lines at gaps, increases, resets and allowance changes", () => {
+  const history = [
+    credit("06:59", 2500), credit("07:00", 2500), credit("07:02", 2500), credit("07:03", 1500),
+    credit("07:05", 2400), credit("07:40", 2400), credit("07:42", 2200, { allowance: 3000 }),
+    credit("07:45", 1000, { allowance: 3000, estimatedResetDate: "2027-01-11" }),
+    credit("07:47", 0, { scope: "balance" }), credit("07:48", 1000, { allowance: 3000, estimatedResetDate: "2027-01-11" }),
+    credit("08:00", 1000), credit("08:05", 900), credit("08:10", 500),
+  ];
+  const latest = credit("08:05", 0);
+  const points = sunoSeries(history.reverse(), latest, range, zone, now);
+  assert.deepEqual(points.map(p => p.connected), [false, true, true, false, false, false, false, false, false, true]);
+  assert.equal(points.at(-1).remainingPercent, 0);
+  assert.equal(points.at(-1).latest, true);
+  const subset = sunoSeries(history, latest, { startAt: credit("07:02").observedAt, endAt: credit("07:05").observedAt }, zone, now);
+  assert.deepEqual(subset.map(p => [p.remainingPercent, p.latest]), [[100, false], [60, false]]);
+});
+
+test("Only the latest Suno reading counts down and estimates never expire credits", () => {
+  const points = sunoSeries([credit("08:59", 50)], credit("09:00", 25), range, zone, now);
+  assert.deepEqual(sunoLabels(points[0], zone, now), { caption: "at reading", reset: "Est. reset Dec 11" });
+  assert.deepEqual(sunoLabels(points[1], zone, now), { caption: "remaining", reset: "Est. reset Dec 11 · in 10 days" });
+  assert.equal(sunoLabels(points[1], zone, now + 35 * 60_000).caption, "stale reading");
+  const official = credit("09:00", 25, { resetsAt: "2026-12-01T09:10:00Z" });
+  const [point] = sunoSeries([], official, range, zone, now);
+  assert.deepEqual(sunoLabels(point, zone, now + 10 * 60_000), { caption: "at reading", reset: "Reset Dec 1, 2:10 AM" });
 });

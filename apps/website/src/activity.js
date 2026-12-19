@@ -1,7 +1,7 @@
 import { watchFeeds } from "./feed-refresh.js?v=2";
 import { renderSunoRemaining } from "./suno-remaining.js?v=2";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
-import { renderAI } from "./ai-view.js?v=6";
+import { renderAI } from "./ai-view.js?v=7";
 import { renderDevices, renderDataStatus, staleAfterMinutes } from "./device-view.js?v=7";
 import { initializeGtaReport } from "./gta-report.js?v=8";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
@@ -13,7 +13,7 @@ import { createOverview } from "./overview.js?v=4";
 import { previousRange, activeDays } from "./comparison.js?v=1";
 import { dashboardScope, deviceName, unassigned } from "./scope.js?v=3";
 import { createWorkHistory } from "./work-history.js?v=6";
-import { createProjects, projectLabel } from "./projects.js?v=5";
+import { createProjects, projectLabel } from "./projects.js?v=6";
 
 import { createMetricExplorer } from "./metric-explorer.js?v=13";
 
@@ -507,7 +507,8 @@ async function showDashboard() {
     };
     historyView.render(selected, historyOptions, refresh);
     ageAllowance = renderAI(document.querySelector("#ai-usage"), {
-      usageHistory: data.usageHistory, bounds, timeZone: data.timeZone, refresh,
+      usageHistory: data.usageHistory, sunoCredits: data.sunoCredits, sunoHistory: data.sunoHistory,
+      bounds, timeZone: data.timeZone, refresh,
       periodLabel: periodLabel + (limited ? " · Account-wide" : ""),
     });
     const projectInfo = [periodLabel, filters, !isToday && "Local Codex observations"];

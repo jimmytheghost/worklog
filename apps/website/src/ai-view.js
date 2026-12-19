@@ -1,4 +1,5 @@
 import { svgNode } from "./metric-explorer.js?v=13";
+import { renderSunoRemaining, sunoRemaining, sunoResetLabel } from "./suno-remaining.js?v=2";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 
 const labels = { tokens: "Tokens", agents: "Agents", subagents: "Subagents" };
@@ -20,25 +21,32 @@ function button(label, text, className) {
 
 // Validate each historical observation at its own timestamp. A reset that has
 // since passed does not invalidate what was observed at the time.
-export function allowanceSeries(history, bounds, timeZone) {
+function samplesInRange(history, bounds, timeZone) {
   const calendar = new Intl.DateTimeFormat("sv-SE", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
   const samples = new Map();
+  const bounded = bounds.startAt && bounds.endAt;
+  const start = bounded && Date.parse(bounds.startAt);
+  const end = bounded && Date.parse(bounds.endAt);
   for (const sample of Array.isArray(history) ? history : []) {
     if (typeof sample?.observedAt !== "string") continue;
     const time = Date.parse(sample.observedAt);
     if (!Number.isFinite(time)) continue;
-    if (bounds.startAt && bounds.endAt) {
-      if (time < Date.parse(bounds.startAt) || time >= Date.parse(bounds.endAt)) continue;
+    if (bounded) {
+      if (time < start || time >= end) continue;
     } else {
       const date = calendar.format(time);
       if (date < bounds.start || date > bounds.end) continue;
     }
     samples.set(time, sample);
   }
+  return [...samples].sort(([a], [b]) => a - b);
+}
+
+export function allowanceSeries(history, bounds, timeZone) {
   const series = new Map();
   let lastTime;
-  for (const time of [...samples.keys()].sort((a, b) => a - b)) {
-    const windows = usageRemaining(samples.get(time), time);
+  for (const [time, sample] of samplesInRange(history, bounds, timeZone)) {
+    const windows = usageRemaining(sample, time);
     for (const { durationMinutes, remainingPercent, resetsAt } of windows) {
       if (windows.filter(w => w.durationMinutes === durationMinutes).length > 1) continue;
       const rows = series.get(durationMinutes) ?? [];
@@ -52,6 +60,42 @@ export function allowanceSeries(history, bounds, timeZone) {
     lastTime = time;
   }
   return series;
+}
+
+// A legacy feed may have only the latest reading. Give it priority over
+// any history entry at the same instant, and never join different cycles.
+export function sunoSeries(history, credits, bounds, timeZone, now = Date.now()) {
+  const latest = sunoRemaining(credits, now);
+  if (!latest) return [];
+  const end = Date.parse(latest.observedAt);
+  const reports = Array.isArray(history) ? [...history, credits] : [credits];
+  const points = [];
+  let previous;
+  for (const [time, report] of samplesInRange(reports, bounds, timeZone)) {
+    if (time > end) break;
+    const reading = sunoRemaining(report, time);
+    if (!reading?.allowance) {
+      previous = undefined;
+      continue;
+    }
+    const { remaining, allowance, resetsAt, estimatedResetDate } = reading;
+    const connected = previous != null && time - previous.time < 35 * 60_000
+      && previous.reading.allowance === allowance && previous.reading.remaining >= remaining
+      && previous.reading.resetsAt === resetsAt && previous.reading.estimatedResetDate === estimatedResetDate;
+    previous = { time, reading, connected, latest: time === end, remainingPercent: remaining * 100 / allowance };
+    points.push(previous);
+  }
+  return points;
+}
+
+export function sunoLabels(point, timeZone, now = Date.now()) {
+  const { resetsAt, estimatedResetDate } = point.reading;
+  const expired = resetsAt != null && Date.parse(resetsAt) <= now;
+  const stale = now - point.time >= 35 * 60_000;
+  const caption = !point.latest || expired ? "at reading" : stale ? "stale reading" : "remaining";
+  const label = sunoResetLabel({ resetsAt, estimatedResetDate, expired }, timeZone, now);
+  const reset = point.latest ? label : label?.split(" · ")[0];
+  return { caption, reset: reset ?? "Reset time unavailable" };
 }
 
 export function allowanceLabels(point, latest, now = Date.now()) {
@@ -159,21 +203,27 @@ function historyChart(points, timeZone) {
   return { chart, highlight };
 }
 
-function renderAllowance(history, bounds, timeZone, prior, periodLabel) {
-  const section = node("div", null, "ai-allowance");
-  const heading = node("div", null, "dashboard-heading ai-window-heading");
-  heading.innerHTML = `
-    <h2 class="dashboard-title" id="ai-title">
-      <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M11 3c1 7 2 9 9 10-7 1-8 2-9 10-1-8-2-9-9-10 7-1 8-3 9-10ZM21 1v7m-3.5-3.5h7"/></svg>
-      AI usage
-    </h2>`;
-  section.append(heading);
-  const range = node("span", periodLabel, "ai-range");
-  const series = allowanceSeries(history, bounds, timeZone);
+function renderAllowance(panel, heading, suno, options, prior) {
+  const { usageHistory, sunoHistory, sunoCredits, bounds, timeZone } = options;
+  const series = suno ? new Map() : allowanceSeries(usageHistory, bounds, timeZone);
+  let updateSummary;
+  if (suno) {
+    const points = sunoSeries(sunoHistory, sunoCredits, bounds, timeZone);
+    if (points.length) series.set("monthly", points);
+    const latest = sunoRemaining(sunoCredits);
+    if (latest && !latest.allowance && samplesInRange([sunoCredits], bounds, timeZone).length) {
+      // A balance may include purchased credits. It has no percentage scale.
+      const summary = node("div", null, "ai-empty ai-summary");
+      panel.append(summary);
+      updateSummary = () => renderSunoRemaining(summary, sunoCredits, timeZone);
+      updateSummary();
+      if (!points.length) return updateSummary;
+    }
+  }
   if (!series.size) {
-    section.append(node("p", "No account allowance readings for this period.", "ai-empty"));
-    heading.append(range);
-    return { section };
+    const scope = suno ? "Suno credit" : "OpenAI allowance";
+    panel.append(node("p", "No " + scope + " readings for this period.", "ai-empty"));
+    return;
   }
   const stamp = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const exact = new Intl.DateTimeFormat("en-US", { timeZone, dateStyle: "medium", timeStyle: "short" });
@@ -187,6 +237,7 @@ function renderAllowance(history, bounds, timeZone, prior, periodLabel) {
     const points = series.get(duration);
     const text = node("span");
     const reset = node("p", null, "ai-reset");
+    const count = node("strong", null, "ai-credits");
     const { chart, highlight } = historyChart(points, timeZone);
     const picker = node("input");
     picker.type = "range";
@@ -203,6 +254,14 @@ function renderAllowance(history, bounds, timeZone, prior, periodLabel) {
     age = () => {
       const i = Number(picker.value);
       const point = points[i];
+      if (suno) {
+        const labels = sunoLabels(point, timeZone);
+        gauge.caption.textContent = labels.caption;
+        const [date, countdown] = labels.reset.split(" · ");
+        reset.replaceChildren(node("span", date));
+        if (countdown) reset.append(node("span", " · ", "ai-separator"), node("span", countdown));
+        return;
+      }
       const labels = allowanceLabels(point, i === points.length - 1);
       gauge.caption.textContent = labels.caption;
       reset.textContent = labels.reset + " " + stamp.format(point.reset);
@@ -214,9 +273,14 @@ function renderAllowance(history, bounds, timeZone, prior, periodLabel) {
       age();
       text.textContent = stamp.format(point.time);
       text.title = exact.format(point.time) + " · " + timeZone;
-      reset.title = exact.format(point.reset) + " · " + timeZone;
+      if (suno) {
+        const { remaining, allowance, resetsAt, estimatedResetDate } = point.reading;
+        count.textContent = format(remaining) + " of " + format(allowance) + " credits";
+        reset.title = resetsAt ? exact.format(new Date(resetsAt)) + " · " + timeZone : estimatedResetDate ?? "";
+      } else reset.title = exact.format(point.reset) + " · " + timeZone;
       picker.dataset.time = point.time;
-      picker.setAttribute("aria-valuetext", `${format(point.remainingPercent)}% left on ${text.title}. Reset ${reset.title}`);
+      const value = suno ? count.textContent : format(point.remainingPercent) + "%";
+      picker.setAttribute("aria-valuetext", `${value} left on ${text.title}. ${reset.textContent}`);
       highlight(i);
       latest.disabled = i === points.length - 1;
       previous.disabled = i === 0;
@@ -232,17 +296,20 @@ function renderAllowance(history, bounds, timeZone, prior, periodLabel) {
     } else reading.append(text);
     update();
     const balance = node("div", null, "ai-balance");
-    balance.append(gauge.face, reset);
+    balance.append(gauge.face);
+    if (suno) balance.append(count);
+    balance.append(reset);
     const readings = node("div", null, "ai-samples");
     const head = node("div", null, "ai-chart-heading");
-    head.append(node("h3", "Allowance history"), reading);
+    head.append(node("h3", suno ? "Credit history" : "Allowance history"), reading);
     const note = node("p", `${format(points.length)} ${points.length === 1 ? "reading" : "readings"} · ${timeZone}`, "ai-note");
     if (points.some((point, i) => i && !point.connected)) note.append(node("span", "Breaks show gaps or resets"));
     readings.append(head, chart, note);
     plot.replaceChildren(balance, readings);
   }
   const duration = series.has(prior?.duration) ? prior.duration : durations[0];
-  if (durations.length > 1) {
+  if (suno) heading.append("Monthly song credits");
+  else if (durations.length > 1) {
     const select = node("select");
     select.setAttribute("aria-label", "Allowance window");
     for (const duration of durations) select.add(new Option(windowLabel(duration), duration));
@@ -252,22 +319,76 @@ function renderAllowance(history, bounds, timeZone, prior, periodLabel) {
     field.append(select);
     heading.append(node("span", "Account allowance"), field);
   } else heading.append(node("span", windowLabel(durations[0]) + " account allowance"));
-  heading.append(range);
-  section.append(plot);
+  panel.append(plot);
   show(duration, prior?.duration === duration ? prior.time : undefined);
-  return { section, age: () => age() };
+  return () => { updateSummary?.(); age(); };
 }
 
-export function renderAI(container, { usageHistory, bounds, timeZone, refresh, periodLabel }) {
+export function renderAI(container, options) {
   if (!container) return;
   const picker = container.querySelector(".ai-history input");
-  const prior = refresh && {
-    duration: Number(container.querySelector(".ai-window-plot")?.dataset.duration),
+  const duration = container.querySelector(".ai-window-plot")?.dataset.duration;
+  const prior = options.refresh && {
+    duration: duration === "monthly" ? duration : Number(duration),
     time: picker && picker.value !== picker.max ? Number(picker.dataset.time) : undefined,
   };
-  const { section, age } = renderAllowance(usageHistory, bounds, timeZone, prior, periodLabel);
+  const section = node("div", null, "ai-allowance");
+  const heading = node("div", null, "dashboard-heading ai-window-heading");
+  heading.innerHTML = `
+    <h2 class="dashboard-title" id="ai-title">
+      <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M11 3c1 7 2 9 9 10-7 1-8 2-9 10-1-8-2-9-9-10 7-1 8-3 9-10ZM21 1v7m-3.5-3.5h7"/></svg>
+      AI usage
+    </h2>`;
+  section.append(heading);
+  const tabs = node("div", null, "panel-segments ai-tabs");
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "AI provider");
+  const scope = node("div", null, "ai-scope");
+  heading.append(tabs, scope, node("span", options.periodLabel, "ai-range"));
+  const providers = ["OpenAI", "Suno"].map(name => {
+    const tab = button(name, name);
+    const panel = node("div");
+    tab.id = "ai-tab-" + name.toLowerCase();
+    panel.id = "ai-panel-" + name.toLowerCase();
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", panel.id);
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    panel.tabIndex = 0;
+    tabs.append(tab);
+    section.append(panel);
+    return { name, tab, panel };
+  });
+  let age;
+  function select(provider, saved) {
+    container.dataset.provider = provider.name;
+    for (const { name, tab, panel } of providers) {
+      const active = provider.name === name;
+      tab.tabIndex = active ? 0 : -1;
+      tab.setAttribute("aria-selected", String(active));
+      panel.hidden = !active;
+      panel.replaceChildren();
+    }
+    scope.replaceChildren();
+    age = renderAllowance(provider.panel, scope, provider.name === "Suno", options, saved);
+  }
+  for (const provider of providers) {
+    provider.tab.onclick = () => {
+      if (container.dataset.provider !== provider.name) select(provider);
+    };
+    provider.tab.onkeydown = event => {
+      const { key } = event;
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+      event.preventDefault();
+      const target = key === "Home" ? providers[0] : key === "End" ? providers.at(-1)
+        : providers.find(item => item !== provider);
+      target.tab.click();
+      target.tab.focus();
+    };
+  }
+  select(providers.find(item => item.name === container.dataset.provider) ?? providers[0], prior);
   container.replaceChildren(section);
-  return age;
+  return () => age?.();
 }
 
 export function projectStats({ aiDays = [], aiPartialMetrics = [], aiStaleMetrics = [] }) {

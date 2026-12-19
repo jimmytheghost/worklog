@@ -95,7 +95,9 @@ it("uses one replaceable cache, strips unrelated data, and clears it on disconne
     const file = join(directory, "cache.json");
     const store = localSunoStore(file);
     const credits = { ...sunoCredits(account, now), email: "PRIVATE" };
-    store.save({ credits, share: true });
+    const reading = { ...credits, scope: "monthly" as const, allowance: 2500 };
+    store.save({ credits, share: true, history: [reading] });
+    expect(store.read()?.history).toEqual([expected]);
     store.save({ credits: { ...credits, remaining: 0 }, share: false });
     expect(readFileSync(file, "utf8")).not.toContain("PRIVATE");
     expect(store.read()?.credits.remaining).toBe(0);
@@ -143,13 +145,16 @@ it("checks sign-in state and browser origin, requests read access, and separates
     const snapshot = await app.inject("/api/snapshot");
     expect(snapshot.json().suno.credits.downloadRemaining).toBe(0);
     expect(snapshot.body).not.toContain("PRIVATE");
-    expect((await app.inject("/api/website")).json().sunoCredits).toEqual(expected);
+    expect((await app.inject("/api/website")).json()).toMatchObject({ sunoCredits: expected, sunoHistory: [expected] });
     const sync = await app.inject({ method: "POST", url: "/api/sync" });
     expect(sync.json().suno.status).toBe("failed");
     expect(sync.body).not.toContain("PRIVATE");
     expect((await app.inject("/api/snapshot")).json().suno).toMatchObject({ status: "failed", credits: expected });
+    expect((await app.inject("/api/website")).json().sunoHistory).toEqual([expected]);
     expect((await post("action=save")).statusCode).toBe(303);
-    expect((await app.inject("/api/website")).json().sunoCredits).toBeNull();
+    const hidden = (await app.inject("/api/website")).json();
+    expect(hidden.sunoCredits).toBeNull();
+    expect(hidden).not.toHaveProperty("sunoHistory");
     expect((await post("action=disconnect")).statusCode).toBe(303);
     expect((await app.inject("/api/snapshot")).json().suno).toEqual({ status: "disconnected" });
     await expect(store.grant()).rejects.toThrow();
@@ -157,6 +162,58 @@ it("checks sign-in state and browser origin, requests read access, and separates
     await app.close();
     storage.close();
   }
+});
+
+it("extends a legacy shared reading with real endpoints, changes, resets and gaps across restarts", async () => {
+  const store = memoryStore();
+  store.save({ credits: sunoCredits(account, now), share: true });
+  await store.authorize({ clientId: "example-client", refresh: "example" });
+  const at = (minute: number) => new Date(now.getTime() + minute * 60_000);
+  let time = now;
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ access_token: "example", expires_in: 86400 }));
+  const sync = new SunoAccount(store, new ServiceEventHub(), () => time, request);
+  const read = async (minute: number, payload: object = account) => {
+    time = at(minute);
+    request.mockResolvedValueOnce(Response.json(payload));
+    expect((await sync.sync()).status).toBe("succeeded");
+  };
+  expect(sync.sharedHistory).toEqual([expected]);
+  for (const minute of [0, 5, 10, 15, 20, 55]) await read(minute);
+  const empty = { ...account, monthly_usage: 2500 };
+  await read(56, empty);
+  await read(57, empty);
+  const reset = "2027-01-05T00:00:00.000Z";
+  await read(58, { ...empty, monthly_reset_at: reset });
+  await read(59, { credits_remaining: 4000 });
+  expect(sync.shared?.scope).toBe("balance");
+  const history = [
+    ...[0, 15, 20, 55].map(t => ({ ...expected, observedAt: at(t).toISOString() })),
+    ...[56, 57].map(t => ({ ...expected, remaining: 0, observedAt: at(t).toISOString() })),
+    { ...expected, remaining: 0, observedAt: at(58).toISOString(), resetsAt: reset },
+  ];
+  expect(sync.sharedHistory).toEqual(history);
+  const restored = new SunoAccount(store, new ServiceEventHub(), () => time, request);
+  expect(restored.sharedHistory).toEqual(history);
+  restored.setSharing(false);
+  restored.setSharing(true);
+  expect(restored.sharedHistory).toEqual([]);
+});
+
+it("starts a new public series on reconnect and removes it on disconnect", async () => {
+  const store = memoryStore();
+  store.save({ credits: sunoCredits(account, now), share: true });
+  const later = new Date(now.getTime() + 60_000);
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ client_id: "new-client" }))
+    .mockResolvedValueOnce(Response.json({ access_token: "example", refresh_token: "example" }))
+    .mockResolvedValueOnce(Response.json({ ...account, monthly_usage: 0 }));
+  const sync = new SunoAccount(store, new ServiceEventHub(), () => later, request);
+  const { state } = await sync.start(true);
+  await sync.finish("example", state);
+  expect(sync.sharedHistory).toEqual([{ ...expected, remaining: 2500, observedAt: later.toISOString() }]);
+  await sync.disconnect();
+  expect(sync.sharedHistory).toBeUndefined();
+  expect(store.read()).toBeUndefined();
 });
 
 it("coalesces concurrent refreshes, rotates the grant and respects sharing changes during a read", async () => {
@@ -173,6 +230,8 @@ it("coalesces concurrent refreshes, rotates the grant and respects sharing chang
   await first;
   expect(accountSync.snapshot.credits?.remaining).toBe(0);
   expect(accountSync.shared).toBeUndefined();
+  expect(accountSync.sharedHistory).toBeUndefined();
+  expect(store.read()?.history).toBeUndefined();
   expect((await store.grant()).refresh).toBe("rotated");
   accountSync.refreshIfIdle();
   expect(request).toHaveBeenCalledTimes(2);
@@ -206,7 +265,9 @@ it("does not expose sharing controls or account readings from a secondary publis
     expect(setup.statusCode).toBe(200);
     expect(setup.headers["referrer-policy"]).toBe("same-origin");
     expect(setup.body).not.toContain("checkbox");
-    expect((await app.inject("/api/website")).json()).not.toHaveProperty("sunoCredits");
+    const report = (await app.inject("/api/website")).json();
+    expect(report).not.toHaveProperty("sunoCredits");
+    expect(report).not.toHaveProperty("sunoHistory");
     expect((await app.inject("/api/snapshot")).json().suno.credits).toMatchObject(expected);
   } finally { await app.close(); storage.close(); }
 });

@@ -12,7 +12,7 @@ const redirect = setupOrigin + "/suno/callback";
 const count = z.number().int().nonnegative().safe();
 const instant = z.iso.datetime();
 const planName = z.enum(["Free", "Basic", "Pro", "Premier", "Platinum"]);
-const creditsSchema = z.object({
+const creditFields = z.object({
   scope: z.enum(["monthly", "balance"]),
   remaining: count,
   observedAt: instant,
@@ -27,11 +27,15 @@ const creditsSchema = z.object({
   dailyRemaining: count.optional(),
   plan: planName.optional(),
   renewsAt: instant.optional(),
-}).refine(c => c.scope === "monthly"
+});
+const creditsSchema = creditFields.refine(c => c.scope === "monthly"
   ? c.allowance !== undefined && c.remaining <= c.allowance
   : c.allowance === undefined && c.resetsAt === undefined && c.estimatedResetDate === undefined);
 type Credits = z.infer<typeof creditsSchema>;
-const cacheSchema = z.object({ credits: creditsSchema, share: z.boolean() });
+const readingSchema = creditFields.pick({ remaining: true, observedAt: true, resetsAt: true, estimatedResetDate: true })
+  .extend({ scope: z.literal("monthly"), allowance: count.positive() })
+  .refine(c => c.remaining <= c.allowance);
+const cacheSchema = z.object({ credits: creditsSchema, share: z.boolean(), history: readingSchema.array().optional() });
 type Cache = z.infer<typeof cacheSchema>;
 const grantSchema = z.object({ clientId: z.string().min(1), refresh: z.string().min(1) });
 type Grant = z.infer<typeof grantSchema>;
@@ -97,6 +101,26 @@ export function publicSuno(credits: Credits) {
     estimatedResetDate: scope === "monthly" && !resetsAt ? credits.estimatedResetDate : undefined };
 }
 
+// Retain only the real endpoints of unchanged runs up to 15 minutes long.
+// A different grant or a new sharing period starts with no prior observations.
+function withHistory(credits: Credits, share: boolean, previous?: Cache): Cache {
+  if (!share) return { credits, share };
+  const history = previous?.share ? previous.history ?? [] : [];
+  if (credits.scope !== "monthly") return { credits, share, history };
+
+  const reading = readingSchema.parse(publicSuno(credits));
+  const time = Date.parse(reading.observedAt);
+  const last = history.at(-1);
+  const start = history.at(-2);
+  const unchanged = (row: typeof reading) => row.remaining === reading.remaining && row.allowance === reading.allowance
+    && row.resetsAt === reading.resetsAt && row.estimatedResetDate === reading.estimatedResetDate;
+  if (last && time < Date.parse(last.observedAt)) throw new Error("Out-of-order Suno reading");
+  const replace = last && (time === Date.parse(last.observedAt) ||
+    (start && previous?.credits.scope === "monthly" && time - Date.parse(start.observedAt) <= 15 * 60_000
+      && unchanged(start) && unchanged(last)));
+  return { credits, share, history: [...(replace ? history.slice(0, -1) : history), reading] };
+}
+
 export interface SunoStore {
   read(): Cache | undefined;
   save(cache: Cache): void;
@@ -146,6 +170,8 @@ export class SunoAccount {
               private now: () => Date, private request = fetch, private timeZone = DEFAULT_TIME_ZONE) {
     try {
       this.cache = store.read();
+      // A pre-history install has one verified reading with its original timestamp.
+      if (this.cache?.share && !this.cache.history) this.cache = withHistory(this.cache.credits, true);
       if (this.cache) this.status = "idle";
     } catch { this.status = "failed"; }
   }
@@ -159,6 +185,8 @@ export class SunoAccount {
     };
   }
   get shared() { return this.cache?.share ? publicSuno(this.cache.credits) : undefined; }
+
+  get sharedHistory() { return this.cache?.share ? this.cache.history : undefined; }
 
   private async send(url: string, options: RequestInit) {
     return this.request(url, { ...options, signal: AbortSignal.timeout(10_000), redirect: "error" });
@@ -220,7 +248,7 @@ export class SunoAccount {
       this.clear();
       try {
         await this.store.authorize(grant);
-        this.save({ credits, share: login.share });
+        this.save(withHistory(credits, login.share));
         this.access = access;
       } catch {
         this.status = "failed";
@@ -255,8 +283,11 @@ export class SunoAccount {
 
   setSharing(share: boolean) {
     if (!this.cache || this.changing) throw new Error("Connection unavailable");
-    this.store.save({ ...this.cache, share });
+    const next = withHistory(this.cache.credits, share, this.cache);
+    this.store.save(next);
+    // A refresh already in flight holds this same object.
     this.cache.share = share;
+    this.cache.history = next.history;
     this.notify("succeeded");
   }
 
@@ -300,7 +331,7 @@ export class SunoAccount {
         response = await this.usage(access.token);
       }
       const credits = await this.readUsage(response);
-      this.save({ share: cache.share, credits });
+      this.save(withHistory(credits, cache.share, cache));
     } catch {
       this.status = "failed";
       this.notify(this.status);

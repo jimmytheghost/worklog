@@ -103,12 +103,14 @@ class Checks(unittest.TestCase):
     def test_transfer_reuses_blocks_and_corrects_past_dates(self):
         snapshot = pub.public_snapshot(fixture())
         snapshot["usageHistory"] = [{"observedAt": FIRST, "windows": []}] * 259
+        snapshot["sunoHistory"] = [dict(scope="monthly", remaining=15, allowance=20, observedAt=FIRST)] * 259
         snapshot["months"].append({"month": "2026-11", "projects": []})
         cached = pub.available_blocks(snapshot)
         next_version = json.loads(json.dumps(snapshot))
         next_version["generatedAt"] = SECOND
         next_version["months"][1]["tokens"] = 5
         next_version["usageHistory"].append({"observedAt": SECOND, "windows": []})
+        next_version["sunoHistory"][-1]["remaining"] = 14
         packet = pub.pack(next_version, cached)
         self.assertLess(len(pub.compact(packet)), len(pub.compact(snapshot)) / 10)
         self.assertEqual(pub.unpack(packet, cached), next_version)
@@ -154,6 +156,27 @@ class Host(unittest.TestCase):
             self.assertIsNone(pub.suno_credits(dict(private, **extra), pub.instant(FIRST)))
         balance = pub.suno_credits(dict(private, scope="balance"), pub.instant(FIRST))
         self.assertEqual(balance, dict(scope="balance", remaining=0, observedAt=FIRST))
+
+    def test_suno_history_is_allowlisted_at_both_boundaries_and_clears_on_unshare(self):
+        first = dict(scope="monthly", remaining=20, allowance=25, observedAt=FIRST, estimatedResetDate="2026-12-11")
+        current = dict(first, remaining=0, observedAt=THIRD)
+        raw = [dict(first, observedAt=THIRD), dict(first, observedAt=LAST), None,
+               dict(first, scope="balance", observedAt=SECOND), dict(first, observedAt=SECOND, remaining=True),
+               first, dict(first, downloadRemaining=12, plan="EXCLUDED", renewsAt=LAST)]
+        source = dict(fixture(THIRD), sunoCredits=current, sunoHistory=raw)
+        projected = pub.public_snapshot(source)
+        self.assertEqual(projected["sunoHistory"], [first, current])
+        self.assertNotIn("sunoHistory", pub.device_activity(source))
+        for missing in (None, dict(current, allowance=0)):
+            self.assertNotIn("sunoHistory", pub.public_snapshot(dict(source, sunoCredits=missing)))
+        self.install(dict(projected, sunoHistory=raw))
+        self.assertEqual(json.loads(self.public.read_text())["sunoHistory"], [first, current])
+        self.install(dict(pub.device_activity(fixture(LAST)), sunoHistory=raw, sunoCredits=current),
+                     BINDING, "windows-pc")
+        self.assertNotIn("sunoHistory", self.devices.read_text())
+        self.assertEqual(json.loads(self.public.read_text())["sunoHistory"], [first, current])
+        self.install(dict(pub.public_snapshot(fixture(LAST)), sunoHistory=raw, sunoCredits=None))
+        self.assertNotIn("sunoHistory", self.public.read_text())
 
     def test_suno_estimate_is_a_date_and_yields_to_a_reported_reset(self):
         expected = dict(scope="monthly", remaining=0, allowance=2500, observedAt=FIRST,

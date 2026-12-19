@@ -38,7 +38,7 @@ The meter shows song credits left in your Suno subscription month, independent o
 
 The reset countdown uses calendar days in Worklog’s reporting timezone. When Suno provides no monthly reset for an annual plan, Worklog uses the day of the annual renewal. For example, a July 11 renewal gives an **estimated reset** on the 11th of each month. The countdown says **today** throughout the 11th. The balance changes only when Suno reports new usage.
 
-On the primary website publisher, select the sharing checkbox during sign-in or under **Manage** and choose **Save sharing**. The public counter shows the balance, monthly allowance and reset when known, and the time of the check. Other account details stay on the computer. Existing installations need an updated service and native app. Website installations also need the updated [publisher and frontend](WEBSITE-HANDOFF.md).
+On the primary website publisher, select the sharing checkbox during sign-in or under **Manage** and choose **Save sharing**. The public counter and chart show the balance, monthly allowance and reset when known, and the time of each check. Turning off sharing or reconnecting clears the shared history on the next successful publication. Other account details stay on the computer. Existing installations need an updated service and native app. Website installations also need the updated [publisher and frontend](WEBSITE-HANDOFF.md).
 
 ## Build it yourself
 
@@ -148,7 +148,7 @@ Choose a project or recording device in Overview. The Codex device filter change
 
 **Private project names** are optional display labels. Only add approved names to [project-names.js](apps/website/src/project-names.js), keyed by the 12-character suffix of a published anonymous label. Everyone who can load the site can read this list. A name changes how a project appears in the dashboard and search. It leaves private Git details hidden and preserves the original filters, counts and attribution.
 
-**Allowance history** shows remaining percentages, window durations, reset times and observation times from successful primary account readings. Use the slider to inspect a sample. Breaks indicate gaps or resets. This history begins with the first saved sample on December 12, 2026. It stays independent of project and device filters. Usage remaining hides expired windows and reports at least 35 minutes old. The history dial labels earlier or expired observations **at reading**.
+**AI usage** opens on **OpenAI** with the Codex allowance history, which began on December 12, 2026. Choose **Suno** to see monthly song credits remaining, the reset countdown and the credit history recorded while sharing. Both charts follow the selected dates and cover the whole account across projects and devices. Use the arrows or slider to inspect a reading. **Latest** returns to the newest reading in the selected dates. Breaks indicate gaps or resets. The counters above the charts always use the latest account reports.
 
 **When computers sleep.** The site keeps the last verified publication and shows its age. An enrolled Worklog service publishes after successful or partial syncs, including the next sync after reconnecting. A paired computer can update the shared account figures. Each device can refresh only its own local observations. Open tabs check for changes every visible minute and when you return or reconnect. No separate scheduled publisher is needed.
 

@@ -156,7 +156,8 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       return reply.code(503).send({ error: "Website activity is unavailable" });
     }
     const activity = buildPublicActivity(options.storage, options.timeZone ?? "America/Denver", now());
-    return suno && options.primaryPublisher ? { ...activity, sunoCredits: suno.shared ?? null } : activity;
+    if (!suno || !options.primaryPublisher) return activity;
+    return { ...activity, sunoCredits: suno.shared ?? null, sunoHistory: suno.sharedHistory };
   });
 
   app.post("/api/sync/github", async (_request, reply) => {

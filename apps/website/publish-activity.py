@@ -156,6 +156,27 @@ def suno_credits(source, generated):
     return result
 
 
+def public_suno(snapshot, generated):
+    """Shared monthly observations belong to the same connection as the current reading."""
+    if "sunoCredits" not in snapshot:
+        return {}
+    current = suno_credits(snapshot["sunoCredits"], generated)
+    result = {"sunoCredits": current}
+    if not current or not isinstance(snapshot.get("sunoHistory"), list):
+        return result
+    latest = instant(current["observedAt"])
+    history = {}
+    for row in records(snapshot["sunoHistory"]):
+        sample = suno_credits(row, latest)
+        if sample and sample["scope"] == "monthly":
+            history[instant(sample["observedAt"])] = sample
+    if current["scope"] == "monthly":
+        history[latest] = current
+    if history:
+        result["sunoHistory"] = [history[t] for t in sorted(history)]
+    return result
+
+
 def account_tokens(source):
     """Only account facts and provider-labeled dates. Never infer a date from a timestamp."""
     if not isinstance(source, dict) or not instant(source.get("observedAt")):
@@ -293,8 +314,7 @@ def public_snapshot(snapshot):
         data["rolling24Hours"] = rolling_windows(snapshot["rolling24Hours"])
     if "accountTokens" in snapshot:
         data["accountTokens"] = account_tokens(snapshot["accountTokens"])
-    if "sunoCredits" in snapshot:
-        data["sunoCredits"] = suno_credits(snapshot["sunoCredits"], instant(snapshot["generatedAt"]))
+    data.update(public_suno(snapshot, instant(snapshot["generatedAt"])))
     if "usageHistory" in snapshot:
         data["usageHistory"] = primary_history(snapshot)
     return data
@@ -354,12 +374,14 @@ def map_blocks(data, visit, decoding=False):
         out["git"] = {**data["git"], "months": [visit(row) for row in data["git"]["months"]]}
     if data.get("accountTokens") and data["accountTokens"].get("daily") is not None:
         out["accountTokens"] = {**data["accountTokens"], "daily": visit(data["accountTokens"]["daily"])}
-    if "usageHistory" in data:
-        rows = data["usageHistory"]
+    for key in ("usageHistory", "sunoHistory"):
+        if key not in data:
+            continue
+        rows = data[key]
         if decoding:
-            out["usageHistory"] = [row for block in rows for row in visit(block)]
+            out[key] = [row for block in rows for row in visit(block)]
         else:
-            out["usageHistory"] = [visit(rows[n:n+128]) for n in range(0, len(rows), 128)]
+            out[key] = [visit(rows[n:n+128]) for n in range(0, len(rows), 128)]
     return out
 
 
@@ -486,10 +508,11 @@ def install_remote():
         binding = packet.get("binding")
         if "accountTokens" in snapshot:
             snapshot["accountTokens"] = account_tokens(snapshot["accountTokens"])
-        if "sunoCredits" in snapshot:
-            credits = suno_credits(snapshot.pop("sunoCredits"), generated)
-            if credits and not device:
-                snapshot["sunoCredits"] = credits
+        suno = {} if device else public_suno(snapshot, generated)
+        snapshot.pop("sunoHistory", None)
+        snapshot.pop("sunoCredits", None)
+        if suno.get("sunoCredits"):
+            snapshot.update(suno)
         new_time = account_time(snapshot)
         if new_time and new_time > generated:
             raise SystemExit("Account observation is newer than the publication")
@@ -531,7 +554,7 @@ def install_remote():
 def remote_source():
     # Keep one deployable file. Share the sanitizers with the POSIX installer.
     functions = (github_digest, records, valid_date, project_days, instant, count, timestamp,
-                 account_tokens, suno_credits, primary_history,
+                 account_tokens, suno_credits, public_suno, primary_history,
                  token_value, daily_rows, monthly_rows, public_projects, rolling_windows, scrub_device,
                  compact, map_blocks, available_blocks, unpack, atomic_write, device_paths, install_devices,
                  account_time, install_remote)

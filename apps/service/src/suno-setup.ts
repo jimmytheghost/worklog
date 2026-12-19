@@ -4,7 +4,8 @@ import { setupOrigin, type SunoAccount } from "./suno.js";
 function page(account: SunoAccount, publisher: boolean, error = false) {
   const connected = account.enabled;
   const share = publisher ? `<label><input type="checkbox" name="share" value="yes" ${account.shared ? "checked" : ""}>
-    Share remaining song credits, monthly allowance, reset date (estimated for annual plans when needed) and check time on the public Worklog website.</label>` : "";
+    Share my balance and monthly credit history on the public Worklog website. Each reading shows song credits left,
+    monthly allowance, reset date (estimated when needed) and check time.</label>` : "";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Suno · Worklog</title><style>
