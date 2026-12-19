@@ -129,3 +129,48 @@ test("Only the latest Suno reading counts down and estimates never expire credit
   const [point] = sunoSeries([], official, range, zone, now);
   assert.deepEqual(sunoLabels(point, zone, now + 10 * 60_000), { caption: "at reading", reset: "Reset Dec 1, 2:10 AM" });
 });
+
+test("OpenAI boosts require a rise across the prior reset for the same window", () => {
+  const refill = { ...hourly, remainingPercent: 100, resetsAt: "2026-12-01T09:00:00Z" };
+  const compare = (time, next) => allowanceSeries([
+    sample("07:15", hourly), sample(time, next),
+  ], range, zone).get(next.durationMinutes);
+  const points = compare("08:00", refill);
+  assert.deepEqual(points.map(p => [p.boost, p.connected]), [[false, false], [true, false]]);
+  assert.equal(compare("07:55", hourly).at(-1).boost, false); // Gap only.
+  assert.equal(compare("07:55", refill).at(-1).boost, false); // Reset time corrected early.
+  assert.equal(compare("08:01", { ...refill, remainingPercent: 89 }).at(-1).boost, false);
+  assert.equal(compare("08:01", { ...weekly, remainingPercent: 100 }).at(-1).boost, false);
+});
+
+test("Suno boosts require comparable monthly balances across a reported reset", () => {
+  const before = credit("07:15", 0, { resetsAt: "2026-12-01T08:00:00Z" });
+  const after = credit("08:01", 2400, { resetsAt: "2027-01-01T08:00:00Z" });
+  const compare = (next, history = [before]) => sunoSeries(history, next, range, zone, now);
+  assert.deepEqual(compare(after).map(p => [p.boost, p.connected]), [[false, false], [true, false]]);
+  assert.equal(compare({ ...after, remaining: 0 }).at(-1).boost, false);
+  assert.equal(compare({ ...after, allowance: 5000 }).at(-1).boost, false);
+  assert.equal(compare({ ...after, observedAt: credit("07:55").observedAt }).at(-1).boost, false);
+  assert.equal(compare(after, [before, credit("07:45", 20, { scope: "balance" })]).at(-1).boost, false);
+});
+
+test("Suno estimated resets require an observed increase and the local reset date", () => {
+  const estimated = (at, remaining, estimatedResetDate = "2026-12-11") =>
+    credit("00:00", remaining, { observedAt: "2026-12-" + at + ":00Z", estimatedResetDate });
+  const compare = (a, b) => sunoSeries([a], b, { start: "2026-12-10", end: "2026-12-12" }, zone,
+    Date.parse(b.observedAt)).at(-1).boost;
+  const before = estimated("11T06:50", 100);
+  assert.equal(compare(before, estimated("11T06:59", 2500)), false); // Still Dec 10 in Denver.
+  assert.equal(compare(before, estimated("11T07:00", 2500)), true);
+  assert.equal(compare(estimated("11T07:10", 50), estimated("11T07:15", 2490)), true);
+  assert.equal(compare(before, estimated("12T07:05", 100, "2027-01-11")), false);
+  assert.equal(compare(before, estimated("12T07:05", 2400, "2027-01-11")), true);
+});
+
+test("an early full refill starts a new OpenAI window between readings", () => {
+  const previous = sample("07:15", { ...weekly, remainingPercent: 79 });
+  const next = sample("07:20", { ...weekly, remainingPercent: 100, resetsAt: "2026-12-08T07:19:59Z" });
+  const points = allowanceSeries([previous, next], range, zone).get(10080);
+  assert.equal(points[1].boost, true);
+  assert.equal(points[1].connected, false);
+});

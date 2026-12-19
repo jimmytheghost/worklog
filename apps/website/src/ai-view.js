@@ -54,7 +54,13 @@ export function allowanceSeries(history, bounds, timeZone) {
       const reset = Date.parse(resetsAt);
       const connected = previous != null && previous.time === lastTime && previous.reset === reset
         && time - previous.time < 35 * 60_000;
-      rows.push({ time, reset, remainingPercent, connected });
+      // An early refill can start a full new window before the old deadline.
+      // A corrected deadline alone is not evidence of replenishment.
+      const windowStart = reset - durationMinutes * 60_000;
+      const boost = previous != null && remainingPercent > previous.remainingPercent &&
+        (time >= previous.reset || (remainingPercent === 100 && reset > previous.reset &&
+          windowStart > previous.time && windowStart <= time));
+      rows.push({ time, reset, remainingPercent, connected, boost });
       series.set(durationMinutes, rows);
     }
     lastTime = time;
@@ -68,6 +74,7 @@ export function sunoSeries(history, credits, bounds, timeZone, now = Date.now())
   const latest = sunoRemaining(credits, now);
   if (!latest) return [];
   const end = Date.parse(latest.observedAt);
+  const calendar = new Intl.DateTimeFormat("sv-SE", { timeZone });
   const reports = Array.isArray(history) ? [...history, credits] : [credits];
   const points = [];
   let previous;
@@ -82,7 +89,11 @@ export function sunoSeries(history, credits, bounds, timeZone, now = Date.now())
     const connected = previous != null && time - previous.time < 35 * 60_000
       && previous.reading.allowance === allowance && previous.reading.remaining >= remaining
       && previous.reading.resetsAt === resetsAt && previous.reading.estimatedResetDate === estimatedResetDate;
-    previous = { time, reading, connected, latest: time === end, remainingPercent: remaining * 100 / allowance };
+    const prior = previous?.reading;
+    const boost = prior?.allowance === allowance && remaining > prior.remaining &&
+      (prior.resetsAt ? time >= Date.parse(prior.resetsAt)
+        : prior.estimatedResetDate != null && calendar.format(time) >= prior.estimatedResetDate);
+    previous = { time, reading, connected, boost, latest: time === end, remainingPercent: remaining * 100 / allowance };
     points.push(previous);
   }
   return points;
@@ -148,7 +159,7 @@ export function allowanceScale(points) {
   return [mid - step, mid, mid + step];
 }
 
-function historyChart(points, timeZone) {
+function historyChart(points, timeZone, priorTime) {
   const chart = node("div", null, "ai-history");
   const svg = svgNode("svg", { viewBox: "0 0 800 120", preserveAspectRatio: "none", "aria-hidden": "true" });
   const ticks = allowanceScale(points);
@@ -178,6 +189,21 @@ function historyChart(points, timeZone) {
     svgNode("path", { d: line }), svgNode("path", { d: dots, class: "ai-dots" }));
   const cursor = node("span", null, "ai-cursor");
   chart.append(svg, cursor);
+  // Anchor the burst to the first higher reading. Keep both paths broken
+  // so the marker never invents samples or an exact refill time.
+  const boosts = new Map();
+  points.forEach((point, i) => {
+    if (!point.boost) return;
+    const beam = node("span", null, "ai-boost");
+    beam.setAttribute("aria-hidden", "true");
+    const top = y(point.remainingPercent);
+    beam.style.left = x(i) * 100 + "%";
+    beam.style.top = top * 100 + "%";
+    beam.style.height = (y(points[i - 1].remainingPercent) - top) * 100 + "%";
+    beam.append(node("span", null, "ai-bolt"));
+    boosts.set(i, beam);
+    chart.append(beam);
+  });
 
   const labels = node("div", null, "ai-times");
   const clock = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
@@ -196,7 +222,15 @@ function historyChart(points, timeZone) {
     labels.append(label);
   }
   chart.append(labels);
+  let selected;
   function highlight(index) {
+    const boost = boosts.get(index);
+    if (selected !== boost) {
+      selected?.classList.remove("is-charging");
+      if (points[index].time !== priorTime) boost?.classList.add("is-charging");
+      selected = boost;
+    }
+    priorTime = undefined;
     cursor.style.left = x(index) * 100 + "%";
     cursor.style.setProperty("--height", y(points[index].remainingPercent) * 100 + "%");
   }
@@ -238,7 +272,7 @@ function renderAllowance(panel, heading, suno, options, prior) {
     const text = node("span");
     const reset = node("p", null, "ai-reset");
     const count = node("strong", null, "ai-credits");
-    const { chart, highlight } = historyChart(points, timeZone);
+    const { chart, highlight } = historyChart(points, timeZone, prior?.selectedTime);
     const picker = node("input");
     picker.type = "range";
     picker.min = "0";
@@ -280,7 +314,8 @@ function renderAllowance(panel, heading, suno, options, prior) {
       } else reset.title = exact.format(point.reset) + " · " + timeZone;
       picker.dataset.time = point.time;
       const value = suno ? count.textContent : format(point.remainingPercent) + "%";
-      picker.setAttribute("aria-valuetext", `${value} left on ${text.title}. ${reset.textContent}`);
+      const event = point.boost ? "Refill observed. " : "";
+      picker.setAttribute("aria-valuetext", `${event}${value} left on ${text.title}. ${reset.textContent}`);
       highlight(i);
       latest.disabled = i === points.length - 1;
       previous.disabled = i === 0;
@@ -303,7 +338,14 @@ function renderAllowance(panel, heading, suno, options, prior) {
     const head = node("div", null, "ai-chart-heading");
     head.append(node("h3", suno ? "Credit history" : "Allowance history"), reading);
     const note = node("p", `${format(points.length)} ${points.length === 1 ? "reading" : "readings"} · ${timeZone}`, "ai-note");
-    if (points.some((point, i) => i && !point.connected)) note.append(node("span", "Breaks show gaps or resets"));
+    if (points.some(point => point.boost)) {
+      const key = node("span", null, "ai-boost-key");
+      key.title = "First higher reading after a reset. Breaks show gaps or resets.";
+      key.append(node("span", null, "ai-bolt"), "Refill");
+      note.append(key);
+    } else if (points.some((point, i) => i && !point.connected)) {
+      note.append(node("span", "Breaks show gaps or resets"));
+    }
     readings.append(head, chart, note);
     plot.replaceChildren(balance, readings);
   }
@@ -330,6 +372,7 @@ export function renderAI(container, options) {
   const duration = container.querySelector(".ai-window-plot")?.dataset.duration;
   const prior = options.refresh && {
     duration: duration === "monthly" ? duration : Number(duration),
+    selectedTime: Number(picker?.dataset.time),
     time: picker && picker.value !== picker.max ? Number(picker.dataset.time) : undefined,
   };
   const section = node("div", null, "ai-allowance");

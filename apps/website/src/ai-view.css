@@ -54,7 +54,7 @@
 .ai-times span { position: absolute; transform: translateX(-50%); }
 .ai-times span:first-child:not(:only-child) { transform: none; }
 .ai-times span:last-child:not(:only-child) { transform: translateX(-100%); }
-.ai-cursor { position: absolute; top: 0; height: 100%; width: 1px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.ai-cursor { z-index: 1; pointer-events: none; position: absolute; top: 0; height: 100%; width: 1px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .ai-cursor::before {
   content: "";
   position: absolute;
@@ -65,6 +65,43 @@
   background: white;
   border-radius: 50%;
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 14px var(--accent);
+}
+/* The beam shows the observed gain, independently of the usage line. */
+.ai-samples { --charge: #5ceaff; --trail: #a378ff; }
+[data-palette="blue"] .ai-samples { --charge: #ffe378; --trail: #ff7b9a; }
+[data-palette="grey"] .ai-samples { --charge: #fff; --trail: #919aa8; }
+.ai-boost {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 3px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: linear-gradient(white, var(--charge) 14% 43%, var(--trail) 91%);
+  filter: drop-shadow(0 0 4px var(--charge));
+}
+.ai-bolt {
+  display: inline-block;
+  width: 11px;
+  height: 15px;
+  background: currentColor;
+  clip-path: polygon(60% 0, 5% 56%, 41% 56%, 21% 100%, 97% 37%, 59% 37%, 84% 0);
+}
+.ai-boost .ai-bolt {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 22px;
+  background: linear-gradient(white, var(--charge) 70%);
+}
+.ai-boost-key { display: inline-flex; align-items: center; gap: 4px; color: var(--charge); }
+@media (prefers-reduced-motion: no-preference) {
+  .ai-boost.is-charging { animation: ai-charge .65s ease-out; }
+  @keyframes ai-charge {
+    0% { transform-origin: bottom; transform: translateX(-50%) scaleY(.1); }
+    50% { transform-origin: bottom; transform: translateX(-50%) scaleY(1); filter: drop-shadow(0 0 8px var(--charge)) brightness(1.5); }
+  }
 }
 .ai-history input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); margin: 0; opacity: 0; cursor: ew-resize; }
 .ai-history:has(:focus-visible) { outline: 1px solid var(--accent); outline-offset: 8px; border-radius: 4px; }
