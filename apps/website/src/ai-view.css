@@ -7,7 +7,7 @@
   color: var(--accent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
 }
-.ai-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ai-scope { flex-basis: 28ch; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ai-scope:empty { display: none; }
 .ai-summary { display: grid; gap: 6px; }
 .ai-credits { display: block; margin-bottom: 4px; color: #f1f6f9; font-size: .84rem; }
@@ -16,30 +16,29 @@
 .ai-window-plot {
   display: grid;
   grid-template-columns: clamp(216px, 24%, 300px) minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   padding: 0 var(--gutter) 20px;
 }
-.ai-balance { text-align: center; padding-right: var(--gutter); }
+.ai-balance { text-align: center; padding-right: var(--gutter); overflow-wrap: anywhere; }
 .ai-dial { position: relative; width: min(100%, 202px); margin: 0 auto 10px; }
 .ai-dial svg { display: block; width: 100%; height: auto; stroke: #28343b; stroke-width: 2.6; stroke-linecap: butt; }
 .ai-dial path.ai-lit { stroke: var(--accent); }
 .ai-dial .ai-progress { stroke: var(--accent); stroke-width: 3; filter: drop-shadow(0 0 4px var(--accent)); }
 .ai-dial .ai-pointer { fill: white; stroke: var(--accent); stroke-width: 2; filter: drop-shadow(0 0 5px var(--accent)); }
 .ai-dial-center { position: absolute; inset: 57% 0 auto; transform: translateY(-50%); display: grid; gap: 4px; font-size: .76rem; }
-.ai-dial strong { font: 590 2.9rem/1.05 system-ui; color: #f1f6f9; letter-spacing: -.055em; }
-.ai-dial .ai-fraction { font-size: 1.9rem; }
+.ai-dial strong { font: 590 2.45rem/1.05 system-ui; font-variant-numeric: tabular-nums; color: #f1f6f9; letter-spacing: -.055em; }
 .ai-dial small { font-size: .57em; color: var(--accent); margin-left: 2px; }
-.ai-reset { color: #d3dee6; }
-.ai-reset span:not(.ai-separator) { display: inline-block; }
+/* Keep the countdown row even when inspecting a historical observation. */
+.ai-reset { min-height: 2lh; color: #d3dee6; }
+.ai-reset span { display: block; }
 @media (min-width: 621px) and (max-width: 1099px) {
-  .ai-reset span:not(.ai-separator) { display: block; }
-  .ai-reset .ai-separator { display: none; }
-  .ai-credits { font-size: .78rem; }
+  .ai-credits { font-size: .75rem; }
 }
 .ai-samples { border-left: 1px solid var(--divider); padding-left: var(--gutter); container-type: inline-size; }
 .ai-chart-heading, .ai-reading { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ai-chart-heading { justify-content: space-between; color: #f1f6f9; }
 .ai-chart-heading h3 { font: 570 1rem/1.25 system-ui; letter-spacing: -.02em; margin: 0; }
+.ai-reading { min-height: 36px; }
 .ai-reading button { width: 34px; height: 36px; }
 .ai-reading button:disabled { opacity: .35; cursor: default; }
 .ai-reading .ai-latest { width: auto; padding: 0 10px; color: var(--accent); height: 28px; border-radius: 7px; background: #ffffff08; }
@@ -161,20 +160,32 @@
 }
 @container (max-width: 520px) {
   .ai-chart-heading { gap: 2px; }
-  .ai-reading { gap: 2px; font-size: .75rem; justify-content: space-between; width: 100%; }
+  .ai-reading { min-height: 44px; gap: 2px; font-size: .75rem; justify-content: space-between; width: 100%; }
   .ai-reading button { min-width: 44px; min-height: 44px; }
   .ai-reading .ai-latest { padding-inline: 6px; }
   .ai-history { height: 96px; margin-left: 38px; font-size: .67rem; }
   .ai-dots { stroke-width: 2.5; }
   .ai-note { font-size: .72rem; }
 }
+@container (max-width: 420px) {
+  .ai-note { min-height: calc(2lh + 4px); align-content: start; }
+}
+@container (max-width: 300px) {
+  .ai-reading { min-height: 66px; }
+  .ai-reading > span { order: -1; width: 100%; text-align: center; }
+  .ai-reading .ai-latest { order: 1; }
+  .ai-reading button:nth-of-type(2) { order: 2; }
+}
 @media (max-width: 750px) {
   .project-ai { gap: 3px 10px; }
   .ai-allowance { font-size: .75rem; }
   .ai-window-plot { grid-template-columns: 190px minmax(0, 1fr); }
   .ai-dial { width: 166px; }
-  .ai-dial strong { font-size: 2.45rem; }
-  .ai-dial .ai-fraction { font-size: 1.55rem; }
+  .ai-dial strong { font-size: 2rem; }
+}
+@media (min-width: 621px) and (max-width: 750px) {
+  .ai-balance { padding-top: 16px; }
+  .ai-reset, .ai-credits { font-size: .72rem; letter-spacing: -.02em; }
 }
 @media (max-width: 620px) {
   .ai-window-plot { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-bottom: 14px; }
@@ -188,7 +199,7 @@
   .ai-cycles th:first-child { width: 39%; }
   .ai-cycles th:nth-child(2) { width: 40%; }
   .ai-tabs { margin-left: auto; }
-  .ai-scope { flex-basis: 100%; }
+  .ai-scope { flex-basis: 100%; min-height: 44px; }
 }
 @media (max-width: 370px) {
   .ai-window-heading .ai-tabs button { padding-inline: 8px; }

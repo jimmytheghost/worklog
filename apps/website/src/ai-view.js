@@ -1,6 +1,6 @@
 import { svgNode } from "./metric-explorer.js?v=13";
 import { isSunoRefill, sunoCycles } from "./suno-cycles.js?v=1";
-import { renderSunoRemaining, sunoRemaining, sunoResetLabel } from "./suno-remaining.js?v=2";
+import { renderSunoRemaining, sunoRemaining, sunoResetLabel as resetLabel } from "./suno-remaining.js?v=2";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 
 const labels = { tokens: "Tokens", agents: "Agents", subagents: "Subagents" };
@@ -102,15 +102,16 @@ export function sunoLabels(point, timeZone, now = Date.now()) {
   const expired = resetsAt != null && Date.parse(resetsAt) <= now;
   const stale = now - point.time >= 35 * 60_000;
   const caption = !point.latest || expired ? "at reading" : stale ? "stale reading" : "remaining";
-  const label = sunoResetLabel({ resetsAt, estimatedResetDate, expired }, timeZone, now);
+  const label = resetLabel({ resetsAt, estimatedResetDate, expired }, timeZone, now);
   const reset = point.latest ? label : label?.split(" · ")[0];
   return { caption, reset: reset ?? "Reset time unavailable" };
 }
 
-export function allowanceLabels(point, latest, now = Date.now()) {
+export function allowanceLabels(point, latest, timeZone, now = Date.now()) {
   const reset = now >= point.reset;
   const current = latest && !reset && now >= point.time && now - point.time < 35 * 60_000;
-  return { caption: current ? "remaining" : "at reading", reset: reset ? "Reset" : "Resets" };
+  const label = resetLabel({ resetsAt: point.reset, expired: reset }, timeZone, now);
+  return { caption: current ? "remaining" : "at reading", reset: current ? label : label.split(" · ")[0] };
 }
 
 function dial() {
@@ -138,7 +139,6 @@ function dial() {
   face.append(svg, center);
   function update(percent) {
     value.replaceChildren(format(percent), node("small", "%"));
-    value.classList.toggle("ai-fraction", format(percent).length > 3);
     ticks.forEach((tick, i) => tick.classList.toggle("ai-lit", i < Math.round(percent)));
     progress.setAttribute("stroke-dasharray", percent + " 100");
     const [x, y] = polar(percent / 100, 84);
@@ -248,15 +248,39 @@ export function sunoCycleRows(points, timeZone) {
   }));
 }
 
-function cycleHistory(points, timeZone, open) {
-  const rows = sunoCycleRows(points, timeZone);
+// Group only observed windows. A corrected deadline or missing sample alone
+// does not imply a refill, and percentages from different checks never add up.
+export function allowanceCycleRows(points, timeZone) {
+  const day = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "short", day: "numeric" });
+  const rows = [];
+  let row, previous;
+  for (const point of points) {
+    if (!previous || point.boost || point.time >= previous.reset) {
+      row = { first: point.time, readings: 0 };
+      rows.push(row);
+    }
+    row.readings++;
+    row.last = point.time;
+    row.remaining = point.remainingPercent;
+    previous = point;
+  }
+  return rows.reverse().map(row => ({
+    dates: day.formatRange(row.first, row.last), readings: row.readings,
+    used: 100 - row.remaining, remaining: row.remaining, allowance: 100,
+  }));
+}
+
+function cycleHistory(points, timeZone, duration, open) {
+  const suno = duration === "monthly";
+  const rows = suno ? sunoCycleRows(points, timeZone) : allowanceCycleRows(points, timeZone);
+  const title = suno ? "Monthly usage" : windowLabel(duration) + " usage";
   const details = node("details", null, "ai-cycles");
   details.open = Boolean(open);
-  const summary = node("summary", "Monthly usage");
-  summary.setAttribute("aria-label", "Monthly usage for Suno");
+  const summary = node("summary", title);
+  summary.setAttribute("aria-label", title + (suno ? " for Suno" : " for OpenAI"));
   summary.append(node("span", format(rows.length) + (rows.length === 1 ? " cycle" : " cycles")));
   const table = node("table");
-  table.setAttribute("aria-label", "Suno monthly song credits");
+  table.setAttribute("aria-label", suno ? "Suno monthly song credits" : "OpenAI allowance percentages");
   const heading = node("tr");
   for (const title of ["Observed", "Used", "Left"]) heading.append(node("th", title));
   const body = node("tbody");
@@ -265,11 +289,11 @@ function cycleHistory(points, timeZone, open) {
     const dates = node("th", row.dates);
     dates.scope = "row";
     dates.append(node("small", format(row.readings) + (row.readings === 1 ? " reading" : " readings")));
-    const usage = node("td", format(row.used) + " of " + format(row.allowance));
+    const usage = node("td", suno ? format(row.used) + " of " + format(row.allowance) : format(row.used) + "%");
     const bar = node("span", null, "ai-cycle-bar");
     bar.style.setProperty("--used", row.used * 100 / row.allowance + "%");
     usage.append(bar);
-    line.append(dates, usage, node("td", format(row.remaining)));
+    line.append(dates, usage, node("td", format(row.remaining) + (suno ? "" : "%")));
     body.append(line);
   }
   const head = node("thead");
@@ -306,7 +330,7 @@ function renderAllowance(panel, heading, suno, options, prior) {
   const durations = [...series.keys()].sort((a, b) => a - b);
   const plot = node("div", null, "ai-window-plot");
   const gauge = dial();
-  let age;
+  let age, cycles;
 
   function show(duration, savedTime) {
     plot.dataset.duration = duration;
@@ -330,34 +354,31 @@ function renderAllowance(panel, heading, suno, options, prior) {
     age = () => {
       const i = Number(picker.value);
       const point = points[i];
-      if (suno) {
-        const labels = sunoLabels(point, timeZone);
-        gauge.caption.textContent = labels.caption;
-        const [date, countdown] = labels.reset.split(" · ");
-        reset.replaceChildren(node("span", date));
-        if (countdown) reset.append(node("span", " · ", "ai-separator"), node("span", countdown));
-        return;
-      }
-      const labels = allowanceLabels(point, i === points.length - 1);
+      const labels = suno ? sunoLabels(point, timeZone) : allowanceLabels(point, i === points.length - 1, timeZone);
       gauge.caption.textContent = labels.caption;
-      reset.textContent = labels.reset + " " + stamp.format(point.reset);
+      const [date, countdown] = labels.reset.split(" · ");
+      reset.replaceChildren(node("span", date));
+      if (countdown) reset.append(" ", node("span", countdown));
+      const value = suno ? count.textContent : format(point.remainingPercent) + "%";
+      const event = point.boost ? "Refill observed. " : "";
+      picker.setAttribute("aria-valuetext", `${event}${value} left on ${text.title}. ${labels.reset}`);
     };
     function update() {
       const i = Number(picker.value);
       const point = points[i];
       gauge.update(point.remainingPercent);
-      age();
       text.textContent = stamp.format(point.time);
       text.title = exact.format(point.time) + " · " + timeZone;
       if (suno) {
         const { remaining, allowance, resetsAt, estimatedResetDate } = point.reading;
         count.textContent = format(remaining) + " of " + format(allowance) + " credits";
         reset.title = resetsAt ? exact.format(new Date(resetsAt)) + " · " + timeZone : estimatedResetDate ?? "";
-      } else reset.title = exact.format(point.reset) + " · " + timeZone;
+      } else {
+        count.textContent = format(100 - point.remainingPercent) + "% of limit used";
+        reset.title = exact.format(point.reset) + " · " + timeZone;
+      }
       picker.dataset.time = point.time;
-      const value = suno ? count.textContent : format(point.remainingPercent) + "%";
-      const event = point.boost ? "Refill observed. " : "";
-      picker.setAttribute("aria-valuetext", `${event}${value} left on ${text.title}. ${reset.textContent}`);
+      age();
       highlight(i);
       latest.disabled = i === points.length - 1;
       previous.disabled = i === 0;
@@ -373,9 +394,7 @@ function renderAllowance(panel, heading, suno, options, prior) {
     } else reading.append(text);
     update();
     const balance = node("div", null, "ai-balance");
-    balance.append(gauge.face);
-    if (suno) balance.append(count);
-    balance.append(reset);
+    balance.append(gauge.face, count, reset);
     const readings = node("div", null, "ai-samples");
     const head = node("div", null, "ai-chart-heading");
     head.append(node("h3", suno ? "Credit history" : "Allowance history"), reading);
@@ -390,6 +409,10 @@ function renderAllowance(panel, heading, suno, options, prior) {
     }
     readings.append(head, chart, note);
     plot.replaceChildren(balance, readings);
+    const nextCycles = cycleHistory(points, timeZone, duration, cycles?.open ?? prior?.cyclesOpen);
+    if (cycles) cycles.replaceWith(nextCycles);
+    else panel.append(nextCycles);
+    cycles = nextCycles;
   }
   const duration = series.has(prior?.duration) ? prior.duration : durations[0];
   if (suno) heading.append("Monthly song credits");
@@ -401,10 +424,9 @@ function renderAllowance(panel, heading, suno, options, prior) {
     select.onchange = () => show(Number(select.value));
     const field = node("label", null, "field");
     field.append(select);
-    heading.append(node("span", "Account allowance"), field);
+    heading.append(node("span", "Allowance"), field);
   } else heading.append(node("span", windowLabel(durations[0]) + " account allowance"));
   panel.append(plot);
-  if (suno) panel.append(cycleHistory(series.get("monthly"), timeZone, prior?.cyclesOpen));
   show(duration, prior?.duration === duration ? prior.time : undefined);
   return () => { updateSummary?.(); age(); };
 }
@@ -461,7 +483,7 @@ export function renderAI(container, options) {
   }
   for (const provider of providers) {
     provider.tab.onclick = () => {
-      if (container.dataset.provider !== provider.name) select(provider);
+      if (container.dataset.provider !== provider.name) select(provider, { cyclesOpen: section.querySelector(".ai-cycles")?.open });
     };
     provider.tab.onkeydown = event => {
       const { key } = event;

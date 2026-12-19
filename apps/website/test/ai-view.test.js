@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allowanceLabels, allowanceScale, allowanceSeries, projectStats, sunoCycleRows, sunoLabels, sunoSeries } from "../src/ai-view.js";
+import { allowanceCycleRows, allowanceLabels, allowanceScale, allowanceSeries, projectStats, sunoCycleRows, sunoLabels, sunoSeries } from "../src/ai-view.js";
 
 const range = { start: "2026-12-01", end: "2026-12-04" };
 const zone = "America/Denver";
@@ -40,13 +40,20 @@ test("a static allowance becomes historical on reset or after 35 minutes without
   const time = Date.parse("2026-12-01T07:15:00Z");
   const reset = time + 6 * 60_000;
   const point = { time, reset };
-  assert.deepEqual(allowanceLabels(point, true, reset - 1), { caption: "remaining", reset: "Resets" });
-  assert.deepEqual(allowanceLabels(point, true, reset), { caption: "at reading", reset: "Reset" });
-  assert.equal(allowanceLabels(point, false, time).caption, "at reading");
-  assert.equal(allowanceLabels(point, true, time - 1).caption, "at reading");
+  const current = allowanceLabels(point, true, zone, reset - 1);
+  assert.equal(current.caption, "remaining");
+  assert.match(current.reset, /^Resets Dec 1.*12:21.*AM · today$/);
+  const expired = allowanceLabels(point, true, zone, reset);
+  assert.equal(expired.caption, "at reading");
+  assert.match(expired.reset, /^Reset Dec 1.*12:21.*AM$/);
+  assert.equal(allowanceLabels(point, false, zone, time).caption, "at reading");
+  assert.equal(allowanceLabels(point, true, zone, time - 1).caption, "at reading");
   const weekly = { time, reset: time + 10080 * 60_000 };
-  assert.equal(allowanceLabels(weekly, true, time + 35 * 60_000 - 1).caption, "remaining");
-  assert.deepEqual(allowanceLabels(weekly, true, time + 35 * 60_000), { caption: "at reading", reset: "Resets" });
+  assert.match(allowanceLabels(weekly, true, zone, time + 35 * 60_000 - 1).reset, / · in 7 days$/);
+  const stale = allowanceLabels(weekly, true, zone, time + 35 * 60_000);
+  assert.equal(stale.caption, "at reading");
+  assert.doesNotMatch(stale.reset, / · /);
+  assert.doesNotMatch(allowanceLabels(weekly, false, zone, time).reset, / · /);
 });
 
 const hourly = { durationMinutes: 60, remainingPercent: 90, resetsAt: "2026-12-01T08:00:00Z" };
@@ -173,6 +180,19 @@ test("an early full refill starts a new OpenAI window between readings", () => {
   const points = allowanceSeries([previous, next], range, zone).get(10080);
   assert.equal(points[1].boost, true);
   assert.equal(points[1].connected, false);
+  assert.deepEqual(allowanceCycleRows(points, zone).map(row => row.used), [0, 21]);
+});
+
+test("OpenAI usage shows the last percentage per observed window without adding gaps or deadline corrections", () => {
+  const points = allowanceSeries([
+    sample("07:00", hourly),
+    sample("07:45", { ...hourly, resetsAt: "2026-12-01T08:10:00Z", remainingPercent: 85.5 }),
+    sample("08:10", { ...hourly, resetsAt: "2026-12-01T09:10:00Z", remainingPercent: 0 }),
+  ], range, zone).get(60);
+  assert.deepEqual(allowanceCycleRows(points, zone), [
+    { dates: "Dec 1, 2026", readings: 1, allowance: 100, used: 100, remaining: 0 },
+    { dates: "Dec 1, 2026", readings: 2, allowance: 100, used: 14.5, remaining: 85.5 },
+  ]);
 });
 
 test("monthly credit rows use the last shared check per cycle in the selected Denver dates", () => {
