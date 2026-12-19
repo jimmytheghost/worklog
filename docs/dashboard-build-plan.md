@@ -1,6 +1,6 @@
 # Worklog dashboard build plan
 
-**OpenAI and Suno usage tabs live on web · Windows counter pending installation · December 19, 2026**
+**Suno monthly history live on Mac and web · Windows counter pending installation · December 19, 2026**
 
 The [README](../README.md#website) covers shipped behavior. See the [release record](#release-record) for live checks and remaining evidence gaps.
 
@@ -65,6 +65,14 @@ For local tokens, test the optional thread index counter alongside existing evid
 The lead owns the metric definitions, privacy review and integration. For implementation, split independent work across account projection and fixtures, local counter reconciliation, and dashboard refresh and export checks. Use the [handoff rules](#subagent-assignments). Verify the deployed state in the release record before assuming either machine has been upgraded.
 
 ## Release record
+
+### December 19 Suno ledger and monthly usage
+
+The [monthly usage release](../WEBSITE-HANDOFF.md#suno-monthly-usage-published-december-19-2026) shipped from `5cfc423`. The Mac now stores verified observations per account in SQLite and shows recent cycles. The website groups the shared readings in the selected dates. Both show usage at the last check in each cycle. Estimated dates alone do not confirm refills.
+
+The migration preserved all four prior shared readings, eleven closed months and completed December activity rows. Startup and a subsequent five-minute background refresh brought the ledger to six observations. The public chart retained five points after combining unchanged readings. The latest published balance and timestamp matched SQLite. The live dashboard and the SwiftUI history view rendered from a live snapshot agreed on the credits used and remaining.
+
+Synthetic reports covered matching and mismatched accounts, duplicate observations and withdrawal of sharing. Chromium and WebKit checks covered 320, 390, 720 and 1280 pixel widths. Windows tests and a cross-build passed. Installation and a live second-computer publication remain unverified.
 
 ### December 19 AI usage tabs
 

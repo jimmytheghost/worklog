@@ -11,6 +11,14 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Suno monthly usage published December 19, 2026
+
+Release `worklog-1aaef9824422` from `5cfc423` updated seven frontend files. All 42 public checks passed and a second origin comparison found no differences. The private recovery tag is `worklog--20261219T181955Z-7adf7004`. The guarded frontend rollback restores the refill marker release. It leaves the service, ledger and activity publisher in place.
+
+The Mac service and activity publisher were upgraded separately. Preserve the SQLite ledger when restoring the service. The host keeps private Suno pairing state in `~/.worklog-suno-binding` outside the public directory. Never copy it into a website release. Only the shared [credit observations](docs/data-contract.md#suno-song-credits) go into `activity.json`. The secondary device feed carries no Suno data.
+
+For Windows contributions, install the current service with its migrations and activity publisher, then connect the same Suno account and enable sharing. Existing Codex enrollment alone does not establish a Suno match. Confirm a new reading in the primary feed after the first successful publication.
+
 ## Refill markers published December 19, 2026
 
 Release `worklog-80ab85fbf73e` from `2f22814` updated five frontend files. All 41 public checks passed and the origin comparison was clean. The private recovery tag is `worklog--20261219T180235Z-b6bd1817`. The guarded rollback restores the initial AI usage tabs. Both charts draw the lightning bolt from existing readings. This release leaves the service and feeds unchanged.
