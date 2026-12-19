@@ -14,7 +14,7 @@ const renewal = "2027-01-03T16:30:00.000Z";
 const account = {
   monthly_limit: 2500, monthly_usage: 1940, credits_remaining: 710,
   purchased_credits_remaining: 150, download_credits_remaining: 0, daily_credits_remaining: 0,
-  visual_credits_remaining: 8, renews_on: renewal, plan: { name: "Pro Plan", period: "month" },
+  visuals_credits_remaining: 8, renews_on: renewal, plan: { name: "Pro Plan", period: "month" },
   user_id: "PRIVATE", email: "PRIVATE", token: "PRIVATE",
 };
 const expected = { scope: "monthly", observedAt: now.toISOString(), remaining: 560, allowance: 2500, resetsAt: renewal };
@@ -25,6 +25,9 @@ it("keeps monthly, total and extra credits distinct and limits the public projec
     purchasedRemaining: 150, downloadRemaining: 0, visualRemaining: 8, dailyRemaining: 0,
     plan: "Pro", renewsAt: renewal });
   expect(publicSuno(credits)).toEqual(expected);
+  const zero = sunoCredits({ ...account, visuals_credits_remaining: 0, visual_credits_remaining: 8 }, now);
+  expect(zero.visualRemaining).toBe(0);
+  expect(publicSuno(zero)).toEqual(expected);
   for (const monthly_usage of [2500, 2600]) {
     expect(sunoCredits({ ...account, monthly_usage, credits_remaining: 50 }, now).remaining).toBe(0);
   }

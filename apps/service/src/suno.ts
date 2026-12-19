@@ -60,7 +60,7 @@ export function sunoCredits(payload: unknown, now: Date): Credits {
     monthlyUsed: used,
     totalRemaining: balance,
     downloadRemaining: count.safeParse(row.download_credits_remaining).data,
-    visualRemaining: count.safeParse(row.visual_credits_remaining).data,
+    visualRemaining: count.safeParse(row.visuals_credits_remaining ?? row.visual_credits_remaining).data,
     purchasedRemaining: count.safeParse(row.purchased_credits_remaining).data,
     dailyRemaining: count.safeParse(row.daily_credits_remaining).data,
     plan: planName.safeParse(name).data,
