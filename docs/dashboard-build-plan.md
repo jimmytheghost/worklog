@@ -1,6 +1,6 @@
 # Worklog dashboard build plan
 
-**Dashboard redesign live · Mac and Windows publishing automatically · December 16, 2026**
+**Suno live on Mac and web · Windows counter pending installation · December 18, 2026**
 
 The [README](../README.md#website) covers shipped behavior. See the [release record](#release-record) for live checks and remaining evidence gaps.
 
@@ -65,6 +65,12 @@ For local tokens, test the optional thread index counter alongside existing evid
 The lead owns the metric definitions, privacy review and integration. For implementation, split independent work across account projection and fixtures, local counter reconciliation, and dashboard refresh and export checks. Use the [handoff rules](#subagent-assignments). Verify the deployed state in the release record before assuming either machine has been upgraded.
 
 ## Release record
+
+### December 18 Suno credits
+
+The Mac app, service, primary publisher and [website](../WEBSITE-HANDOFF.md#suno-counter-published-december-18-2026) shipped from `10a85b4`. Service correction `b390364` reads the provider’s plural visual credit field. The Mac service reconnected using its stored grant after restart. The [counter](data-contract.md#suno-song-credits) and the public report agreed through refresh. The website updated without reloading. Annual billing renewal stayed separate when no monthly reset was supplied.
+
+The Mac retained one loopback service and the existing ledger. Private backups preceded installation. Eleven closed months and the completed daily activity rows in December matched before and after the upgrade. The Mac SwiftUI counter rendered with live data in an isolated test. Windows passed model tests and a cross-build on macOS. Its Suno upgrade and on-device verification remain pending.
 
 ### December 16 dashboard redesign
 

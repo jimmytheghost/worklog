@@ -8,9 +8,9 @@ Worklog has a native macOS menu-bar popover and a Windows WPF tray flyout. Each 
 
 Keep the product small. It is a personal work ledger, not an agent-control center, team analytics platform, or general project-management suite.
 
-## Suno counter in source
+## Suno counter on Mac and web
 
-[Account collection and cache](../apps/service/src/suno.ts) and [loopback setup](../apps/service/src/suno-setup.ts) run on the default service. Native clients read the optional snapshot field. The [website module](../apps/website/src/suno-remaining.js) uses the primary feed. See [setup](../README.md#suno-credits) and [credit definitions](data-contract.md#suno-song-credits). Update the installed publisher copy alongside the service and build the frontend separately. A connected user must enable website sharing on the primary machine. No reminder job is part of the counter.
+[Account collection and cache](../apps/service/src/suno.ts) and [loopback setup](../apps/service/src/suno-setup.ts) run on the default service. Native clients read the optional snapshot field. The [website module](../apps/website/src/suno-remaining.js) uses the primary feed. See [setup](../README.md#suno-credits) and [credit definitions](data-contract.md#suno-song-credits). The [December 18 rollout](dashboard-build-plan.md#december-18-suno-credits) updated the Mac app, service, installed publisher and frontend. Windows needs the new service and native app. On any future primary installation, enable sharing on the primary machine only. No reminder job is part of the counter.
 
 ## Next session priority
 

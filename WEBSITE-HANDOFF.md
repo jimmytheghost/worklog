@@ -11,9 +11,15 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Suno counter published December 18, 2026
+
+Release `worklog-5fce66aa60f3` updated five frontend files from `10a85b4`. All 41 public checks passed and the origin comparison found no outstanding files. The private recovery tag is `worklog--20261219T000636Z-3c1b6f43`. The guarded frontend rollback restores the December 16 dashboard. The Mac service and feed publisher have separate private backups.
+
+The primary publisher supplies an optional [Suno counter](docs/data-contract.md#suno-song-credits) in `activity.json`. Website sharing is controlled on that Mac under **Manage**. The browser reads only the public balance, scope, monthly allowance, observation time and optional monthly reset. The public report excludes billing dates, plan details, total spendable balance when monthly figures are available, downloads and visual credits. The secondary feed carries no Suno information.
+
 ## Dashboard redesign published December 16, 2026
 
-The [live dashboard](https://www.jimmyweber.com/worklog/) runs `worklog-a2f90eff0835` from `1d91e0f`. The publisher verified 30 installed files and 40 public responses. A fresh comparison found no differences between the build and the server. The private recovery tag is `worklog--20261217T043509Z-2feb8c5f`. The frontend rollback above restores the December 13 dashboard. This release left the live feeds and services untouched.
+The [dashboard](https://www.jimmyweber.com/worklog/) shipped as `worklog-a2f90eff0835` from `1d91e0f`. The publisher verified 30 installed files and 40 public responses. A fresh comparison found no differences between the build and the server. The private recovery tag is `worklog--20261217T043509Z-2feb8c5f`. At that release, the frontend rollback restored the December 13 dashboard. This release left the live feeds and services untouched.
 
 The complete Roboto Mono license ships as HTML. Cloudflare inserts analytics before the closing body tag, which triggered an automatic rollback on the first publish. Public checks now verify the HTML through the end of the supplied body content. The publisher still checks exact file hashes on the server.
 
