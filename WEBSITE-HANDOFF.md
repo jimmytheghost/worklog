@@ -11,6 +11,10 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Dashboard home link published December 19, 2026
+
+Release `worklog-99b9e031f68d` from `1c4c364` changed only the header link text in `index.html` to JimmyWeber.com. The homepage URL stayed the same. All 43 public checks passed. Chromium and WebKit verified the live header at 14 widths from 320 to 1440 pixels. The private recovery tag `worklog--20261219T232135Z-64d3d3d0` restores the previous label and keeps the new social preview.
+
 ## Dashboard social preview published December 19, 2026
 
 Release `worklog-904df12d24a2` from `7d1226b` installed `preview-v3.jpg` and `index.html` for the [live dashboard](https://www.jimmyweber.com/worklog/). All 43 public checks passed. A second comparison found no differences at the origin. The publisher verified and promoted the private recovery tag `worklog--20261219T231427Z-dff3c428`. The [frontend rollback](#current-frontend-publisher) restores the previous share metadata and removes the new JPEG. Services and feeds were unchanged. [Preview verification](#link-preview)
