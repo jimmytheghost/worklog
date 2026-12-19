@@ -1,6 +1,6 @@
 # Worklog dashboard build plan
 
-**Suno live on Mac and web · Windows counter pending installation · December 18, 2026**
+**OpenAI and Suno usage tabs live on web · Windows counter pending installation · December 19, 2026**
 
 The [README](../README.md#website) covers shipped behavior. See the [release record](#release-record) for live checks and remaining evidence gaps.
 
@@ -65,6 +65,10 @@ For local tokens, test the optional thread index counter alongside existing evid
 The lead owns the metric definitions, privacy review and integration. For implementation, split independent work across account projection and fixtures, local counter reconciliation, and dashboard refresh and export checks. Use the [handoff rules](#subagent-assignments). Verify the deployed state in the release record before assuming either machine has been upgraded.
 
 ## Release record
+
+### December 19 AI usage tabs
+
+The [website release](../WEBSITE-HANDOFF.md#ai-usage-tabs-published-december-19-2026) and primary Mac service and publisher shipped from `d154ae5`. The live dashboard showed the OpenAI allowance by default and switched to the verified Suno balance, reset countdown and monthly credit chart. Suno history began with the existing shared observation. Earlier balances were unavailable. All eleven closed months and completed December activity rows matched before and after installation. Chromium and WebKit checks covered keyboard navigation, filters, feed refresh and phone through desktop layouts.
 
 ### December 18 Suno credits
 

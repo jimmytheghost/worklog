@@ -11,6 +11,12 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## AI usage tabs published December 19, 2026
+
+Release `worklog-fc7051e2a0d2` from `d154ae5` updated five frontend files. All 41 public checks passed and a second origin comparison found no differences. The private recovery tag is `worklog--20261219T174959Z-3c9d04c8`. The guarded frontend rollback restores the December 18 countdown release. The Mac service and activity publisher have separate private backups. Preserve the current Suno file during any rollback because it holds [monthly observations](docs/data-contract.md#suno-song-credits).
+
+The live **AI usage** panel opens on **OpenAI**. Selecting **Suno** switches both the dial and history to monthly song credits. The primary publisher supplied the first two verified readings. Secondary device data carried no Suno fields.
+
 ## Suno reset countdown published December 18, 2026
 
 Release `worklog-90a5fafe884e` from `5bc9998` updated three frontend files. All 41 public checks passed. The origin comparison was clean. The private recovery tag is `worklog--20261219T001946Z-cf1c86dd`. The guarded rollback restores the initial Suno counter. The Mac service and publisher include the [estimated reset date](docs/data-contract.md#suno-song-credits) in the primary feed when applicable. The browser and Mac use the same reporting calendar. The annual billing timestamp stays local.
