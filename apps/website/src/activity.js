@@ -1,5 +1,5 @@
 import { watchFeeds } from "./feed-refresh.js?v=2";
-import { renderSunoRemaining } from "./suno-remaining.js?v=1";
+import { renderSunoRemaining } from "./suno-remaining.js?v=2";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
 import { renderAI } from "./ai-view.js?v=6";
 import { renderDevices, renderDataStatus, staleAfterMinutes } from "./device-view.js?v=7";

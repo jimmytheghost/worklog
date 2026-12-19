@@ -134,6 +134,7 @@ struct DashboardSnapshot: Codable, Equatable {
             let remaining: Int?
             let allowance: Int?
             let resetsAt: String?
+            let estimatedResetDate: String?
             let observedAt: String?
             let totalRemaining: Int?
             let monthlyUsed: Int?
@@ -170,6 +171,44 @@ struct DashboardSnapshot: Codable, Equatable {
             let fraction: Double?
             let checked: Date
             let reset: Date?
+            let estimatedResetDate: String?
+
+            func resetLabel(at now: Date, timeZone: TimeZone, locale: Locale = .current) -> String {
+                guard monthly else { return "Monthly split unavailable" }
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = timeZone
+                let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: timeZone)
+                    .month(.abbreviated).day()
+                let date: Date
+                let label: String
+                if let reset {
+                    guard reset > now else { return "Reset due · refresh" }
+                    date = reset
+                    label = "Resets \(reset.formatted(style.hour().minute()))"
+                } else {
+                    // An estimate is a calendar date, never a cutoff for the observed balance.
+                    guard let estimatedResetDate else { return "Reset unavailable" }
+                    let parser = DateFormatter()
+                    parser.locale = Locale(identifier: "en_US_POSIX")
+                    parser.calendar = calendar
+                    parser.timeZone = timeZone
+                    parser.dateFormat = "yyyy-MM-dd"
+                    guard let parsed = parser.date(from: estimatedResetDate),
+                          parser.string(from: parsed) == estimatedResetDate else { return "Reset unavailable" }
+                    date = parsed
+                    label = "Est. reset \(date.formatted(style))"
+                }
+                guard let days = calendar.dateComponents(
+                    [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)
+                ).day else { return label }
+                let countdown = switch days {
+                case ..<0: "date passed · refresh"
+                case 0: "today"
+                case 1: "tomorrow"
+                default: "in \(days) days"
+                }
+                return "\(label) · \(countdown)"
+            }
         }
 
         let status: String
@@ -200,7 +239,8 @@ struct DashboardSnapshot: Codable, Equatable {
                 monthly: monthly,
                 label: current ? "\(amount) left" : "Last reported · \(amount)",
                 fraction: current ? allowance.map { Double(remaining) / Double($0) } : nil,
-                checked: checked, reset: reset
+                checked: checked, reset: reset,
+                estimatedResetDate: monthly && reset == nil ? credits.estimatedResetDate : nil
             )
         }
     }

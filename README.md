@@ -36,6 +36,8 @@ With the current source build, choose **Connect Suno** in the Mac menu bar or Wi
 
 The meter shows song credits left in your Suno subscription month, independent of Worklog’s date filters. Account details show the plan, usage, total available, downloads, other credit balances and billing renewal when Suno provides them. A combined balance can include extra credits. When only that balance is available, Worklog labels it separately. A reading becomes historical after 35 minutes or at the reported reset. Use **Refresh** to check again.
 
+The reset countdown uses calendar days in Worklog’s reporting timezone. When Suno provides no monthly reset for an annual plan, Worklog uses the day of the annual renewal. For example, a July 11 renewal gives an **estimated reset** on the 11th of each month. The countdown says **today** throughout the 11th. The balance changes only when Suno reports new usage.
+
 On the primary website publisher, select the sharing checkbox during sign-in or under **Manage** and choose **Save sharing**. The public counter shows the balance, monthly allowance and reset when known, and the time of the check. Other account details stay on the computer. Existing installations need an updated service and native app. Website installations also need the updated [publisher and frontend](WEBSITE-HANDOFF.md).
 
 ## Build it yourself

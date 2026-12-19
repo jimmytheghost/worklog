@@ -30,7 +30,7 @@ Check(snapshot.Suno is null, "Legacy snapshots omit Suno");
 var withSuno = Snapshot.Parse(raw.Replace("\"codexAccount\":null", """
     "codexAccount":null,"suno":{"status":"connected","accountId":"private-id","credits":{
       "scope":"monthly","remaining":1250,"allowance":2500,"resetsAt":"2026-11-01T15:00:00Z",
-      "observedAt":"2026-10-25T11:55:00Z","accessToken":"private-token"}}
+      "observedAt":"2026-10-25T11:55:00Z","estimatedResetDate":"2026-11-02","accessToken":"private-token"}}
     """));
 var stored = JsonSerializer.Serialize(withSuno, Snapshot.Json);
 Check(!stored.Contains("private") && Snapshot.Parse(stored).Suno == withSuno.Suno, "Only Suno display fields survive caching");
@@ -38,7 +38,22 @@ var suno = withSuno.Suno!;
 var monthly = suno.Credits!;
 var reading = suno.Present(now, withSuno.Timezone);
 Check(reading.RemainingPercent == 50 && reading.Label == "1,250 of 2,500 monthly credits left", "Exact monthly balance");
-Check(reading.Detail == "Resets Nov 1, 8:00 AM · Observed Oct 25, 5:55 AM", "Suno reporting timezone across daylight saving");
+Check(reading.Detail == "Resets Nov 1, 8:00 AM · in 7 days · Observed Oct 25, 5:55 AM", "Official reset overrides estimate across DST");
+Check(monthly.EstimatedResetDate == "2026-11-02", "Read Suno estimated reset date");
+SunoDisplay Estimate(string instant, string estimate)
+{
+    var credits = monthly with { ObservedAt = instant, ResetsAt = null, EstimatedResetDate = estimate, Remaining = 0 };
+    return (suno with { Credits = credits }).Present(DateTimeOffset.Parse(instant), "America/Denver");
+}
+var december = Estimate("2026-12-19T06:00:00Z", "2027-01-11");
+Check(december.Detail == "Est. reset Jan 11 · in 24 days · Observed Dec 18, 11:00 PM" && december.RemainingPercent == 0,
+    "Date-only estimate follows Denver across the year boundary");
+Check(Estimate("2026-03-08T07:00:00Z", "2026-03-09").Detail!.StartsWith("Est. reset Mar 9 · tomorrow"), "23-hour day");
+Check(Estimate("2026-11-01T06:00:00Z", "2026-11-02").Detail!.StartsWith("Est. reset Nov 2 · tomorrow"), "25-hour day");
+Check(Estimate("2027-01-11T16:00:00Z", "2027-01-11").Detail!.StartsWith("Est. reset Jan 11 · today"), "Estimated day");
+var past = Estimate("2027-01-12T16:00:00Z", "2027-01-11");
+Check(past.Detail!.Contains("date passed · Refresh") && past.RemainingPercent == 0, "Estimate cannot expire a fresh balance");
+Check(Estimate("2027-01-12T16:00:00Z", "2027-02-29").Detail!.StartsWith("Reset unavailable"), "Reject impossible date");
 SunoDisplay Show(SunoCredits? credits) => (suno with { Credits = credits }).Present(now, "UTC");
 Check(reading.Extras is null, "No guessed extras for a monthly-only reading");
 var detailed = JsonSerializer.Deserialize<SunoCredits>("""

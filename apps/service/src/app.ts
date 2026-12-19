@@ -56,7 +56,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const now = options.now ?? (() => new Date());
   const fixtureMode = options.fixtureMode ?? options.storage === undefined;
   const suno = options.sunoStore && !fixtureMode
-    ? new SunoAccount(options.sunoStore, eventHub, now, options.sunoRequest) : undefined;
+    ? new SunoAccount(options.sunoStore, eventHub, now, options.sunoRequest, options.timeZone) : undefined;
   if (suno) registerSuno(app, suno, Boolean(options.publish && options.primaryPublisher));
   const githubCoordinator =
     options.storage !== undefined && options.githubCollector !== undefined

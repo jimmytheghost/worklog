@@ -12,13 +12,16 @@ struct SunoTests {
         let suno = try account("""
         {"status":"connected","credits":{
           "scope":"monthly","remaining":50,"allowance":200,"observedAt":"2026-12-18T12:00:00.000Z",
-          "resetsAt":"2026-12-18T05:15:00-07:00","renewsAt":"2027-05-18T12:15:00Z",
+          "estimatedResetDate":"2027-01-11","resetsAt":"2026-12-18T05:15:00-07:00","renewsAt":"2027-05-18T12:15:00Z",
           "totalRemaining":60,"monthlyUsed":150,"purchasedRemaining":10,"dailyRemaining":0,
           "downloadRemaining":5,"visualRemaining":0,"plan":"Pro"
         }}
         """)
         let checked = try #require(ISO8601DateFormatter().date(from: "2026-12-18T12:00:00Z"))
         let current = try #require(suno.reading(at: checked))
+        let zone = try #require(TimeZone(identifier: "America/Denver"))
+        #expect(current.resetLabel(at: checked, timeZone: zone).hasSuffix(" · today"))
+        #expect(current.estimatedResetDate == nil)
         #expect(current.fraction == 0.25)
         #expect(current.checked == checked)
         #expect(current.label == "50 of 200 monthly credits left")
@@ -29,7 +32,30 @@ struct SunoTests {
         #expect(credits.renewalDate != current.reset)
         let expired = try #require(suno.reading(at: checked.addingTimeInterval(15 * 60)))
         #expect(expired.fraction == nil)
+        #expect(expired.resetLabel(at: checked.addingTimeInterval(15 * 60), timeZone: zone) == "Reset due · refresh")
         #expect(expired.label == "Last reported · 50 of 200 monthly credits")
+    }
+
+    @Test(arguments: [
+        ("2026-12-19T06:59:00Z", "2027-01-11", "Est. reset Jan 11 · in 24 days"),
+        ("2027-01-10T07:00:00Z", "2027-01-11", "Est. reset Jan 11 · tomorrow"),
+        ("2027-01-12T06:59:00Z", "2027-01-11", "Est. reset Jan 11 · today"),
+        ("2027-01-12T07:00:00Z", "2027-01-11", "Est. reset Jan 11 · date passed · refresh"),
+        ("2027-03-14T07:00:00Z", "2027-03-16", "Est. reset Mar 16 · in 2 days"),
+        ("2027-11-07T06:00:00Z", "2027-11-08", "Est. reset Nov 8 · tomorrow"),
+        ("2027-02-28T07:00:00Z", "2027-02-29", "Reset unavailable")
+    ])
+    func estimateCountsDenverDatesWithoutExpiringCredits(instant: String, estimate: String, expected: String) throws {
+        let suno = try account("""
+        {"status":"connected","credits":{"scope":"monthly","remaining":10,"allowance":100,
+          "observedAt":"\(instant)","estimatedResetDate":"\(estimate)"}}
+        """)
+        let now = try #require(ISO8601DateFormatter().date(from: instant))
+        let zone = try #require(TimeZone(identifier: "America/Denver"))
+        let reading = try #require(suno.reading(at: now))
+        #expect(reading.reset == nil)
+        #expect(reading.fraction == 0.1)
+        #expect(reading.resetLabel(at: now, timeZone: zone, locale: Locale(identifier: "en_US")) == expected)
     }
 
     @Test func measuredZeroExpiresAt35MinutesOrOnFailure() throws {
@@ -49,7 +75,7 @@ struct SunoTests {
         let suno = try account("""
         {"status":"connected","credits":{
           "scope":"balance","remaining":45,"totalRemaining":45,"dailyRemaining":0,"allowance":50,
-          "observedAt":"2026-12-18T12:00:00Z","resetsAt":"2026-12-19T12:00:00Z"
+          "observedAt":"2026-12-18T12:00:00Z","resetsAt":"2026-12-19T12:00:00Z","estimatedResetDate":"2027-01-11"
         }}
         """)
         let checked = try #require(ISO8601DateFormatter().date(from: "2026-12-18T12:00:00Z"))
@@ -57,6 +83,7 @@ struct SunoTests {
         #expect(balance.label == "45 total credits left")
         #expect(balance.fraction == nil)
         #expect(balance.reset == nil)
+        #expect(balance.estimatedResetDate == nil)
         #expect(suno.credits?.details.map(\.label) == ["Daily left"])
         #expect(suno.reading(at: checked.addingTimeInterval(-1)) == nil)
     }

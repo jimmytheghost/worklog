@@ -1,3 +1,5 @@
+import { validDate } from "./date-ranges.js?v=4";
+
 const number = new Intl.NumberFormat("en-US");
 const instant = value => typeof value === "string" && /T\d\d:\d\d.*(Z|[+-]\d\d:\d\d)$/.test(value)
   ? Date.parse(value) : NaN;
@@ -5,7 +7,7 @@ const instant = value => typeof value === "string" && /T\d\d:\d\d.*(Z|[+-]\d\d:\
 // A total balance can include purchased or daily credits. Only a monthly
 // reading can supply a denominator or be expired by a subscription reset.
 export function sunoRemaining(report, now = Date.now()) {
-  const { scope, remaining, allowance, observedAt, resetsAt } = report ?? {};
+  const { scope, remaining, allowance, observedAt, resetsAt, estimatedResetDate } = report ?? {};
   const monthly = scope === "monthly";
   const observed = instant(observedAt);
   if ((!monthly && scope !== "balance") || !Number.isSafeInteger(remaining) || remaining < 0
@@ -18,9 +20,32 @@ export function sunoRemaining(report, now = Date.now()) {
     monthly, remaining, observedAt,
     allowance: monthly ? allowance ?? null : null,
     resetsAt: monthly ? resetsAt ?? null : null,
+    estimatedResetDate: monthly && reset === null && validDate(estimatedResetDate) ? estimatedResetDate : null,
     expired: reset !== null && reset <= now,
     stale: now - observed >= 35 * 60_000,
   };
+}
+
+function timestamp(date, timeZone) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone,
+  }).format(new Date(date));
+}
+
+export function sunoResetLabel({ resetsAt, estimatedResetDate, expired }, timeZone, now = Date.now()) {
+  if (!resetsAt && !estimatedResetDate) return null;
+  if (expired) return "Reset " + timestamp(resetsAt, timeZone);
+
+  // Compare calendar labels, so a short or long daylight-saving day counts once.
+  // A date-only estimate has no hour and never expires the balance.
+  const calendar = new Intl.DateTimeFormat("sv-SE", { timeZone });
+  const date = resetsAt ? calendar.format(new Date(resetsAt)) : estimatedResetDate;
+  const days = (Date.parse(date) - Date.parse(calendar.format(now))) / 86_400_000;
+  const countdown = days < 0 ? "date passed, refresh needed" : days === 0 ? "today"
+    : days === 1 ? "tomorrow" : "in " + days + " days";
+  const label = resetsAt ? "Resets " + timestamp(resetsAt, timeZone)
+    : "Est. reset " + new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(date));
+  return label + " · " + countdown;
 }
 
 function element(tag, text, className) {
@@ -41,12 +66,9 @@ export function renderSunoRemaining(container, report, timeZone, now = Date.now(
     container.append(element("span", "Suno song credits", "usage-label"), element("span", "Unavailable", "usage-unavailable"));
     return;
   }
-  const { monthly, remaining, allowance, observedAt, resetsAt, expired, stale } = reading;
-  const format = new Intl.DateTimeFormat("en-US", {
-    month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone,
-  });
+  const { monthly, remaining, allowance, observedAt, resetsAt, estimatedResetDate, expired, stale } = reading;
   function time(label, date, className) {
-    const node = element("time", label + " " + format.format(new Date(date)), className);
+    const node = element("time", label, className);
     node.dateTime = date;
     node.title = timeZone;
     return node;
@@ -63,9 +85,10 @@ export function renderSunoRemaining(container, report, timeZone, now = Date.now(
     meter.setAttribute("aria-label", "Suno monthly song credits remaining");
     item.append(meter);
   }
-  if (resetsAt) item.append(time(expired ? "Reset" : "Resets", resetsAt));
+  const resetLabel = sunoResetLabel(reading, timeZone, now);
+  if (resetLabel) item.append(time(resetLabel, resetsAt ?? estimatedResetDate));
   container.append(element("span", monthly ? "Suno monthly song credits" : "Suno song credits", "usage-label"), item);
   if (!monthly) container.append(element("span", "Monthly breakdown unavailable", "usage-unavailable"));
-  else if (!resetsAt) container.append(element("span", "Reset time unavailable", "usage-unavailable"));
-  container.append(time(stale ? "Stale · Checked" : "Checked", observedAt, "usage-checked"));
+  else if (!resetLabel) container.append(element("span", "Reset time unavailable", "usage-unavailable"));
+  container.append(time((stale ? "Stale · Checked " : "Checked ") + timestamp(observedAt, timeZone), observedAt, "usage-checked"));
 }

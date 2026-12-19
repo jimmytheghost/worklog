@@ -155,6 +155,21 @@ class Host(unittest.TestCase):
         balance = pub.suno_credits(dict(private, scope="balance"), pub.instant(FIRST))
         self.assertEqual(balance, dict(scope="balance", remaining=0, observedAt=FIRST))
 
+    def test_suno_estimate_is_a_date_and_yields_to_a_reported_reset(self):
+        expected = dict(scope="monthly", remaining=0, allowance=2500, observedAt=FIRST,
+                        estimatedResetDate="2026-12-11")
+        private = dict(expected, renewsAt="2027-07-11T00:00:00Z", plan="EXCLUDED")
+        local = pub.public_snapshot(dict(fixture(), sunoCredits=private))
+        self.assertEqual(local["sunoCredits"], expected)
+        self.install(dict(local, sunoCredits=private))
+        self.assertEqual(json.loads(self.public.read_text())["sunoCredits"], expected)
+        for extra in (dict(resetsAt=LAST), dict(scope="balance"), dict(estimatedResetDate=LAST),
+                      dict(estimatedResetDate="2026-11-31"), dict(estimatedResetDate="2027-07-11"),
+                      dict(estimatedResetDate="2026-10-11"), dict(estimatedResetDate=True)):
+            result = pub.suno_credits(dict(private, **extra), pub.instant(FIRST))
+            self.assertNotIn("estimatedResetDate", result)
+            self.assertNotIn("renewsAt", result)
+
     def test_cross_device(self):
         self.install(pub.public_snapshot(fixture()))
         self.assertEqual(self.secret.stat().st_mode & 0o777, 0o600)

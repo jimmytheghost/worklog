@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { DEFAULT_TIME_ZONE, localDateForInstant } from "@agent-dashboard/domain";
 import { z } from "zod";
 import type { ServiceEventHub } from "./events.js";
 
@@ -17,6 +18,7 @@ const creditsSchema = z.object({
   observedAt: instant,
   allowance: count.positive().optional(),
   resetsAt: instant.optional(),
+  estimatedResetDate: z.iso.date().optional(),
   monthlyUsed: count.optional(),
   totalRemaining: count.optional(),
   downloadRemaining: count.optional(),
@@ -27,7 +29,7 @@ const creditsSchema = z.object({
   renewsAt: instant.optional(),
 }).refine(c => c.scope === "monthly"
   ? c.allowance !== undefined && c.remaining <= c.allowance
-  : c.allowance === undefined && c.resetsAt === undefined);
+  : c.allowance === undefined && c.resetsAt === undefined && c.estimatedResetDate === undefined);
 type Credits = z.infer<typeof creditsSchema>;
 const cacheSchema = z.object({ credits: creditsSchema, share: z.boolean() });
 type Cache = z.infer<typeof cacheSchema>;
@@ -39,9 +41,24 @@ function futureInstant(value: unknown, now: Date) {
   if (parsed.success && Date.parse(parsed.data) > now.getTime()) return new Date(parsed.data).toISOString();
 }
 
+// Count down to a calendar date, never to an invented hour. Keep the target
+// through that entire local day. A short month uses its last calendar day.
+function estimatedResetDate(now: Date, renewal: string, timeZone: string) {
+  const today = localDateForInstant(now, timeZone);
+  const day = Number(localDateForInstant(renewal, timeZone).slice(-2));
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7)) - 1;
+  const target = (index: number) => {
+    const last = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, index, Math.min(day, last))).toISOString().slice(0, 10);
+  };
+  const candidate = target(month);
+  return candidate >= today ? candidate : target(month + 1);
+}
+
 // The spendable balance may include daily and purchased credits. Neither is
 // evidence of how much of the monthly allocation has been used.
-export function sunoCredits(payload: unknown, now: Date): Credits {
+export function sunoCredits(payload: unknown, now: Date, timeZone = DEFAULT_TIME_ZONE): Credits {
   const object = z.record(z.string(), z.unknown());
   const root = object.parse(payload);
   const row = root.suno_account === undefined ? root : object.parse(root.suno_account);
@@ -52,6 +69,9 @@ export function sunoCredits(payload: unknown, now: Date): Credits {
   const balance = count.safeParse(row.credits_remaining).data;
   const renewal = futureInstant(row.renews_on, now);
   const monthly = limit !== undefined && used !== undefined;
+  const resetsAt = monthly ? futureInstant(row.monthly_reset_at, now) ??
+    (plan?.period === "month" ? renewal : undefined) : undefined;
+  const annual = plan?.period === "year" || plan?.period === "annual" || plan?.period === "yearly";
   return creditsSchema.parse({
     scope: monthly ? "monthly" : "balance",
     remaining: monthly ? Math.max(0, limit - used) : balance,
@@ -65,14 +85,16 @@ export function sunoCredits(payload: unknown, now: Date): Credits {
     dailyRemaining: count.safeParse(row.daily_credits_remaining).data,
     plan: planName.safeParse(name).data,
     renewsAt: renewal,
-    resetsAt: monthly ? futureInstant(row.monthly_reset_at, now) ??
-      (plan?.period === "month" ? renewal : undefined) : undefined,
+    resetsAt,
+    estimatedResetDate: monthly && !resetsAt && annual && renewal
+      ? estimatedResetDate(now, renewal, timeZone) : undefined,
   });
 }
 
 export function publicSuno(credits: Credits) {
   const { scope, remaining, allowance, observedAt, resetsAt } = credits;
-  return { scope, remaining, allowance, observedAt, resetsAt };
+  return { scope, remaining, allowance, observedAt, resetsAt,
+    estimatedResetDate: scope === "monthly" && !resetsAt ? credits.estimatedResetDate : undefined };
 }
 
 export interface SunoStore {
@@ -121,7 +143,7 @@ export class SunoAccount {
   private status: State = "disabled";
 
   constructor(private store: SunoStore, private events: ServiceEventHub,
-              private now: () => Date, private request = fetch) {
+              private now: () => Date, private request = fetch, private timeZone = DEFAULT_TIME_ZONE) {
     try {
       this.cache = store.read();
       if (this.cache) this.status = "idle";
@@ -178,7 +200,7 @@ export class SunoAccount {
 
   private async readUsage(response: Response) {
     if (!response.ok) throw new Error("Usage unavailable");
-    return sunoCredits(await response.json(), this.now());
+    return sunoCredits(await response.json(), this.now(), this.timeZone);
   }
 
   async finish(code: string, state: string) {

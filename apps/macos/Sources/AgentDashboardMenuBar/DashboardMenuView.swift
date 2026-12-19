@@ -234,7 +234,8 @@ struct DashboardMenuView: View {
     }
 
     private func sunoUsage(_ suno: DashboardSnapshot.Suno, timezone: String) -> some View {
-        let style = Date.FormatStyle(timeZone: TimeZone(identifier: timezone) ?? .current)
+        let zone = TimeZone(identifier: timezone) ?? .current
+        let style = Date.FormatStyle(timeZone: zone)
             .month(.abbreviated).day().hour().minute()
         return VStack(alignment: .leading, spacing: 5) {
             HStack {
@@ -258,19 +259,20 @@ struct DashboardMenuView: View {
                                     .tint(.mint)
                                     .accessibilityLabel("Monthly Suno song credits remaining")
                             }
-                            HStack {
-                                if !reading.monthly {
-                                    Text("Monthly split unavailable")
-                                } else if let reset = reading.reset {
-                                    Text(reset > context.date
-                                         ? "Resets \(reset.formatted(style))" : "Reset due · refresh")
-                                } else {
-                                    Text("Reset unavailable")
+                            let reset = Text(reading.resetLabel(at: context.date, timeZone: zone))
+                            let age = reading.checked.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+                            let checked = Text(suno.status == "failed" ? "Refresh failed · Checked \(age)" : "Checked \(age)")
+                                .help(reading.checked.formatted(style) + " · " + timezone)
+                            ViewThatFits(in: .horizontal) {
+                                HStack {
+                                    reset.fixedSize()
+                                    Spacer()
+                                    checked.fixedSize()
                                 }
-                                Spacer()
-                                let age = reading.checked.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
-                                Text(suno.status == "failed" ? "Refresh failed · Checked \(age)" : "Checked \(age)")
-                                    .help(reading.checked.formatted(style) + " · " + timezone)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    reset
+                                    checked
+                                }
                             }
                             .font(.caption)
                             .foregroundStyle(.secondary)

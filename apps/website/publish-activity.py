@@ -147,6 +147,12 @@ def suno_credits(source, generated):
         reset = instant(source.get("resetsAt"))
         if reset and reset > observed:
             result["resetsAt"] = source["resetsAt"]
+        elif valid_date(source.get("estimatedResetDate")):
+            # Compare to the UTC observation date with a day of timezone leeway.
+            # Reject unrelated dates such as an annual billing renewal.
+            estimate = source["estimatedResetDate"]
+            if -1 <= (date.fromisoformat(estimate) - observed.date()).days <= 32:
+                result["estimatedResetDate"] = estimate
     return result
 
 

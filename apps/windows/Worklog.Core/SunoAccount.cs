@@ -4,7 +4,7 @@ namespace Worklog.Core;
 
 public sealed record SunoCredits(string Scope, long? Remaining, long? Allowance, string? ResetsAt, string ObservedAt,
     long? TotalRemaining, long? MonthlyUsed, long? DownloadRemaining, long? VisualRemaining, long? PurchasedRemaining,
-    long? DailyRemaining, string? Plan, string? RenewsAt)
+    long? DailyRemaining, string? Plan, string? RenewsAt, string? EstimatedResetDate = null)
 {
     public string? Details(string timezone)
     {
@@ -28,6 +28,36 @@ public sealed record SunoDisplay(string Label, double? RemainingPercent, string?
 
 public sealed record SunoAccount(string Status, SunoCredits? Credits)
 {
+    private static string ResetLabel(SunoCredits credits, DateTimeOffset? reset, DateTimeOffset now, string timezone)
+    {
+        // A date-only estimate has no instant. Count local calendar days even across DST.
+        TimeZoneInfo.TryFindSystemTimeZoneById(timezone, out var zone);
+        string label;
+        DateOnly date;
+        if (reset is { } official)
+        {
+            label = $"Resets {Display.Timestamp(credits.ResetsAt!, timezone)}";
+            if (zone is null) return label;
+            date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(official, zone).Date);
+        }
+        else
+        {
+            if (credits.ResetsAt != null || !DateOnly.TryParseExact(credits.EstimatedResetDate, "yyyy-MM-dd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) return "Reset unavailable";
+            label = "Est. reset " + date.ToString("MMM d", CultureInfo.InvariantCulture);
+            if (zone is null) return label;
+        }
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).Date);
+        var countdown = (date.DayNumber - today.DayNumber) switch
+        {
+            < 0 => "date passed · Refresh",
+            0 => "today",
+            1 => "tomorrow",
+            var days => $"in {days} days"
+        };
+        return $"{label} · {countdown}";
+    }
+
     public SunoDisplay Present(DateTimeOffset now, string timezone)
     {
         if (Status == "disconnected") return new("Connect to check monthly credits.", null, null);
@@ -48,8 +78,7 @@ public sealed record SunoAccount(string Status, SunoCredits? Credits)
             || expired || (monthly && value.ResetsAt != null && !hasReset);
         var detail = !monthly ? "Monthly split unavailable"
             : expired ? "Reset passed · Refresh"
-            : hasReset ? $"Resets {Display.Timestamp(value.ResetsAt!, timezone)}"
-            : "Reset unavailable";
+            : ResetLabel(value, hasReset ? reset : null, now, timezone);
         if (Status == "failed") detail = "Refresh failed · " + detail;
         else if (stale && !expired) detail = "Stale · " + detail;
 

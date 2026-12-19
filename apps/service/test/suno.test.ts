@@ -50,6 +50,35 @@ it("does not convert annual renewal, missing counts or a combined balance to a m
   }
 });
 
+it("estimates the subscription day in the reporting timezone without publishing billing information", () => {
+  const annual = { ...account, plan: { period: "year" }, renews_on: "2027-07-12T02:00:00Z" };
+  const estimate = (when: string) => sunoCredits(annual, new Date(when), "America/Denver");
+  // The renewal is July 11 in Denver. Keep the target for the full local day.
+  const credits = estimate("2026-12-19T00:00:00Z");
+  expect(publicSuno(credits)).toEqual({ scope: "monthly", remaining: 560, allowance: 2500,
+    observedAt: "2026-12-19T00:00:00.000Z", estimatedResetDate: "2027-01-11" });
+  expect(credits.resetsAt).toBeUndefined();
+  expect(estimate("2027-01-12T06:59:59Z").estimatedResetDate).toBe("2027-01-11");
+  expect(estimate("2027-01-12T07:00:00Z").estimatedResetDate).toBe("2027-02-11");
+  expect(estimate("2027-03-11T17:30:00Z").estimatedResetDate).toBe("2027-03-11");
+  expect(sunoCredits(annual, now, "UTC").estimatedResetDate).toBe("2027-01-12");
+  const official = sunoCredits({ ...annual, monthly_reset_at: renewal }, now);
+  expect(official.resetsAt).toBe(renewal);
+  expect(official.estimatedResetDate).toBeUndefined();
+  expect(publicSuno({ ...official, estimatedResetDate: "2027-01-11" }).estimatedResetDate).toBeUndefined();
+  for (const partial of [{ monthly_usage: null }, { renews_on: null }, { plan: {} }, { plan: { period: "month" } }]) {
+    expect(sunoCredits({ ...annual, ...partial }, now).estimatedResetDate).toBeUndefined();
+  }
+});
+
+it("clamps a late renewal day to a short month and returns to the original day in March", () => {
+  const annual = { ...account, plan: { period: "year" }, renews_on: "2028-07-31T17:00:00Z" };
+  const at = (day: string) => sunoCredits(annual, new Date(day + "T15:00:00Z")).estimatedResetDate;
+  expect(at("2027-02-01")).toBe("2027-02-28");
+  expect(at("2028-02-29")).toBe("2028-02-29");
+  expect(at("2028-03-01")).toBe("2028-03-31");
+});
+
 function memoryStore(): SunoStore {
   let saved: ReturnType<SunoStore["read"]>;
   let grant: Awaited<ReturnType<SunoStore["grant"]>> | undefined;
