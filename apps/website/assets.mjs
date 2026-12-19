@@ -26,6 +26,7 @@ export const assets = new Set([
   "overview-series.js",
   "overview.css",
   "overview.js",
+  "preview-v3.jpg",
   "preview.png",
   "project-names.js",
   "projects.css",

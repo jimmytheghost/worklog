@@ -12,7 +12,7 @@ for (const name of assets) {
 // Only prune generated static files. Leave local feed snapshots and directories alone.
 for (const entry of await readdir(output, { withFileTypes: true })) {
   if (!entry.isFile() || assets.has(entry.name)) continue;
-  if (/\.(css|html|js|png|svg|woff2)$/.test(entry.name) || entry.name === "roboto-mono-license.txt") {
+  if (/\.(css|html|jpg|js|png|svg|woff2)$/.test(entry.name) || entry.name === "roboto-mono-license.txt") {
     await unlink(join(output, entry.name));
   }
 }

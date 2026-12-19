@@ -45,7 +45,18 @@ test("isolated preview uses only local feeds and preserves missing devices", asy
     assert.deepEqual(await response.json(), { schemaVersion: 1, months: [] });
     assert.equal((await fetch(base + "codex-devices.json")).status, 404);
     assert.equal((await fetch(base + "activity.json", { method: "HEAD" })).status, 200);
-    assert.equal((await fetch(base)).status, 200);
+    const page = await fetch(base);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    const image = html.match(/property="og:image" content="([^"]+)"/)?.[1];
+    assert.equal(image, "https://www.jimmyweber.com/worklog/preview-v3.jpg");
+    assert.ok(html.includes(`name="twitter:image" content="${image}"`));
+    const preview = await fetch(new URL(new URL(image).pathname, base));
+    assert.equal(preview.status, 200);
+    assert.equal(preview.headers.get("content-type"), "image/jpeg");
+    assert.ok(html.includes('property="og:image:type" content="image/jpeg"'));
+    assert.deepEqual(Buffer.from(await preview.arrayBuffer()),
+      await readFile(new URL("../src/preview-v3.jpg", import.meta.url)));
     const font = await fetch(base + "roboto-mono-latin.woff2");
     assert.equal(font.headers.get("content-type"), "font/woff2");
     assert.equal(Buffer.from(await font.arrayBuffer()).toString("ascii", 0, 4), "wOF2");
