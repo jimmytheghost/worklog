@@ -59,10 +59,10 @@ export function allowanceSeries(history, bounds, timeZone) {
       // The provider can keep reporting the old balance after a new window
       // starts. Allow that delay only while the inferred start is fresh.
       const windowStart = reset - durationMinutes * 60_000;
-      const earlyRefill = previous != null && remainingPercent === 100 && reset > previous.reset
+      const earlyWindow = previous != null && reset > previous.reset
         && windowStart <= time && (windowStart > previous.time || time - windowStart < freshnessMs);
       const boost = previous != null && remainingPercent > previous.remainingPercent
-        && (time >= previous.reset || earlyRefill);
+        && (time >= previous.reset || earlyWindow);
       rows.push({ time, reset, remainingPercent, connected, boost });
       series.set(durationMinutes, rows);
     }

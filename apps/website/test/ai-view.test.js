@@ -199,14 +199,31 @@ test("a delayed weekly refill marks the first full reading once, even at the cha
   assert.deepEqual(allowanceCycleRows(repeated, zone).map(row => [row.used, row.readings]), [[0, 2], [14, 3], [21, 1]]);
 });
 
-test("a delayed weekly refill requires a fresh window and a rise to full", () => {
+test("an early weekly refill first observed at 99% starts one cycle, including after a reporting delay", () => {
+  const prior = { ...weekly, remainingPercent: 86 };
+  const next = { ...weekly, remainingPercent: 99, resetsAt: "2026-12-08T07:15:00Z" };
+  for (const time of ["07:10", "07:20"]) {
+    const history = [sample(time, prior), sample("07:25", next)];
+    const points = allowanceSeries(history, range, zone).get(10080);
+    assert.equal(points.at(-1).boost, true);
+    assert.equal(points.at(-1).connected, false);
+    assert.deepEqual(allowanceCycleRows(points, zone).map(row => row.used), [1, 14]);
+    const later = sample("07:30", { ...next, remainingPercent: 100 });
+    const extended = allowanceSeries([...history, later], range, zone).get(10080);
+    assert.deepEqual(extended.map(p => p.boost), [false, true, false]);
+    assert.equal(allowanceCycleRows(extended, zone).length, 2);
+  }
+});
+
+test("a delayed weekly refill requires a fresh window and an increase", () => {
   const prior = sample("07:30", { ...weekly, remainingPercent: 86 });
   const boost = (time, remainingPercent) => allowanceSeries([
     prior, sample(time, { ...weekly, remainingPercent, resetsAt: "2026-12-08T07:00:00Z" }),
   ], range, zone).get(10080).at(-1).boost;
   assert.equal(boost("07:34", 86), false);
-  assert.equal(boost("07:34", 99), false);
+  assert.equal(boost("07:34", 99), true);
   assert.equal(boost("07:34", 100), true);
+  assert.equal(boost("07:35", 99), false);
   assert.equal(boost("07:35", 100), false);
 });
 
