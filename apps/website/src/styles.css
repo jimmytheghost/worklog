@@ -60,7 +60,7 @@ button, select, summary { cursor: pointer; }
   background: color-mix(in srgb, var(--canvas) 92%, transparent);
   backdrop-filter: blur(18px);
 }
-.topbar .shell, .home, #section-links, .topbar button, #section-links a {
+.topbar .shell, .home, .repo-link, #section-links, .topbar button, #section-links a {
   display: flex;
   align-items: center;
 }
@@ -73,6 +73,7 @@ button, select, summary { cursor: pointer; }
   background: var(--accent);
   mask: url("./jimmyweber-skull.svg") center / contain no-repeat;
 }
+.sections { margin-inline: auto; }
 #section-links { gap: clamp(16px, 1.7vw, 26px); }
 #section-links a {
   gap: 6px;
@@ -100,7 +101,7 @@ button, select, summary { cursor: pointer; }
   border-radius: 50%;
   background: var(--stale);
 }
-.topbar button {
+.topbar button, .repo-link {
   gap: 9px;
   background: var(--surface);
   color: var(--text);
@@ -111,7 +112,8 @@ button, select, summary { cursor: pointer; }
   border-radius: 11px;
 }
 .topbar button svg { width: 16px; stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
-.topbar button:hover, .topbar button[aria-expanded="true"] { border-color: var(--edge); }
+.repo-link:hover, .topbar button:hover, .topbar button[aria-expanded="true"] { border-color: var(--edge); }
+.repo-link:hover { background: var(--raised); }
 #section-toggle { display: none; }
 #theme-toggle { min-width: 111px; }
 #theme-toggle::before {
@@ -214,7 +216,7 @@ body > footer a:last-child { margin-left: auto; color: var(--accent); }
 }
 @media (max-width: 66rem) {
   :root { --bar-height: 60px; }
-  .sections { margin-left: auto; }
+  .sections { margin-right: 0; }
   #section-toggle { display: flex; }
   #section-toggle[aria-expanded="false"] + nav { display: none; }
   #section-links { width: min(100%, 320px); flex-direction: column; gap: 2px; }
@@ -225,23 +227,40 @@ body > footer a:last-child { margin-left: auto; color: var(--accent); }
 @media (max-width: 960px) {
   .tagline { display: none; }
 }
+@media (66rem < width <= 73rem) {
+  #section-links { gap: 12px; }
+}
+@media (max-width: 680px), (66rem < width <= 73rem) {
+  .repo-link { justify-content: center; flex: 0 0 42px; padding: 0; }
+  .repo-link span { display: none; }
+}
 @media (max-width: 680px) {
   .intro { flex-wrap: wrap; gap: 10px; padding-block: 20px; }
   .updated { flex-basis: 100%; text-align: left; font-size: .7rem; }
   .topbar .shell { gap: 8px; }
-  .topbar button { min-height: 42px; }
+  .topbar button, .repo-link { min-height: 42px; }
   .home { font-size: 1rem; gap: 7px; }
   #section-toggle span { display: none; }
   #section-toggle svg { width: 18px; }
   body > footer { font-size: .72rem; gap: 4px 14px; }
 }
+@media (max-width: 480px) {
+  #theme-toggle { min-width: auto; }
+  #theme-toggle span { display: none; }
+}
 @media (max-width: 440px) {
   .updated { display: flex; flex-wrap: wrap; column-gap: .6em; }
   .updated time { order: 1; flex-basis: 100%; }
   #themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #theme-toggle { min-width: auto; }
-  #theme-toggle span { display: none; }
   body > footer a:last-child { margin-left: 0; }
+}
+@media (max-width: 380px) {
+  #theme-toggle, #section-toggle { justify-content: center; width: 42px; padding: 0; }
+  #theme-toggle svg { display: none; }
+}
+@media (max-width: 359px) {
+  .topbar .shell { gap: 5px; }
+  .home { font-size: .875rem; gap: 4px; }
 }
 
 .section-header {
