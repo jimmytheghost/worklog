@@ -230,4 +230,8 @@ Earlier checkpoints include `worklog-header-mark-20261116-01` (source `37a3bbc`)
 
 ## Portfolio page refresh
 
+The [Worklog project page](https://www.jimmyweber.com/pages/projects/worklog/) was refreshed December 19, 2026. It includes seven screenshots of the public dashboard, a Mac menu bar capture using sample data, new gallery artwork and a [1200 × 630 share image](https://www.jimmyweber.com/assets/img/projects/worklog/preview-v3.jpg). All 28 release checks passed. The portfolio release left the [dashboard](https://www.jimmyweber.com/worklog/), feeds and native apps unchanged. Maintain the case study through the portfolio site. The November copy and artwork in this repository are historical.
+
+### November 17, 2026
+
 The [Worklog project page](https://www.jimmyweber.com/pages/projects/worklog/) was updated November 17, 2026 with public-dashboard information, real overview/history screenshots, and a new green banner and social preview. Release `worklog-portfolio-20261117-01` passed live content, asset, metadata, and responsive checks. [Artwork provenance, page content, and verification](docs/portfolio-refresh.md).
