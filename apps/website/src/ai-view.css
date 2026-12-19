@@ -106,6 +106,45 @@
 .ai-history input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); margin: 0; opacity: 0; cursor: ew-resize; }
 .ai-history:has(:focus-visible) { outline: 1px solid var(--accent); outline-offset: 8px; border-radius: 4px; }
 .ai-note { font-size: .7rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.ai-cycles { margin: 0 var(--gutter); border-top: 1px solid var(--divider); }
+.ai-cycles summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  color: var(--text);
+  font: 570 .92rem/1.25 system-ui;
+}
+.ai-cycles summary::-webkit-details-marker { display: none; }
+.ai-cycles summary span { margin-left: auto; color: var(--soft); font: 450 .73rem/1.4 var(--mono); }
+.ai-cycles summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.ai-cycles[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.ai-cycles summary:hover { color: var(--accent); }
+.ai-cycles table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: right; overflow-wrap: anywhere; }
+.ai-cycles th { font-weight: 450; }
+.ai-cycles th:first-child { width: 45%; text-align: left; }
+.ai-cycles th:nth-child(2) { width: 33%; }
+.ai-cycles th, .ai-cycles td { padding: 9px 0; }
+.ai-cycles tbody tr { border-top: 1px solid var(--divider); color: var(--text); }
+.ai-cycles tbody td:last-child { color: var(--accent); font-weight: 600; }
+.ai-cycles small { display: block; margin-top: 2px; color: var(--soft); font-size: .7rem; }
+.ai-cycle-bar {
+  display: block;
+  width: min(100%, 9rem);
+  height: 3px;
+  margin: 5px 0 0 auto;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) var(--used), var(--line) var(--used));
+}
+.ai-cycles p { margin: 0; padding: 5px 0 var(--gutter); font: 400 .78rem/1.45 system-ui; }
 .project-ai {
   display: flex;
   flex-wrap: wrap;
@@ -146,9 +185,12 @@
 }
 
 @media (max-width: 620px) {
+  .ai-cycles th:first-child { width: 39%; }
+  .ai-cycles th:nth-child(2) { width: 40%; }
   .ai-tabs { margin-left: auto; }
   .ai-scope { flex-basis: 100%; }
 }
 @media (max-width: 370px) {
   .ai-window-heading .ai-tabs button { padding-inline: 8px; }
+  .ai-cycles table { font-size: .71rem; }
 }

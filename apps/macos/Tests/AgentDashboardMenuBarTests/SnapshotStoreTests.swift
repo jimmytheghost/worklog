@@ -116,7 +116,9 @@ struct SnapshotStoreTests {
                 """)
             case "/api/snapshot":
                 let suno = checks < 2 ? #"{"status":"disconnected"}"# : """
-                {"status":"connected","credits":{"scope":"monthly","remaining":0,"observedAt":"2026-12-18T12:00:00Z"}}
+                {"status":"connected","credits":{"scope":"monthly","remaining":0,"observedAt":"2026-12-18T12:00:00Z"},
+                 "cycles":[{"firstObservedAt":"2026-12-11T12:00:00Z","lastObservedAt":"2026-12-18T12:00:00Z",
+                   "used":200,"remaining":0,"allowance":200,"refill":true,"readings":5}]}
                 """
                 return (200, """
                 {"schemaVersion":1,"generatedAt":"2026-12-18T12:00:00Z","timezone":"UTC","summary":[],"projects":[],
@@ -133,6 +135,7 @@ struct SnapshotStoreTests {
         #expect(store.snapshot?.suno?.credits?.remaining == 0)
         let offline = SnapshotStore(session: session, cacheURL: cache)
         #expect(offline.snapshot?.suno == store.snapshot?.suno)
+        #expect(offline.snapshot?.suno?.cycles?.first?.used == 200)
     }
 
     @Test @MainActor

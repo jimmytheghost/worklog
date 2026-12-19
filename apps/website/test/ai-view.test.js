@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allowanceLabels, allowanceScale, allowanceSeries, projectStats, sunoLabels, sunoSeries } from "../src/ai-view.js";
+import { allowanceLabels, allowanceScale, allowanceSeries, projectStats, sunoCycleRows, sunoLabels, sunoSeries } from "../src/ai-view.js";
 
 const range = { start: "2026-12-01", end: "2026-12-04" };
 const zone = "America/Denver";
@@ -173,4 +173,35 @@ test("an early full refill starts a new OpenAI window between readings", () => {
   const points = allowanceSeries([previous, next], range, zone).get(10080);
   assert.equal(points[1].boost, true);
   assert.equal(points[1].connected, false);
+});
+
+test("monthly credit rows use the last shared check per cycle in the selected Denver dates", () => {
+  const first = credit("07:01", 1500, { resetsAt: "2026-12-03T07:00:00Z" });
+  const exhausted = { ...first, observedAt: "2026-12-03T06:59:00Z", remaining: 0, monthlyUsed: 2700 };
+  const latest = credit("08:00", 2500, { observedAt: "2026-12-03T07:00:00Z", resetsAt: "2027-01-03T07:00:00Z" });
+  const history = [first, exhausted, latest, latest];
+  const rows = bounds => sunoCycleRows(sunoSeries(history, latest, bounds, zone, Date.parse(latest.observedAt)), zone);
+  const [fresh, prior] = rows(range);
+  assert.deepEqual(fresh, { dates: "Dec 3, 2026", readings: 1, allowance: 2500, used: 0, remaining: 2500 });
+  assert.match(prior.dates, /^Dec 1\s*–\s*2, 2026$/u);
+  assert.equal(prior.readings, 2);
+  assert.equal(prior.used, 2500);
+  assert.equal(prior.remaining, 0);
+  assert.deepEqual(rows({ start: "2026-12-01", end: "2026-12-01" }), [
+    { dates: "Dec 1, 2026", readings: 1, allowance: 2500, used: 1000, remaining: 1500 },
+  ]);
+  assert.deepEqual(rows({ start: "2026-12-04", end: "2026-12-04" }), []);
+});
+
+test("a refill on an estimated day stays in one new cycle when the estimate advances", () => {
+  const at = (date, n, target) => credit("12:00", n, {
+    observedAt: date+"T12:00:00Z", estimatedResetDate: target,
+  });
+  const prior = at("2026-12-10", 100, "2026-12-11");
+  const boost = at("2026-12-11", 2500, "2026-12-11");
+  const latest = at("2026-12-12", 2450, "2027-01-11");
+  const bounds = {start:"2026-12-10",end:"2026-12-12"};
+  const points = sunoSeries([prior, boost], latest, bounds, zone, Date.parse(latest.observedAt));
+  assert.deepEqual(points.map(p => p.boost), [false,true,false]);
+  assert.deepEqual(sunoCycleRows(points,zone).map(row=>row.used), [50,2400]);
 });

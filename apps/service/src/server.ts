@@ -42,6 +42,7 @@ async function start(): Promise<void> {
     codexCollector: new CodexCollector(),
     codexAccountCollector: new CodexAccountCollector(),
     codexSyncOnStart: config.codexSyncOnStart,
+    sunoSyncIntervalMs: config.sunoSyncIntervalMs,
     codexSyncIntervalMs: config.codexSyncIntervalMs,
     fixtureMode: false,
     timeZone: config.timeZone,

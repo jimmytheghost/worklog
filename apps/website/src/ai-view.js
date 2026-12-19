@@ -1,4 +1,5 @@
 import { svgNode } from "./metric-explorer.js?v=13";
+import { isSunoRefill, sunoCycles } from "./suno-cycles.js?v=1";
 import { renderSunoRemaining, sunoRemaining, sunoResetLabel } from "./suno-remaining.js?v=2";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 
@@ -89,10 +90,7 @@ export function sunoSeries(history, credits, bounds, timeZone, now = Date.now())
     const connected = previous != null && time - previous.time < 35 * 60_000
       && previous.reading.allowance === allowance && previous.reading.remaining >= remaining
       && previous.reading.resetsAt === resetsAt && previous.reading.estimatedResetDate === estimatedResetDate;
-    const prior = previous?.reading;
-    const boost = prior?.allowance === allowance && remaining > prior.remaining &&
-      (prior.resetsAt ? time >= Date.parse(prior.resetsAt)
-        : prior.estimatedResetDate != null && calendar.format(time) >= prior.estimatedResetDate);
+    const boost = isSunoRefill(previous?.reading, reading, calendar);
     previous = { time, reading, connected, boost, latest: time === end, remainingPercent: remaining * 100 / allowance };
     points.push(previous);
   }
@@ -237,6 +235,50 @@ function historyChart(points, timeZone, priorTime) {
   return { chart, highlight };
 }
 
+// The public chart covers the monthly allocation only. Private overage and
+// extra credits never enter the displayed usage, even if a cycle is exhausted.
+export function sunoCycleRows(points, timeZone) {
+  const day = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "short", day: "numeric" });
+  return sunoCycles(points.map(point => point.reading), timeZone).map(cycle => ({
+    dates: day.formatRange(Date.parse(cycle.firstObservedAt), Date.parse(cycle.lastObservedAt)),
+    readings: cycle.readings,
+    used: cycle.allowance - cycle.remaining,
+    allowance: cycle.allowance,
+    remaining: cycle.remaining,
+  }));
+}
+
+function cycleHistory(points, timeZone, open) {
+  const rows = sunoCycleRows(points, timeZone);
+  const details = node("details", null, "ai-cycles");
+  details.open = Boolean(open);
+  const summary = node("summary", "Monthly usage");
+  summary.setAttribute("aria-label", "Monthly usage for Suno");
+  summary.append(node("span", format(rows.length) + (rows.length === 1 ? " cycle" : " cycles")));
+  const table = node("table");
+  table.setAttribute("aria-label", "Suno monthly song credits");
+  const heading = node("tr");
+  for (const title of ["Observed", "Used", "Left"]) heading.append(node("th", title));
+  const body = node("tbody");
+  for (const row of rows) {
+    const line = node("tr");
+    const dates = node("th", row.dates);
+    dates.scope = "row";
+    dates.append(node("small", format(row.readings) + (row.readings === 1 ? " reading" : " readings")));
+    const usage = node("td", format(row.used) + " of " + format(row.allowance));
+    const bar = node("span", null, "ai-cycle-bar");
+    bar.style.setProperty("--used", row.used * 100 / row.allowance + "%");
+    usage.append(bar);
+    line.append(dates, usage, node("td", format(row.remaining)));
+    body.append(line);
+  }
+  const head = node("thead");
+  head.append(heading);
+  table.append(head, body);
+  details.append(summary, table, node("p", "Dates cover shared readings in this range. Amounts reflect the last check in each cycle. Later usage may be missing."));
+  return details;
+}
+
 function renderAllowance(panel, heading, suno, options, prior) {
   const { usageHistory, sunoHistory, sunoCredits, bounds, timeZone } = options;
   const series = suno ? new Map() : allowanceSeries(usageHistory, bounds, timeZone);
@@ -362,6 +404,7 @@ function renderAllowance(panel, heading, suno, options, prior) {
     heading.append(node("span", "Account allowance"), field);
   } else heading.append(node("span", windowLabel(durations[0]) + " account allowance"));
   panel.append(plot);
+  if (suno) panel.append(cycleHistory(series.get("monthly"), timeZone, prior?.cyclesOpen));
   show(duration, prior?.duration === duration ? prior.time : undefined);
   return () => { updateSummary?.(); age(); };
 }
@@ -370,8 +413,9 @@ export function renderAI(container, options) {
   if (!container) return;
   const picker = container.querySelector(".ai-history input");
   const duration = container.querySelector(".ai-window-plot")?.dataset.duration;
-  const prior = options.refresh && {
-    duration: duration === "monthly" ? duration : Number(duration),
+  const prior = {
+    duration: options.refresh ? (duration === "monthly" ? duration : Number(duration)) : undefined,
+    cyclesOpen: container.querySelector(".ai-cycles")?.open,
     selectedTime: Number(picker?.dataset.time),
     time: picker && picker.value !== picker.max ? Number(picker.dataset.time) : undefined,
   };

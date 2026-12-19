@@ -50,6 +50,7 @@ const configSchema = z.object({
   GITHUB_IDENTITIES_PATH: z.string().trim().min(1).default(DEFAULT_GITHUB_IDENTITIES_PATH),
   CODEX_SYNC_ON_START: booleanFromEnvironment,
   GITHUB_SYNC_INTERVAL_MS: refreshInterval.default(15 * 60 * 1_000),
+  SUNO_SYNC_INTERVAL_MS: refreshInterval.default(5 * 60 * 1_000),
   CODEX_SYNC_INTERVAL_MS: refreshInterval.default(5 * 60 * 1_000),
   SERVICE_LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
@@ -68,6 +69,7 @@ export type ServiceConfig = {
   githubIdentitiesPath: string;
   codexSyncOnStart: boolean;
   githubSyncIntervalMs: number;
+  sunoSyncIntervalMs: number;
   codexSyncIntervalMs: number;
   logLevel: z.infer<typeof configSchema>["SERVICE_LOG_LEVEL"];
   sseHeartbeatMs: number;
@@ -95,6 +97,7 @@ export function readConfig(environment: NodeJS.ProcessEnv = process.env): Servic
     githubIdentitiesPath: parsed.data.GITHUB_IDENTITIES_PATH,
     codexSyncOnStart: parsed.data.CODEX_SYNC_ON_START,
     githubSyncIntervalMs: parsed.data.GITHUB_SYNC_INTERVAL_MS,
+    sunoSyncIntervalMs: parsed.data.SUNO_SYNC_INTERVAL_MS,
     codexSyncIntervalMs: parsed.data.CODEX_SYNC_INTERVAL_MS,
     logLevel: parsed.data.SERVICE_LOG_LEVEL,
     sseHeartbeatMs: parsed.data.SERVICE_SSE_HEARTBEAT_MS,

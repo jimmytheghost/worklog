@@ -277,7 +277,7 @@ struct DashboardMenuView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             if let credits = suno.credits {
-                                sunoDetails(credits, style: style)
+                                sunoDetails(credits, cycles: suno.recentCycles(through: reading.checked), style: style)
                             }
                         }
                     } else {
@@ -293,10 +293,14 @@ struct DashboardMenuView: View {
     }
 
     @ViewBuilder
-    private func sunoDetails(_ credits: DashboardSnapshot.Suno.Credits, style: Date.FormatStyle) -> some View {
+    private func sunoDetails(
+        _ credits: DashboardSnapshot.Suno.Credits,
+        cycles: [(cycle: DashboardSnapshot.Suno.Cycle, lastCheck: Date)],
+        style: Date.FormatStyle
+    ) -> some View {
         let details = credits.details
         let renewal = credits.renewalDate
-        if !details.isEmpty || renewal != nil {
+        if !details.isEmpty || renewal != nil || !cycles.isEmpty {
             DisclosureGroup("Account details") {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 7) {
                     ForEach(details, id: \.label) { item in
@@ -306,6 +310,10 @@ struct DashboardMenuView: View {
                 if let renewal {
                     Text("Billing renewal · \(renewal.formatted(style.year()))")
                         .foregroundStyle(.secondary)
+                }
+                if !cycles.isEmpty {
+                    Divider()
+                    SunoCycleHistory(cycles: cycles, style: style.year())
                 }
             }
             .font(.caption)
@@ -393,5 +401,33 @@ struct DashboardMenuView: View {
         }
         .buttonStyle(.borderless)
         .padding(12)
+    }
+}
+
+struct SunoCycleHistory: View {
+    let cycles: [(cycle: DashboardSnapshot.Suno.Cycle, lastCheck: Date)]
+    let style: Date.FormatStyle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Recent cycles · usage at last check").fontWeight(.semibold)
+            ForEach(cycles, id: \.cycle.firstObservedAt) { cycle, lastCheck in
+                HStack(spacing: 4) {
+                    if cycle.refill {
+                        Image(systemName: "bolt.fill")
+                            .foregroundStyle(.mint)
+                            .accessibilityLabel("Refill observed")
+                            .help("Refill observed")
+                    }
+                    Text(lastCheck.formatted(style)).foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Text(cycle.usageLabel)
+                        .monospacedDigit()
+                        .multilineTextAlignment(.trailing)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .font(.caption)
     }
 }

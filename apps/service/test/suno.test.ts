@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openStorage } from "@agent-dashboard/storage";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi, onTestFinished } from "vitest";
 
 import { buildApp } from "../src/app.js";
 import { ServiceEventHub } from "../src/events.js";
@@ -79,6 +79,14 @@ it("clamps a late renewal day to a short month and returns to the original day i
   expect(at("2028-03-01")).toBe("2028-03-31");
 });
 
+const key = "a".repeat(64);
+const identity = async () => key;
+function ledger() {
+  const storage = openStorage({ filename: ":memory:" });
+  onTestFinished(() => storage.close());
+  return storage;
+}
+
 function memoryStore(): SunoStore {
   let saved: ReturnType<SunoStore["read"]>;
   let grant: Awaited<ReturnType<SunoStore["grant"]>> | undefined;
@@ -114,7 +122,7 @@ it("checks sign-in state and browser origin, requests read access, and separates
     .mockResolvedValueOnce(Response.json({ access_token: "PRIVATE", refresh_token: "PRIVATE" }))
     .mockResolvedValueOnce(Response.json(account))
     .mockResolvedValueOnce(new Response("PRIVATE", { status: 503 }));
-  const app = buildApp({ storage, sunoStore: store, sunoRequest: request, now: () => now,
+  const app = buildApp({ storage, sunoStore: store, sunoRequest: request, sunoIdentity: identity, now: () => now,
     publish: async () => {}, primaryPublisher: true });
   const host = "127.0.0.1:4317";
   const post = (payload: string, origin = setupOrigin) => app.inject({ method: "POST", url: "/suno",
@@ -166,12 +174,13 @@ it("checks sign-in state and browser origin, requests read access, and separates
 
 it("extends a legacy shared reading with real endpoints, changes, resets and gaps across restarts", async () => {
   const store = memoryStore();
+  const storage = ledger();
   store.save({ credits: sunoCredits(account, now), share: true });
   await store.authorize({ clientId: "example-client", refresh: "example" });
   const at = (minute: number) => new Date(now.getTime() + minute * 60_000);
   let time = now;
   const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ access_token: "example", expires_in: 86400 }));
-  const sync = new SunoAccount(store, new ServiceEventHub(), () => time, request);
+  const sync = new SunoAccount(store, new ServiceEventHub(), () => time, storage, request, undefined, identity);
   const read = async (minute: number, payload: object = account) => {
     time = at(minute);
     request.mockResolvedValueOnce(Response.json(payload));
@@ -192,22 +201,25 @@ it("extends a legacy shared reading with real endpoints, changes, resets and gap
     { ...expected, remaining: 0, observedAt: at(58).toISOString(), resetsAt: reset },
   ];
   expect(sync.sharedHistory).toEqual(history);
-  const restored = new SunoAccount(store, new ServiceEventHub(), () => time, request);
+  const restored = new SunoAccount(store, new ServiceEventHub(), () => time, storage, request, undefined, identity);
   expect(restored.sharedHistory).toEqual(history);
   restored.setSharing(false);
   restored.setSharing(true);
-  expect(restored.sharedHistory).toEqual([]);
+  expect(restored.sharedHistory).toEqual(history);
+  expect(storage.querySunoHistory(key)).toHaveLength(10);
+  expect(store.read()).not.toHaveProperty("history");
 });
 
 it("starts a new public series on reconnect and removes it on disconnect", async () => {
   const store = memoryStore();
+  const storage = ledger();
   store.save({ credits: sunoCredits(account, now), share: true });
   const later = new Date(now.getTime() + 60_000);
   const request = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ client_id: "new-client" }))
     .mockResolvedValueOnce(Response.json({ access_token: "example", refresh_token: "example" }))
     .mockResolvedValueOnce(Response.json({ ...account, monthly_usage: 0 }));
-  const sync = new SunoAccount(store, new ServiceEventHub(), () => later, request);
+  const sync = new SunoAccount(store, new ServiceEventHub(), () => later, storage, request, undefined, identity);
   const { state } = await sync.start(true);
   await sync.finish("example", state);
   expect(sync.sharedHistory).toEqual([{ ...expected, remaining: 2500, observedAt: later.toISOString() }]);
@@ -218,12 +230,13 @@ it("starts a new public series on reconnect and removes it on disconnect", async
 
 it("coalesces concurrent refreshes, rotates the grant and respects sharing changes during a read", async () => {
   const store = memoryStore();
+  const storage = ledger();
   store.save({ credits: sunoCredits(account, now), share: true });
   await store.authorize({ clientId: "example-client", refresh: "example" });
   const request = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ access_token: "example", refresh_token: "rotated" }))
     .mockResolvedValueOnce(Response.json({ ...account, monthly_usage: 2500 }));
-  const accountSync = new SunoAccount(store, new ServiceEventHub(), () => now, request);
+  const accountSync = new SunoAccount(store, new ServiceEventHub(), () => now, storage, request, undefined, identity);
   const first = accountSync.sync();
   expect(accountSync.sync()).toBe(first);
   accountSync.setSharing(false);
@@ -239,13 +252,14 @@ it("coalesces concurrent refreshes, rotates the grant and respects sharing chang
 
 it("clears the previous share and grant when saving a new account fails", async () => {
   const store = memoryStore();
+  const storage = ledger();
   store.save({ credits: sunoCredits(account, now), share: true });
   store.save = () => { throw new Error("Cannot write"); };
   const request = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ client_id: "new-client" }))
     .mockResolvedValueOnce(Response.json({ access_token: "example", refresh_token: "example" }))
     .mockResolvedValueOnce(Response.json({ credits_remaining: 90 }));
-  const sync = new SunoAccount(store, new ServiceEventHub(), () => now, request);
+  const sync = new SunoAccount(store, new ServiceEventHub(), () => now, storage, request, undefined, identity);
   const { state } = await sync.start(false);
   await expect(sync.finish("example", state)).rejects.toThrow();
   expect(sync.shared).toBeUndefined();
@@ -254,9 +268,9 @@ it("clears the previous share and grant when saving a new account fails", async 
   await expect(store.grant()).rejects.toThrow();
 });
 
-it("does not expose sharing controls or account readings from a secondary publisher", async () => {
+it("offers verified secondary readings to the enrolled publisher with separate private proof", async () => {
   const store = memoryStore();
-  store.save({ credits: sunoCredits(account, now), share: true });
+  store.save({ credits: sunoCredits(account, now), share: true, accountKey: key });
   const storage = openStorage({ filename: ":memory:" });
   const app = buildApp({ storage, sunoStore: store, now: () => now, primaryPublisher: false,
     publish: async () => {}, sunoRequest: vi.fn<typeof fetch>() });
@@ -264,10 +278,116 @@ it("does not expose sharing controls or account readings from a secondary publis
     const setup = await app.inject({ url: "/suno", headers: { host: "127.0.0.1:4317" } });
     expect(setup.statusCode).toBe(200);
     expect(setup.headers["referrer-policy"]).toBe("same-origin");
-    expect(setup.body).not.toContain("checkbox");
+    expect(setup.body).toContain("checkbox");
     const report = (await app.inject("/api/website")).json();
-    expect(report).not.toHaveProperty("sunoCredits");
-    expect(report).not.toHaveProperty("sunoHistory");
+    expect(report.sunoCredits).toEqual(expected);
+    expect(report.sunoHistory).toEqual([expected]);
+    expect(JSON.stringify(report)).not.toContain(key);
+    const proof = (await app.inject("/api/website/suno-binding")).json();
+    expect(proof).toEqual({ binding: expect.stringMatching(/^[a-f0-9]{64}$/), observedAt: now.toISOString() });
+    expect(proof.binding).not.toBe(key);
+    expect(JSON.stringify(report)).not.toContain(proof.binding);
     expect((await app.inject("/api/snapshot")).json().suno.credits).toMatchObject(expected);
   } finally { await app.close(); storage.close(); }
+});
+
+it("maintains private cycles across disconnect, same-account sign-in and account changes without backpublishing", async () => {
+  const storage = ledger(), store = memoryStore();
+  let time = now, active = key, used = 2400;
+  const request = vi.fn<typeof fetch>(async url => {
+    if (String(url).endsWith("/register/")) return Response.json({ client_id: "synthetic" });
+    if (String(url).endsWith("/token/")) return Response.json({ access_token: "synthetic", refresh_token: "synthetic" });
+    return Response.json({ ...account, monthly_usage: used,
+      monthly_reset_at: time < new Date(renewal) ? renewal : "2027-02-03T16:30:00Z" });
+  });
+  const connect = () => new SunoAccount(store, new ServiceEventHub(), () => time, storage, request,
+    undefined, async () => active);
+  let accountSync = connect();
+  const signIn = async () => {
+    const { state } = await accountSync.start(true);
+    await accountSync.finish("example", state);
+  };
+  await signIn();
+  const proof = accountSync.binding;
+  accountSync.setSharing(false);
+  time = new Date("2027-01-03T16:29:00Z");
+  used = 2499;
+  await accountSync.sync();
+  expect(accountSync.binding).toBeNull();
+  expect(accountSync.sharedHistory).toBeUndefined();
+  expect(accountSync.snapshot.cycles?.[0]?.used).toBe(2499);
+  await accountSync.disconnect();
+  expect(accountSync.snapshot.cycles).toBeUndefined();
+  accountSync = connect();
+  time = new Date("2027-01-03T16:31:00Z");
+  used = 20;
+  await signIn();
+  expect(accountSync.binding?.binding).toBe(proof?.binding);
+  expect(accountSync.snapshot.cycles).toMatchObject([
+    {used:20, readings:1, refill:true}, {used:2499, readings:2, refill:false},
+  ]);
+  expect(accountSync.sharedHistory?.map(row => row.remaining)).toEqual([100,2480]);
+  expect(JSON.stringify(accountSync.sharedHistory)).not.toMatch(/monthlyUsed|shared|accountKey|plan/);
+  active = "b".repeat(64);
+  await signIn();
+  expect(accountSync.binding?.binding).not.toBe(proof?.binding);
+  expect(accountSync.snapshot.cycles).toHaveLength(1);
+  expect(accountSync.sharedHistory).toHaveLength(1);
+  expect(storage.querySunoHistory(key)).toHaveLength(3);
+  expect(JSON.stringify(accountSync.snapshot)).not.toContain(active);
+  await accountSync.close();
+});
+
+it("rejects unexpected identity changes on silent refresh and preserves the last verified account", async () => {
+  const store = memoryStore(), storage = ledger();
+  store.save({ accountKey: key, credits: sunoCredits(account, now), share: true });
+  await store.authorize({ clientId: "example-client", refresh: "example" });
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ access_token: "synthetic" }));
+  const sync = new SunoAccount(store, new ServiceEventHub(), () => now, storage, request, undefined, async () => "b".repeat(64));
+  expect((await sync.sync()).status).toBe("failed");
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(sync.shared).toEqual(expected);
+  expect(storage.querySunoHistory("b".repeat(64))).toEqual([]);
+  await sync.close();
+});
+
+it("refreshes in the background without an open app, retries a failed read and stops on shutdown", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
+  vi.setSystemTime(now);
+  const store = memoryStore(), storage = ledger();
+  store.save({ accountKey: key, credits: sunoCredits(account, now), share: false });
+  await store.authorize({ clientId: "example-client", refresh: "example" });
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ access_token: "example", expires_in: 3600 }))
+    .mockResolvedValueOnce(new Response(null,{status:503}))
+    .mockResolvedValueOnce(Response.json(account))
+    .mockResolvedValueOnce(Response.json({ ...account, monthly_usage: 2000 }));
+  const app = buildApp({ storage, sunoStore: store, sunoRequest: request, sunoIdentity: identity,
+    sunoSyncIntervalMs: 300000 });
+  try {
+    await app.ready();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(request).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(270000);
+    expect(request).toHaveBeenCalledTimes(4);
+    expect(storage.querySunoHistory(key).at(-1)?.monthlyUsed).toBe(2000);
+    expect(storage.querySunoHistory(key,true)).toEqual([]);
+    await app.close();
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(request).toHaveBeenCalledTimes(4);
+  } finally { vi.useRealTimers(); await app.close(); }
+});
+
+it("does not treat a cache read error as an instruction to withdraw published readings", async () => {
+  const store = memoryStore();
+  store.read = () => { throw new Error("unreadable"); };
+  const app = buildApp({ storage: ledger(), sunoStore: store, primaryPublisher: true, publish: async () => {} });
+  try {
+    expect((await app.inject("/api/snapshot")).json().suno.status).toBe("failed");
+    const projection = (await app.inject("/api/website")).json();
+    expect(projection.sunoUnavailable).toBe(true);
+    expect(projection).not.toHaveProperty("sunoCredits");
+  } finally { await app.close(); }
 });

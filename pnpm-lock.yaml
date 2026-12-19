@@ -34,6 +34,9 @@ importers:
       fastify:
         specifier: ^5.5.0
         version: 5.12.1
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
       zod:
         specifier: ^4.1.11
         version: 4.5.4
@@ -1135,6 +1138,9 @@ packages:
 
   is-potential-custom-element-name@1.0.1:
     resolution: {integrity: sha512-bCYeRA2rVibKZd+s2625gGnGF/t7DSqDs4dP7CrLA1m7jKWz6pps0LpYLJN8Q64HtmPKJ1hrN3nzPNKFEKOUiQ==}
+
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
   joycon@3.1.1:
     resolution: {integrity: sha512-34wB/Y7MW7bzjKRjUKTa46I2Z7eV62Rkhva+KkopW7Qvv/OSWBqvkSY7vusOPrNuZcUG3tApvdVgNB8POj3SPw==}
@@ -2440,6 +2446,8 @@ snapshots:
 
   is-potential-custom-element-name@1.0.1:
     optional: true
+
+  jose@6.3.1: {}
 
   joycon@3.1.1: {}
 

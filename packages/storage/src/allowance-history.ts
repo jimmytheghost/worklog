@@ -12,7 +12,7 @@ interface AllowanceObservation {
   windows: AllowanceWindow[];
 }
 
-function utcInstant(value: string | null): string | undefined {
+export function utcInstant(value: string | null): string | undefined {
   if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value)) return;
   const instant = Date.parse(value);
   if (!Number.isFinite(instant)) return;

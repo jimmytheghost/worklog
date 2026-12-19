@@ -211,8 +211,35 @@ struct DashboardSnapshot: Codable, Equatable {
             }
         }
 
+        struct Cycle: Codable, Equatable {
+            let firstObservedAt: String
+            let lastObservedAt: String
+            let allowance: Int
+            let used: Int?
+            let readings: Int
+            let refill: Bool
+
+            // Earlier checks can lack a reported usage count. Do not infer it from the balance.
+            var usageLabel: String {
+                guard let used, used >= 0 else { return "Usage unavailable" }
+                return "\(used.formatted()) of \(allowance.formatted()) used"
+            }
+        }
+
         let status: String
         let credits: Credits?
+        var cycles: [Cycle]? = nil
+
+        func recentCycles(through checked: Date) -> [(cycle: Cycle, lastCheck: Date)] {
+            guard status != "disconnected" else { return [] }
+            return (cycles ?? []).prefix(3).compactMap { cycle in
+                guard cycle.allowance > 0, cycle.readings > 0,
+                      let first = DashboardSnapshot.timestamp(cycle.firstObservedAt),
+                      let last = DashboardSnapshot.timestamp(cycle.lastObservedAt),
+                      first <= last, last <= checked else { return nil }
+                return (cycle, last)
+            }
+        }
 
         func reading(at now: Date) -> Reading? {
             guard status != "disconnected", let credits,

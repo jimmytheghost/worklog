@@ -3,9 +3,10 @@ import { setupOrigin, type SunoAccount } from "./suno.js";
 
 function page(account: SunoAccount, publisher: boolean, error = false) {
   const connected = account.enabled;
-  const share = publisher ? `<label><input type="checkbox" name="share" value="yes" ${account.shared ? "checked" : ""}>
+  const share = publisher ? `<label><input type="checkbox" name="share" value="yes" ${account.sharing ? "checked" : ""}>
     Share my balance and monthly credit history on the public Worklog website. Each reading shows song credits left,
-    monthly allowance, reset date (estimated when needed) and check time.</label>` : "";
+    monthly allowance, reset date (estimated when needed) and check time. Only matching accounts combine readings.
+    Turning off sharing keeps my history on this computer. Re-enabling sharing restores previously shared readings.</label>` : "";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Suno · Worklog</title><style>

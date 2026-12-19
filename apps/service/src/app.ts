@@ -32,6 +32,8 @@ type BuildAppOptions = {
   publish?: () => Promise<void>;
   sunoStore?: SunoStore;
   sunoRequest?: typeof fetch;
+  sunoIdentity?: typeof import("./suno-identity.js").sunoIdentity;
+  sunoSyncIntervalMs?: number;
   primaryPublisher?: boolean;
   fixtureMode?: boolean;
   githubSyncOnStart?: boolean;
@@ -55,9 +57,9 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const eventHub = options.eventHub ?? new ServiceEventHub();
   const now = options.now ?? (() => new Date());
   const fixtureMode = options.fixtureMode ?? options.storage === undefined;
-  const suno = options.sunoStore && !fixtureMode
-    ? new SunoAccount(options.sunoStore, eventHub, now, options.sunoRequest, options.timeZone) : undefined;
-  if (suno) registerSuno(app, suno, Boolean(options.publish && options.primaryPublisher));
+  const suno = options.sunoStore && options.storage && !fixtureMode
+    ? new SunoAccount(options.sunoStore, eventHub, now, options.storage, options.sunoRequest, options.timeZone, options.sunoIdentity) : undefined;
+  if (suno) registerSuno(app, suno, Boolean(options.publish));
   const githubCoordinator =
     options.storage !== undefined && options.githubCollector !== undefined
       ? new GitHubSyncCoordinator(options.storage, options.githubCollector, eventHub, now)
@@ -150,13 +152,22 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     return accountBinding(options.storage?.getCodexAccountUsage());
   });
 
+  app.get("/api/website/suno-binding", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+    return options.publish && suno ? suno.binding : null;
+  });
+
   app.get("/api/website", async (_request, reply) => {
     reply.header("cache-control", "no-store");
     if (fixtureMode || options.storage === undefined) {
       return reply.code(503).send({ error: "Website activity is unavailable" });
     }
     const activity = buildPublicActivity(options.storage, options.timeZone ?? "America/Denver", now());
-    if (!suno || !options.primaryPublisher) return activity;
+    if (!suno || !options.publish) return activity;
+    if (suno.publicationUnavailable) return { ...activity, sunoUnavailable: true };
+    // A secondary can withdraw its own readings, but can never supply
+    // unverified observations to the shared account.
+    if (!options.primaryPublisher && !suno.binding) return { ...activity, sunoCredits: null };
     return { ...activity, sunoCredits: suno.shared ?? null, sunoHistory: suno.sharedHistory };
   });
 
@@ -295,7 +306,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   });
 
   const runInBackground = (
-    name: "GitHub" | "Codex",
+    name: "GitHub" | "Codex" | "Suno",
     sync: () => Promise<{ status: string; error?: { code: string } }>,
   ) => {
     void sync()
@@ -325,7 +336,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   }
 
   const scheduleRefresh = (
-    name: "GitHub" | "Codex",
+    name: "GitHub" | "Codex" | "Suno",
     sync: () => Promise<{ status: string; error?: { code: string } }>,
     syncOnStart: boolean,
     intervalMs: number | undefined,
@@ -338,7 +349,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   };
 
   app.addHook("onReady", () => {
-    suno?.refreshIfIdle();
+    if (suno) scheduleRefresh("Suno", () => suno.sync(), true, options.sunoSyncIntervalMs);
     if (githubCoordinator !== undefined) {
       scheduleRefresh(
         "GitHub",
@@ -365,8 +376,9 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     }
   });
 
-  app.addHook("onClose", () => {
+  app.addHook("onClose", async () => {
     for (const timer of scheduledRefreshes.splice(0)) clearInterval(timer);
+    await suno?.close();
   });
 
   app.addHook("preClose", () => {

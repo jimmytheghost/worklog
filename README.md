@@ -38,7 +38,11 @@ The meter shows song credits left in your Suno subscription month, independent o
 
 The reset countdown uses calendar days in Worklog’s reporting timezone. When Suno provides no monthly reset for an annual plan, Worklog uses the day of the annual renewal. For example, a July 11 renewal gives an **estimated reset** on the 11th of each month. The countdown says **today** throughout the 11th. The balance changes only when Suno reports new usage.
 
-On the primary website publisher, select the sharing checkbox during sign-in or under **Manage** and choose **Save sharing**. The public counter and chart show the balance, monthly allowance and reset when known, and the time of each check. Turning off sharing or reconnecting clears the shared history on the next successful publication. Other account details stay on the computer. Existing installations need an updated service and native app. Website installations also need the updated [publisher and frontend](WEBSITE-HANDOFF.md).
+The service checks on startup, every five minutes by default while running, on return after idle and on manual refresh. A failed check keeps the last verified balance. The local SQLite ledger retains readings by account, including when website sharing is off. Reconnecting the same account restores its history. Mac **Account details** shows up to three recent cycles with usage at the last check.
+
+On each enrolled computer that should contribute, select the sharing checkbox during sign-in or under **Manage** and choose **Save sharing**. The primary publisher controls which account appears on the website. Only verified matches can contribute. The newest balance wins and identical timestamps count once. Turning off sharing on the primary hides all public Suno readings after publication. Turning it off on a secondary withdraws that computer’s contribution. Re-enabling sharing restores previously shared readings and leaves private checks local.
+
+On the website, expand **AI usage → Suno → Monthly usage** for the credits used from the monthly allocation and credits left at each cycle’s last shared check in range. An offline computer can miss the end of a cycle. The [data contract](docs/data-contract.md#suno-song-credits) explains gaps and resets. Existing installations need the current service, ledger migrations and [publisher](WEBSITE-HANDOFF.md).
 
 ## Build it yourself
 

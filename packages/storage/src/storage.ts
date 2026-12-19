@@ -1,3 +1,4 @@
+import { readSuno, writeSuno, rekeySunoHistory } from "./suno-history.js";
 import { readAllowance, recordAllowance } from "./allowance-history.js";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -44,6 +45,7 @@ import type {
   SourceCoverageResult,
   SourceInput,
   SyncCursorInput,
+  SunoReading,
 } from "./types.js";
 
 const defaultMigrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url));
@@ -886,6 +888,18 @@ export class Storage {
         .onConflictDoUpdate({ target: codexAccountState.sourceId, set: row }).run();
       recordAllowance(this.sqlite, sourceId, snapshot, previous?.id === sourceId ? previous.at : undefined);
     })();
+  }
+
+  recordSuno(accountKey: string, readings: readonly SunoReading[]): void {
+    writeSuno(this.sqlite, accountKey, readings);
+  }
+
+  querySunoHistory(accountKey: string, sharedOnly = false): SunoReading[] {
+    return readSuno(this.sqlite, accountKey, sharedOnly);
+  }
+
+  rekeySuno(from: string, to: string): void {
+    rekeySunoHistory(this.sqlite, from, to);
   }
 
   queryAllowanceHistory() {

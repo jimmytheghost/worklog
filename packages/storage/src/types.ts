@@ -138,3 +138,14 @@ export interface CodexObservedTokenResult {
   sessionsKnown: number;
   sessionsUnknown: number;
 }
+
+export interface SunoReading {
+  scope: "monthly" | "balance";
+  remaining: number;
+  observedAt: string;
+  allowance?: number | undefined;
+  monthlyUsed?: number | undefined;
+  resetsAt?: string | undefined;
+  estimatedResetDate?: string | undefined;
+  shared: boolean;
+}

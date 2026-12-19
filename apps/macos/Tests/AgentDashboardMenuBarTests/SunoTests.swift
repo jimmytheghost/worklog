@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import SwiftUI
 @testable import AgentDashboardMenuBar
 
 @Suite("Suno song credits")
@@ -64,6 +65,7 @@ struct SunoTests {
         """)
         let checked = try #require(ISO8601DateFormatter().date(from: "2026-12-18T12:00:00Z"))
         #expect(suno.credits?.details.isEmpty == true)
+        #expect(suno.recentCycles(through: checked).isEmpty)
         #expect(suno.reading(at: checked.addingTimeInterval(35 * 60 - 1))?.fraction == 0)
         #expect(suno.reading(at: checked.addingTimeInterval(35 * 60))?.label == "Last reported · 0 of 100 monthly credits")
         let failed = DashboardSnapshot.Suno(status: "failed", credits: suno.credits)
@@ -86,6 +88,34 @@ struct SunoTests {
         #expect(balance.estimatedResetDate == nil)
         #expect(suno.credits?.details.map(\.label) == ["Daily left"])
         #expect(suno.reading(at: checked.addingTimeInterval(-1)) == nil)
+    }
+
+    @Test @MainActor
+    func recentCyclesShowOnlyObservedUsageAndFitAccountDetails() throws {
+        let suno = try account("""
+        {"status":"failed","credits":{"scope":"monthly","remaining":200,"allowance":200,"observedAt":"2027-01-11T14:00:00Z"},
+         "cycles":[
+           {"firstObservedAt":"2027-01-11T13:00:00Z","lastObservedAt":"2027-01-11T14:00:00.000Z",
+            "allowance":200,"remaining":200,"used":0,"readings":2,"refill":true},
+           {"firstObservedAt":"2026-12-11T12:00:00Z","lastObservedAt":"2027-01-09T07:00:00Z",
+            "allowance":200,"remaining":0,"used":205,"readings":12,"refill":true},
+           {"firstObservedAt":"2026-11-15T01:00:00Z","lastObservedAt":"2026-11-15T01:00:00Z",
+            "allowance":200,"remaining":75,"used":null,"readings":1,"refill":false}
+         ]}
+        """)
+        let checked = try #require(ISO8601DateFormatter().date(from: "2027-01-11T14:00:00Z"))
+        let rows = suno.recentCycles(through: checked)
+        #expect(rows.map { $0.cycle.usageLabel } == ["0 of 200 used", "205 of 200 used", "Usage unavailable"])
+        #expect(rows.first?.lastCheck == checked)
+        #expect(rows.map { $0.cycle.refill } == [true, true, false])
+        #expect(suno.reading(at: checked)?.fraction == nil)
+        #expect(suno.recentCycles(through: checked.addingTimeInterval(-1)).count == 2)
+        let zone = try #require(TimeZone(identifier: "America/Denver"))
+        let style = Date.FormatStyle(timeZone: zone).year().month(.abbreviated).day().hour().minute()
+        let view = SunoCycleHistory(cycles: rows, style: style).frame(width: 280)
+        let image = try #require(ImageRenderer(content: view).nsImage)
+        #expect(image.size.width == 280)
+        #expect(image.size.height > 0 && image.size.height < 130)
     }
 
     @Test func missingIsNotZero() throws {

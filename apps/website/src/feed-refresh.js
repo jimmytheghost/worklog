@@ -49,6 +49,7 @@ function signature(data, devices, available, now) {
   const age = value => now - timestamp(value) >= 35 * minute;
   const day = new Intl.DateTimeFormat("sv-SE", { timeZone: data.timeZone }).format(now);
   return JSON.stringify([day, available, data.generatedAt, data.accountTokens?.observedAt, data.usageRemaining?.observedAt, data.sunoCredits?.observedAt,
+    data.sunoHistory?.length, data.sunoHistory?.at?.(-1)?.observedAt,
     age(data.accountTokens?.observedAt), ...Object.values(data.coverage).map(age),
     ...devices.map(([id, d]) => [id, d.generatedAt, d.syncedAt, age(d.syncedAt), age(d.git?.commitsAt), age(d.git?.pushesAt)])]);
 }

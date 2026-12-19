@@ -11,7 +11,7 @@ import re
 import shlex
 import subprocess
 import threading
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 
@@ -129,7 +129,7 @@ def count(value):
 
 
 def suno_credits(source, generated):
-    """Only the primary machine shares a single signed-in Suno balance."""
+    """Project one signed-in balance without billing or other account details."""
     if not isinstance(source, dict):
         return None
     scope = source.get("scope")
@@ -175,6 +175,94 @@ def public_suno(snapshot, generated):
     if history:
         result["sunoHistory"] = [history[t] for t in sorted(history)]
     return result
+
+
+def suno_proof(proof, credits):
+    """Bind the separate loopback proof to the exact reading being sent."""
+    if not isinstance(proof, dict) or not credits:
+        return None
+    digest = proof.get("binding")
+    if (isinstance(digest, str) and re.fullmatch("[0-9a-f]{64}", digest)
+            and instant(proof.get("observedAt")) == instant(credits["observedAt"])):
+        return {"binding": digest, "observedAt": credits["observedAt"]}
+
+
+def local_suno_proof(credits, device):
+    """A refresh can finish between reads. Retry the whole export on a race."""
+    error = "Suno account proof unavailable or changed; keeping the published data"
+    if not credits:
+        raise SystemExit(error)
+    try:
+        proof = suno_proof(read_local("/api/website/suno-binding", timeout=5), credits)
+    except HTTPError as exc:
+        if exc.code == 404 and not device:
+            return None  # Legacy primary with no pairing interface.
+        raise SystemExit(error) from exc
+    except (URLError, TimeoutError, ValueError, OSError) as exc:
+        raise SystemExit(error) from exc
+    if not proof:
+        raise SystemExit(error)
+    return proof
+
+
+def merge_suno(reports):
+    """Observations are account snapshots, never additive usage deltas."""
+    latest = None
+    history = {}
+    # Stable tie break for simultaneous readings. The primary uses the empty key.
+    for device in sorted(reports):
+        report = reports[device]
+        clean = public_suno(report, instant(report["generatedAt"]))
+        current = clean.get("sunoCredits")
+        if not current:
+            continue
+        if not latest or instant(current["observedAt"]) > instant(latest["observedAt"]):
+            latest = current
+        for row in clean.get("sunoHistory", [current]):
+            if row["scope"] == "monthly":
+                history.setdefault(instant(row["observedAt"]), row)
+    result = {"sunoCredits": latest}
+    if history:
+        result["sunoHistory"] = [history[t] for t in sorted(history)]
+    return result
+
+
+def update_suno(state, device, snapshot, proof):
+    """Only a primary publication can establish or change Suno pairing.
+
+    Retain each opted-in machine's public projection privately so its samples
+    can be withdrawn independently and subsequent transfers can reuse blocks.
+    """
+    import hmac
+    generated = snapshot["generatedAt"]
+    offered = public_suno(snapshot, instant(generated))
+    credits = offered.get("sunoCredits")
+    proof = suno_proof(proof, credits)
+    if device and snapshot.get("sunoCredits") is not None and not proof:
+        return state, None
+    matched = proof and hmac.compare_digest(state.get("binding", ""), proof["binding"])
+    reports = dict(state.get("reports", {}))
+    if device:
+        if not reports or "sunoCredits" not in snapshot:
+            return state, None  # No paired primary, or a legacy secondary.
+        if not matched:
+            if device not in reports:
+                return state, None
+            # Explicit withdrawal or a different account must undo this
+            # device's contribution, including a newer current balance.
+            del reports[device]
+            return {**state, "reports": reports}, merge_suno(reports)
+    elif not proof:
+        # Legacy primary-only reports remain supported, without any pairing.
+        return {}, offered if credits else {}
+    elif not matched:
+        reports.clear()
+    prior = reports.get(device)
+    if not prior or instant(credits["observedAt"]) >= instant(prior["sunoCredits"]["observedAt"]):
+        reports[device] = {**offered, "generatedAt": generated}
+    elif not device:
+        reports[device] = {**prior, "generatedAt": generated}
+    return {"binding": proof["binding"], "reports": reports}, merge_suno(reports)
 
 
 def account_tokens(source):
@@ -471,8 +559,10 @@ def install_remote():
     primary_path = directory / "activity.json"
     lock_path = directory / ".codex-devices.lock"
     binding_path = Path.home() / ".worklog-account-binding"
+    suno_path = Path.home() / ".worklog-suno-binding"
     if (not (directory / "index.html").is_file() or primary_path.is_symlink() or lock_path.is_symlink()
-            or binding_path.is_symlink() or directory.resolve() in binding_path.resolve().parents):
+            or any(p.is_symlink() or directory.resolve() in p.resolve().parents
+                   for p in (binding_path, suno_path))):
         raise SystemExit("Unsafe Worklog destination")
 
     # Existing Windows writers use this lock too. Keep the advertised hashes valid through installation.
@@ -485,7 +575,16 @@ def install_remote():
             raise SystemExit("Invalid existing device feed")
         entries = dict(feed.get("devices", {}))
         old = entries.get(device, {}) if device else previous
+        suno_state = json.loads(suno_path.read_bytes()) if suno_path.exists() else {}
+        reports = suno_state.get("reports", {})
+        # Legacy primary writes invalidate any previous opt-in. A secondary
+        # must never recreate credits cleared by another publisher.
+        if reports and (not previous.get("sunoCredits") or
+                        reports[""]["generatedAt"] != previous.get("generatedAt")):
+            suno_state, reports = {}, {}
         blocks = available_blocks(old)
+        if device in reports:
+            blocks.update(available_blocks(reports[device]))
         print(json.dumps(list(blocks)), flush=True)
         packet = json.load(sys.stdin)
         snapshot = unpack(packet["snapshot"], blocks)
@@ -508,11 +607,22 @@ def install_remote():
         binding = packet.get("binding")
         if "accountTokens" in snapshot:
             snapshot["accountTokens"] = account_tokens(snapshot["accountTokens"])
-        suno = {} if device else public_suno(snapshot, generated)
+        # Keep the last verified balance while the upgraded primary verifies
+        # its legacy grant. Other collectors can still publish independently.
+        if snapshot.pop("sunoUnavailable", False) is True and not device:
+            next_suno = suno_state
+            if reports:
+                next_suno = {**suno_state, "reports": {
+                    **reports, "": {**reports[""], "generatedAt": snapshot["generatedAt"]},
+                }}
+                suno = merge_suno(next_suno["reports"])
+            else:
+                suno = public_suno(previous, instant(previous.get("generatedAt")))
+        else:
+            next_suno, suno = update_suno(suno_state, device, snapshot, packet.get("sunoProof"))
+        snapshot.pop("sunoProof", None)
         snapshot.pop("sunoHistory", None)
         snapshot.pop("sunoCredits", None)
-        if suno.get("sunoCredits"):
-            snapshot.update(suno)
         new_time = account_time(snapshot)
         if new_time and new_time > generated:
             raise SystemExit("Account observation is newer than the publication")
@@ -541,9 +651,17 @@ def install_remote():
                 primary["usageRemaining"] = previous.get("usageRemaining")
             if not matched and binding_path.exists():
                 binding_path.unlink()
+        if suno is not None:
+            primary = {**primary, **suno}
+            if "sunoHistory" not in suno:
+                primary.pop("sunoHistory", None)
         devices = {"schemaVersion": 1, "timeZone": zone, "devices": {
             name: scrub_device(entry, primary) for name, entry in entries.items()
         }}
+        if not next_suno and suno_path.exists():
+            suno_path.unlink()
+        elif next_suno != suno_state:
+            atomic_write(suno_path, compact(next_suno), 0o600)
         install_devices(directory, devices, guard, bool(entries) and devices != feed)
         if primary and primary != previous:
             atomic_write(primary_path, compact(primary))
@@ -554,7 +672,7 @@ def install_remote():
 def remote_source():
     # Keep one deployable file. Share the sanitizers with the POSIX installer.
     functions = (github_digest, records, valid_date, project_days, instant, count, timestamp,
-                 account_tokens, suno_credits, public_suno, primary_history,
+                 account_tokens, suno_credits, public_suno, suno_proof, merge_suno, update_suno, primary_history,
                  token_value, daily_rows, monthly_rows, public_projects, rolling_windows, scrub_device,
                  compact, map_blocks, available_blocks, unpack, atomic_write, device_paths, install_devices,
                  account_time, install_remote)
@@ -562,7 +680,7 @@ def remote_source():
             + "\n".join(inspect.getsource(func) for func in functions) + "\ninstall_remote()\n")
 
 
-def exchange(command, snapshot, binding):
+def exchange(command, snapshot, binding, suno=None):
     # A single SSH connection exchanges only block hashes, changed blocks and fresh metadata.
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as child:
@@ -573,7 +691,7 @@ def exchange(command, snapshot, binding):
             if not offer:
                 raise SystemExit("Worklog host could not verify the installed feeds")
             known = set(json.loads(offer))
-            payload = compact({"snapshot": pack(snapshot, known), "binding": binding})
+            payload = compact({"snapshot": pack(snapshot, known), "binding": binding, "sunoProof": suno})
             child.communicate(input=payload, timeout=45)
             if child.returncode:
                 raise SystemExit("Worklog host did not confirm installation")
@@ -583,10 +701,10 @@ def exchange(command, snapshot, binding):
                 child.kill()
 
 
-def publish(args, snapshot, binding):
+def publish(args, snapshot, binding, suno=None):
     remote = shlex.join(["python3", "-c", remote_source(), args.directory, args.device or "", args.guard or ""])
     exchange(["ssh", "-C", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
-              "-o", "ConnectTimeout=10", args.host, remote], snapshot, binding)
+              "-o", "ConnectTimeout=10", args.host, remote], snapshot, binding, suno)
 
 
 def main():
@@ -615,6 +733,17 @@ def main():
     official = account_tokens(source.get("accountTokens"))
     if not official and not any(source["coverage"].get(key) for key in ("agentsAt", "commitsAt", "pushesAt")):
         raise SystemExit("No successful source sync to publish")
+    suno_packet = None
+    if source.get("sunoUnavailable") is True and not args.device:
+        snapshot["sunoUnavailable"] = True
+    elif "sunoCredits" in source:
+        suno = public_suno(source, instant(source["generatedAt"])) if args.device else snapshot
+        if source["sunoCredits"] is not None:
+            suno_packet = local_suno_proof(suno.get("sunoCredits"), args.device)
+        if args.device:
+            # A null balance is an explicit withdrawal. A proof lookup
+            # failure above never changes the installed reports.
+            snapshot.update(suno)
     binding = None
     if official:
         try:
@@ -635,7 +764,7 @@ def main():
         if args.device:
             # Offered privately over SSH only. The device projection never stores account data.
             snapshot["accountTokens"] = official
-    publish(args, snapshot, binding)
+    publish(args, snapshot, binding, suno=suno_packet)
 
 
 if __name__ == "__main__":
