@@ -11,6 +11,12 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Dashboard GitHub link published December 19, 2026
+
+Release `worklog-60bab9418a84` from `e97f6b0` added a [GitHub link](https://github.com/jimmytheghost/worklog) beside the theme picker in `index.html` and updated `styles.css`. The link uses the GitHub mark alone when space is tight. It remains available without JavaScript. The private recovery tag `worklog--20261219T233118Z-d96fc896` restores the previous header.
+
+All 43 public checks passed and the origin comparison was clean. Chromium and WebKit checks covered 26 widths from 320 to 1440 pixels, keyboard navigation, the longest theme label and the stale data indicator.
+
 ## Dashboard home link published December 19, 2026
 
 Release `worklog-99b9e031f68d` from `1c4c364` changed only the header link text in `index.html` to JimmyWeber.com. The homepage URL stayed the same. All 43 public checks passed. Chromium and WebKit verified the live header at 14 widths from 320 to 1440 pixels. The private recovery tag `worklog--20261219T232135Z-64d3d3d0` restores the previous label and keeps the new social preview.
