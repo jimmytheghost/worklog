@@ -83,7 +83,7 @@ Each optional `months[].projectDays[]` row contains `localDate`, `name`, `agents
 
 Consecutive identical allowance observations can extend `through_at` on a retained sample. Preserve both endpoints and separate changes, resets, account switches and gaps of 35 minutes or more. The primary feed can include `usageHistory[]` with `observedAt` and `windows[]` containing only `durationMinutes`, `remainingPercent` and `resetsAt`. Restrict the projection to the latest account since the last different account reading. Exclude account identifiers and secondary device allowance history. Validate resets at observation time. Break charts at gaps and resets. The live gauge applies its own freshness check. Never infer a missed percentage from local token use.
 
-Mark a refill at the first higher observation after the prior window’s reset. Also mark an early return to 100% when the provider’s new window starts between the two readings, using its duration and new reset time. Keep the usage line broken. A changed deadline or missing reading alone cannot establish a refill.
+Mark a refill at the first higher observation after the prior window’s reset. For an early refill, require a rise to 100% and a later reset deadline. Subtract the window duration from the new deadline to find the inferred start. Accept a start between readings or, if the old balance persisted, a start less than 35 minutes before the full reading. Reject future starts. Mark the first full reading and start the new cycle there. Keep the usage line broken. A changed deadline or missing reading alone cannot establish a refill.
 
 ### Suno song credits
 

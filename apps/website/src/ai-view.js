@@ -3,6 +3,7 @@ import { isSunoRefill, sunoCycles } from "./suno-cycles.js?v=1";
 import { renderSunoRemaining, sunoRemaining, sunoResetLabel as resetLabel } from "./suno-remaining.js?v=2";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 
+const freshnessMs = 35 * 60_000;
 const labels = { tokens: "Tokens", agents: "Agents", subagents: "Subagents" };
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const format = value => value == null ? "Unavailable" : number.format(value);
@@ -54,13 +55,14 @@ export function allowanceSeries(history, bounds, timeZone) {
       const previous = rows.at(-1);
       const reset = Date.parse(resetsAt);
       const connected = previous != null && previous.time === lastTime && previous.reset === reset
-        && time - previous.time < 35 * 60_000;
-      // An early refill can start a full new window before the old deadline.
-      // A corrected deadline alone is not evidence of replenishment.
+        && time - previous.time < freshnessMs;
+      // The provider can keep reporting the old balance after a new window
+      // starts. Allow that delay only while the inferred start is fresh.
       const windowStart = reset - durationMinutes * 60_000;
-      const boost = previous != null && remainingPercent > previous.remainingPercent &&
-        (time >= previous.reset || (remainingPercent === 100 && reset > previous.reset &&
-          windowStart > previous.time && windowStart <= time));
+      const earlyRefill = previous != null && remainingPercent === 100 && reset > previous.reset
+        && windowStart <= time && (windowStart > previous.time || time - windowStart < freshnessMs);
+      const boost = previous != null && remainingPercent > previous.remainingPercent
+        && (time >= previous.reset || earlyRefill);
       rows.push({ time, reset, remainingPercent, connected, boost });
       series.set(durationMinutes, rows);
     }
@@ -87,7 +89,7 @@ export function sunoSeries(history, credits, bounds, timeZone, now = Date.now())
       continue;
     }
     const { remaining, allowance, resetsAt, estimatedResetDate } = reading;
-    const connected = previous != null && time - previous.time < 35 * 60_000
+    const connected = previous != null && time - previous.time < freshnessMs
       && previous.reading.allowance === allowance && previous.reading.remaining >= remaining
       && previous.reading.resetsAt === resetsAt && previous.reading.estimatedResetDate === estimatedResetDate;
     const boost = isSunoRefill(previous?.reading, reading, calendar);
@@ -100,7 +102,7 @@ export function sunoSeries(history, credits, bounds, timeZone, now = Date.now())
 export function sunoLabels(point, timeZone, now = Date.now()) {
   const { resetsAt, estimatedResetDate } = point.reading;
   const expired = resetsAt != null && Date.parse(resetsAt) <= now;
-  const stale = now - point.time >= 35 * 60_000;
+  const stale = now - point.time >= freshnessMs;
   const caption = !point.latest || expired ? "at reading" : stale ? "stale reading" : "remaining";
   const label = resetLabel({ resetsAt, estimatedResetDate, expired }, timeZone, now);
   const reset = point.latest ? label : label?.split(" · ")[0];
@@ -109,7 +111,7 @@ export function sunoLabels(point, timeZone, now = Date.now()) {
 
 export function allowanceLabels(point, latest, timeZone, now = Date.now()) {
   const reset = now >= point.reset;
-  const current = latest && !reset && now >= point.time && now - point.time < 35 * 60_000;
+  const current = latest && !reset && now >= point.time && now - point.time < freshnessMs;
   const label = resetLabel({ resetsAt: point.reset, expired: reset }, timeZone, now);
   return { caption: current ? "remaining" : "at reading", reset: current ? label : label.split(" · ")[0] };
 }

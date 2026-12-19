@@ -183,6 +183,33 @@ test("an early full refill starts a new OpenAI window between readings", () => {
   assert.deepEqual(allowanceCycleRows(points, zone).map(row => row.used), [0, 21]);
 });
 
+test("a delayed weekly refill marks the first full reading once, even at the chart edge", () => {
+  const first = { ...weekly, remainingPercent: 100, resetsAt: "2026-12-08T07:10:00Z" };
+  const prior = { ...first, remainingPercent: 86 };
+  const next = { ...first, resetsAt: "2026-12-08T19:50:00Z" };
+  const history = [
+    sample("07:05", { ...weekly, remainingPercent: 79 }), sample("07:10", first),
+    sample("19:54", prior), sample("19:59", prior), sample("20:04", next),
+  ];
+  const points = allowanceSeries(history, range, zone).get(10080);
+  assert.deepEqual(points.map(p => p.boost), [false, true, false, false, true]);
+  assert.equal(points.at(-1).connected, false);
+  const repeated = allowanceSeries([...history, sample("20:09", next)], range, zone).get(10080);
+  assert.equal(repeated.at(-1).boost, false);
+  assert.deepEqual(allowanceCycleRows(repeated, zone).map(row => [row.used, row.readings]), [[0, 2], [14, 3], [21, 1]]);
+});
+
+test("a delayed weekly refill requires a fresh window and a rise to full", () => {
+  const prior = sample("07:30", { ...weekly, remainingPercent: 86 });
+  const boost = (time, remainingPercent) => allowanceSeries([
+    prior, sample(time, { ...weekly, remainingPercent, resetsAt: "2026-12-08T07:00:00Z" }),
+  ], range, zone).get(10080).at(-1).boost;
+  assert.equal(boost("07:34", 86), false);
+  assert.equal(boost("07:34", 99), false);
+  assert.equal(boost("07:34", 100), true);
+  assert.equal(boost("07:35", 100), false);
+});
+
 test("OpenAI usage shows the last percentage per observed window without adding gaps or deadline corrections", () => {
   const points = allowanceSeries([
     sample("07:00", hourly),
