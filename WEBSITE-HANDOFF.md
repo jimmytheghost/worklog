@@ -11,6 +11,12 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Private project display name published December 20, 2026
+
+Release `worklog-691459614e63` from `19e452d` added one approved name to [the display list](apps/website/src/project-names.js) and updated the three references that load it. The service and feed format are unchanged. The private recovery tag `worklog--20261220T211344Z-3be9f3e0` restores the prior display list and references.
+
+All 43 public checks passed. The origin matched the build. Chromium checks at 390 and 1280 pixels verified search, the private filter, the project selector and expanded events on the [live dashboard](https://www.jimmyweber.com/worklog/#history-title). Private events retained generic descriptions without repository links.
+
 ## Dashboard GitHub link published December 19, 2026
 
 Release `worklog-60bab9418a84` from `e97f6b0` added a [GitHub link](https://github.com/jimmytheghost/worklog) beside the theme picker in `index.html` and updated `styles.css`. The link uses the GitHub mark alone when space is tight. It remains available without JavaScript. The private recovery tag `worklog--20261219T233118Z-d96fc896` restores the previous header.
