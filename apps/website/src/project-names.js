@@ -37,4 +37,5 @@ export default Object.freeze({
   "9cf00b3e3538": "Local Penpot",
   "a5736e6e7530": "Novelization Agent",
   "281154309ee0": "BIP Hint Generation (SeedPhrase Utility)",
+  "296d69f00617": "Suno Assistant",
 });

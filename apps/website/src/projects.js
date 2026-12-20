@@ -1,4 +1,4 @@
-import names from "./project-names.js?v=2";
+import names from "./project-names.js?v=3";
 import { addProjectAI, projectStats } from "./ai-view.js?v=12";
 import { unassigned } from "./scope.js?v=3";
 import { gitDescription } from "./work-history.js?v=6";
