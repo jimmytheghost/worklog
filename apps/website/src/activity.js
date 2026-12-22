@@ -13,7 +13,7 @@ import { createOverview } from "./overview.js?v=4";
 import { previousRange, activeDays } from "./comparison.js?v=1";
 import { dashboardScope, deviceName, unassigned } from "./scope.js?v=3";
 import { createWorkHistory } from "./work-history.js?v=6";
-import { createProjects, projectLabel } from "./projects.js?v=12";
+import { createProjects, projectLabel } from "./projects.js?v=13";
 
 import { createMetricExplorer } from "./metric-explorer.js?v=13";
 

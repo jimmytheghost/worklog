@@ -12,7 +12,7 @@ export default Object.freeze({
   "a0b040339e06": "Agentic Toolkit",
   "33f67d58c3d9": "PrettyPeoplePictures.com Rebuild",
   "153385ddeb4d": "Slashfilm Gilligan Island Investigation",
-  "6db227ea5d17": "[Secret Project 01]",
+  "6db227ea5d17": "Workstand Companion",
   "afafc54163cc": "Hollywood Stocker",
   "042909d4c4c8": "Screenplay Agent",
   "24ba640cf953": "Body Index",
