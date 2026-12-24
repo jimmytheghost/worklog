@@ -1,0 +1,24 @@
+name: Windows tray previews
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - run: dotnet run --project apps/windows/Worklog.Tests --configfile apps/windows/NuGet.Config
+      - run: dotnet build apps/windows/Worklog.App --configfile apps/windows/NuGet.Config
+      - run: dotnet run --project apps/windows/Worklog.Preview --configfile apps/windows/NuGet.Config
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-tray-previews
+          path: tray-previews/*.png
+          if-no-files-found: error
+          retention-days: 3

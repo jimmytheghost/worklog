@@ -1,23 +1,49 @@
 <Window x:Class="Worklog.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  Title="Worklog" Width="360" SizeToContent="Height" MaxHeight="760" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
-  AllowsTransparency="True" Background="Transparent" FontFamily="Segoe UI" FontSize="12" Foreground="{DynamicResource Text}">
-  <Border Background="{DynamicResource Surface}" BorderBrush="#626262" BorderThickness="1" CornerRadius="10">
+  Title="Worklog" Width="396" SizeToContent="Height" MaxHeight="760" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+  AllowsTransparency="True" Background="Transparent" FontFamily="Segoe UI" FontSize="12" Foreground="{DynamicResource Text}" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Width" Value="32"/><Setter Property="Height" Value="30"/>
+      <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="8,0,0,0"/>
+      <Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+  </Window.Resources>
+  <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14">
     <DockPanel>
-      <StackPanel DockPanel.Dock="Top">
-        <Grid Margin="14,12"><Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition/><ColumnDefinition Width="28"/></Grid.ColumnDefinitions>
-          <Border Background="#193B36" CornerRadius="8" Width="30" Height="30" HorizontalAlignment="Left"><Path Data="M 1,12 L 7,12 L 10,3 L 15,22 L 19,8 L 22,12 L 27,12" Stroke="{DynamicResource Mint}" StrokeThickness="2" Width="27" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-          <StackPanel Grid.Column="1"><TextBlock Text="Worklog" FontWeight="SemiBold" FontSize="14"/><TextBlock x:Name="Status" Text="Opening your ledger…" Foreground="{DynamicResource Muted}" FontSize="10"/></StackPanel>
-          <Button Grid.Column="2" Content="⚙" Background="Transparent" Padding="0" FontSize="17" ToolTip="Settings" AutomationProperties.Name="Settings" Click="Settings_Click"/>
-        </Grid>
-        <Border Height="1" Background="#363636"/>
+      <StackPanel DockPanel.Dock="Top" Margin="13,12,13,8">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button x:Name="ViewButton" Style="{StaticResource IconButton}" Click="View_Click"/>
+            <Button x:Name="ThemeButton" Style="{StaticResource IconButton}" Width="46" Click="Theme_Click">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse Width="11" Height="11" Fill="{DynamicResource Mint}"/>
+                <Path Data="M 0,0 L 4,4 L 8,0" StrokeThickness="1.5" Stroke="{DynamicResource Muted}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource IconButton}" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" FontSize="16" ToolTip="Settings" AutomationProperties.Name="Settings" Click="Settings_Click"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <Path Data="M2,11 v3 M6,6 v13 M10,1 v23 M14,8 v9 M18,4 v17 M22,8 v9 M26,10 v5" Stroke="{DynamicResource Mint}" StrokeThickness="2.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="2,0,9,0"/>
+            <TextBlock Text="Worklog" FontWeight="Bold" FontSize="23"/>
+          </StackPanel>
+        </DockPanel>
+        <DockPanel Margin="2,7,2,0">
+          <TextBlock Text="This PC" FontFamily="Consolas" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+          <Button Padding="1,2" HorizontalAlignment="Right" ToolTip="Source health and reporting timezone" Click="Health_Click">
+            <TextBlock x:Name="Status" MaxWidth="287" FontFamily="Consolas" TextAlignment="Right" Foreground="{DynamicResource Muted}" FontSize="11"/>
+          </Button>
+        </DockPanel>
       </StackPanel>
-      <Grid DockPanel.Dock="Bottom" Margin="12"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="28"/></Grid.ColumnDefinitions>
-        <Button x:Name="RefreshButton" Content="↻  Refresh" Click="Refresh_Click" FontSize="11"/>
-        <Button Grid.Column="1" Content="View on Website ↗" Background="Transparent" Foreground="{DynamicResource Mint}" Click="Website_Click" FontSize="11"/>
-        <Button Grid.Column="2" Content="⏻" Background="Transparent" ToolTip="Quit Worklog" AutomationProperties.Name="Quit Worklog" Click="Quit_Click"/>
-      </Grid>
-      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="630">
-        <StackPanel Margin="14,12" x:Name="ContentPanel"/>
+      <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}" Padding="9,8">
+        <Grid>
+          <Button HorizontalAlignment="Left" x:Name="RefreshButton" Content="↻  Refresh" Foreground="{DynamicResource Muted}" Click="Refresh_Click"/>
+          <Button HorizontalAlignment="Center" Content="View on Website ↗" Foreground="{DynamicResource Mint}" FontWeight="SemiBold" Click="Website_Click"/>
+          <Button HorizontalAlignment="Right" Content="Quit" Foreground="{DynamicResource Muted}" Click="Quit_Click"/>
+        </Grid>
+      </Border>
+      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="620">
+        <StackPanel Margin="11,2,11,6" x:Name="ContentPanel"/>
       </ScrollViewer>
     </DockPanel>
   </Border>

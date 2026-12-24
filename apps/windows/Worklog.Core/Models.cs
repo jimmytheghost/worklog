@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Worklog.Core;
 
@@ -22,13 +23,17 @@ public sealed record Snapshot(int SchemaVersion, string GeneratedAt, string Time
 }
 public sealed record Metric([property: System.Text.Json.Serialization.JsonPropertyName("metric")] string Name, double? Value, string? Freshness, string? Completeness);
 public sealed record Source(string SourceSystem, string Status, string Freshness, string? Completeness, string? LastSucceededAt);
-public sealed record DayActivity(string Date, double? Commits, double? Pushes, double? Agents = null, double? Subagents = null)
+public sealed record DayActivity(string Date, double? Commits, double? Pushes, double? Agents = null, double? Subagents = null,
+    double? Tokens = null, double? Projects = null, string[]? PartialMetrics = null)
 {
     public double? HeatmapValue(string mode) => mode switch
     {
         "Commit" => Commits,
         "Push" => Pushes,
         "Both" => Commits + Pushes,
+        "Agents" => Agents,
+        "Subagents" => Subagents,
+        "Tokens" => Tokens,
         "All" => ObservedTotal(),
         _ => null
     };
@@ -38,26 +43,28 @@ public sealed record DayActivity(string Date, double? Commits, double? Pushes, d
         return observed.Length == 0 ? null : observed.Sum();
     }
     [System.Text.Json.Serialization.JsonIgnore]
-    public string Description => $"{Date} · {Count(Commits)} commits · {Count(Pushes)} pushes · {Count(Agents)} agents · {Count(Subagents)} subagents";
+    public string Description => $"{Date} · {Count(Commits)} commits · {Count(Pushes)} pushes · {Count(Agents)} agents · {Count(Subagents)} subagents · {Count(Tokens)} tokens" +
+        (PartialMetrics is { Length: > 0 } ? " · Partial " + string.Join(", ", PartialMetrics) : "");
     private static string Count(double? value) => value?.ToString("0", CultureInfo.InvariantCulture) ?? "unavailable";
 }
-public sealed record Summary(int SchemaVersion, string Period, string Timezone, Totals Metrics, Activity[] RecentActivity)
+public sealed record Summary(int SchemaVersion, string Period, string Timezone, Totals Metrics, Activity[] RecentActivity, string? GeneratedAt = null)
 {
     public static Summary Parse(string json, string period)
     {
         var value = JsonSerializer.Deserialize<Summary>(json, Snapshot.Json) ?? throw new JsonException("Empty summary");
-        if (value.SchemaVersion != 1 || value.Period != period || value.Metrics is null || value.RecentActivity is null)
+        if (value.SchemaVersion != 1 || value.Period != period || string.IsNullOrWhiteSpace(value.Timezone) || value.Metrics is null || value.RecentActivity is null)
             throw new JsonException("Unexpected summary");
         return value;
     }
 }
-public sealed record Totals(double? Tokens, double Commits, double Pushes, double ActiveDays, double Projects, double? Agents = null, double? Subagents = null);
-public sealed record Activity(string EventId, string EventType, string OccurredAt, string Summary);
+public sealed record Totals(double? Tokens, [property: JsonRequired] double Commits, [property: JsonRequired] double Pushes,
+    [property: JsonRequired] double ActiveDays, [property: JsonRequired] double Projects, double? Agents = null, double? Subagents = null, string? TokensKnowledge = null);
+public sealed record Activity([property: JsonIgnore] string? EventId, string EventType, string OccurredAt, string Summary, string? ProjectName = null);
 public sealed record Account(string ObservedAt, string? PlanType, Limit[] RateLimits, double? BankedResetCount, Credits? Credits, TokenUsage? TokenUsage);
 public sealed record Limit(string LimitId, string? LimitName, UsageWindow? Primary, UsageWindow? Secondary);
 public sealed record Credits(bool HasCredits, bool Unlimited, string? Balance);
 public sealed record TokenUsage(double? LifetimeTokens, double? PeakDailyTokens, double? CurrentStreakDays, double? LongestStreakDays, double? LongestRunningTurnSeconds);
-public sealed record UsageWindow(double UsedPercent, double? WindowDurationMinutes, string? ResetsAt)
+public sealed record UsageWindow([property: JsonRequired] double UsedPercent, double? WindowDurationMinutes, string? ResetsAt)
 {
     public double Remaining => Math.Clamp(100 - UsedPercent, 0, 100);
     public string Title => WindowDurationMinutes switch { 300 => "5-hour", 10080 => "Weekly", null => "Usage", var n => $"{n / 60:0.#}-hour" };

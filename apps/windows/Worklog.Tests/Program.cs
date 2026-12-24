@@ -97,3 +97,25 @@ Check(!dailyCache.Contains("displayedHeatmapDays") && !dailyCache.Contains("desc
 try { Snapshot.Parse(raw.Replace("\"schemaVersion\":1", "\"schemaVersion\":2")); throw new Exception("Accepted unknown schema"); } catch (JsonException) { }
 try { Summary.Parse("""{"schemaVersion":1,"period":"week","timezone":"America/Denver","metrics":{"tokens":null,"commits":0,"pushes":0,"activeDays":0,"projects":0},"recentActivity":[]}""", "day"); throw new Exception("Mixed ranges"); } catch (JsonException) { }
 Console.WriteLine("Windows model checks passed (missing/zero, cache privacy, ranges, freshness, account windows, Suno credits).");
+
+var prefs = new TrayPreferences("invalid", "unknown", false, true).Validated();
+Check(prefs == new TrayPreferences(ShowSuno: false), "Unknown preferences use Lime and 30 days");
+Check(TrayPalette.All.Length == 6 && TrayPalette.All.Select(p => p.Accent).Distinct().Count() == 6, "Six theme previews");
+Check(new TrayPreferences("Coral", "week", false, false).Validated() is { Theme:"Coral", Period:"week", ShowRecent:false }, "Keep known preferences");
+var range = Summary.Parse("""
+    {"schemaVersion":1,"generatedAt":"2026-12-23T11:55:00Z","period":"week","timezone":"UTC",
+     "metrics":{"tokens":42,"tokensKnowledge":"partial","commits":2,"pushes":1,"activeDays":1,"projects":1},
+     "recentActivity":[{"eventId":"private","projectName":"Demo","summary":"Test","eventType":"git.commit.discovered","occurredAt":"2026-12-23T11:54:00Z","prompt":"private"}]}
+    ""","week");
+var serialized = JsonSerializer.Serialize(range, Snapshot.Json);
+Check(!serialized.Contains("private"), "Summary cache omits raw IDs and unknown fields");
+var ranges = new RangeCache();
+ranges.Save(Summary.Parse(serialized,"week"));
+Check(ranges.Read("week","UTC") is { Metrics.TokensKnowledge:"partial", RecentActivity:[{ ProjectName:"Demo" }] }, "Round trip saved totals and projects");
+Check(ranges.Read("day","UTC") == null && ranges.Read("week","America/Denver") == null, "Never reuse an unrelated period or timezone");
+ranges.Save(range with { GeneratedAt = null, Period = "day" });
+Check(ranges.Read("day","UTC") == null, "No saved range of unknown age");
+try { JsonSerializer.Deserialize<UsageWindow>("{}", Snapshot.Json); throw new Exception("Missing usage reported as 100%"); } catch (JsonException) { }
+ActivityTests.Run();
+UsageTests.Run();
+Console.WriteLine("Dashboard activity, usage, preferences and range cache checks passed.");
