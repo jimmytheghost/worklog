@@ -11,6 +11,9 @@ import type { ServiceEventHub } from "./events.js";
 
 export const GITHUB_SOURCE_ID = "github:primary";
 const EXPECTED_SYNC_INTERVAL_MS = 15 * 60 * 1_000;
+// GitHub filters by committer time, which can precede the push. Activity can
+// also appear late. Replay recent observations using the same idempotency keys.
+const REPLAY_MS = 48 * 60 * 60 * 1_000;
 const STREAMS = ["repositories", "commits", "pushes"] as const;
 // Rewalk history once to recover commits omitted by the old username filter.
 const CURSOR_ADAPTER = "github-gh-api:account-id-v2";
@@ -95,7 +98,7 @@ export class GitHubSyncCoordinator {
     try {
       const cursor = this.storage.getSyncCursor(GITHUB_SOURCE_ID, cursorAdapter);
       const since = cursor !== null && typeof cursor === "object" && "since" in cursor && typeof cursor.since === "string"
-        ? cursor.since
+        ? new Date(Date.parse(cursor.since) - REPLAY_MS).toISOString()
         : undefined;
       result = await this.collector.collect(since === undefined ? {} : { since });
     } catch (error) {

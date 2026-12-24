@@ -12,7 +12,7 @@ export type SummaryPeriod = (typeof PERIODS)[number];
 
 type PeriodStorage = Pick<
   Storage,
-  "getCoverage" | "listGitActivityEvents" | "listProjects" | "queryDailyObservedTokens" | "queryDailyGitActivity" | "queryDailyCodexAgentActivity"
+  "getCoverage" | "listGitActivityEvents" | "listProjects" | "queryDailyObservedTokens" | "queryDailyCodexAgentActivity"
 >;
 
 function shiftLocalDate(localDate: string, days: number): string {
@@ -51,11 +51,7 @@ export function buildPeriodSummary(
   const projectNames = new Map(storage.listProjects().map((project) => [project.id, project.name]));
   const tokenUsage = sumTokenDays(storage.queryDailyObservedTokens({ ...range, timeZone: options.timeZone }));
   const { agents, subagents } = buildAgentActivity(storage, range, options.timeZone, options.now);
-  const activityDays = storage.queryDailyGitActivity({
-    startLocalDate: bounds.startLocalDate,
-    endLocalDateExclusive: bounds.endLocalDateExclusive,
-    timeZone: options.timeZone,
-  });
+  const activeDays = new Set(events.map((event) => localDateForInstant(event.occurredAt, options.timeZone)));
 
   return {
     schemaVersion: 1,
@@ -70,7 +66,7 @@ export function buildPeriodSummary(
       subagents,
       commits: events.filter((event) => event.eventType === "git.commit.discovered").length,
       pushes: events.filter((event) => event.eventType === "github.push.observed").length,
-      activeDays: activityDays.filter((day) => day.commits > 0 || day.pushes > 0).length,
+      activeDays: activeDays.size,
       projects: new Set(events.flatMap((event) => event.repositoryId ?? [])).size,
     },
     recentActivity: events.slice(0, 5).map((event) => {

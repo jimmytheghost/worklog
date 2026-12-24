@@ -46,6 +46,8 @@ All counts use raw event or entity counts unless the metric explicitly says othe
 - **Active projects and active days:** distinct repositories and local dates, respectively, with at least one recorded Git commit or push in the interval. The native summary derives these metrics from Git events.
 - **Git heatmap value:** daily commits or pushes in the configured timezone. The native Both mode sums the two values for cell intensity and retains separate exact counts.
 
+Incremental GitHub reads overlap the previous successful sync start by 48 hours to catch recently pushed commits with earlier committer timestamps and delayed Activity records. Older late arrivals can still be missed. Replays use the same event identities. Reconcile legacy push observations with Repository Activity before applying the date range so a shared operation near midnight lands on one day.
+
 Push totals use observations from GitHub. Historical reconstruction from commit dates, reflogs, or branch state remains outside the contract.
 
 ### Codex activity

@@ -487,24 +487,37 @@ export class Storage {
     }
     if (query.repositoryIds !== undefined && query.repositoryIds.length === 0) return [];
 
-    const predicates = [
-      inArray(normalizedEvents.eventType, ["git.commit.discovered", "github.push.observed"]),
+    const commitPredicates = [
+      eq(normalizedEvents.eventType, "git.commit.discovered"),
       gte(normalizedEvents.occurredAt, query.start),
       lt(normalizedEvents.occurredAt, query.end),
     ];
+    const pushPredicates = [eq(normalizedEvents.eventType, "github.push.observed")];
     if (query.repositoryIds !== undefined) {
-      predicates.push(inArray(normalizedEvents.repositoryId, [...query.repositoryIds]));
+      const repositoryPredicate = inArray(normalizedEvents.repositoryId, [...query.repositoryIds]);
+      commitPredicates.push(repositoryPredicate);
+      pushPredicates.push(repositoryPredicate);
     }
 
-    const events = this.db
+    const commitEvents = this.db
       .select()
       .from(normalizedEvents)
-      .where(and(...predicates))
+      .where(and(...commitPredicates))
       .all()
       .map(storedEventToNormalizedEvent);
+    // Reconcile all stored push observations before the requested interval is applied. Endpoint
+    // timestamps can straddle a local-day boundary, and Repository Activity is canonical.
+    const pushEvents = this.db
+      .select()
+      .from(normalizedEvents)
+      .where(and(...pushPredicates))
+      .all()
+      .map(storedEventToNormalizedEvent);
+
     return [
-      ...deduplicateCommits(events),
-      ...deduplicatePushes(events),
+      ...deduplicateCommits(commitEvents),
+      ...deduplicatePushes(pushEvents).filter((event) =>
+        event.occurredAt >= query.start && event.occurredAt < query.end),
     ].sort((left, right) =>
       right.occurredAt.localeCompare(left.occurredAt) || right.eventId.localeCompare(left.eventId),
     );
@@ -981,42 +994,16 @@ export class Storage {
       throw new RangeError("endLocalDateExclusive must be after startLocalDate");
     }
 
-    const commitPredicates = [
-      eq(normalizedEvents.eventType, "git.commit.discovered"),
-      gte(normalizedEvents.occurredAt, start),
-      lt(normalizedEvents.occurredAt, end),
-    ];
-    const pushPredicates = [eq(normalizedEvents.eventType, "github.push.observed")];
-    if (query.repositoryIds !== undefined) {
-      if (query.repositoryIds.length === 0) return [];
-      const repositoryPredicate = inArray(normalizedEvents.repositoryId, [...query.repositoryIds]);
-      commitPredicates.push(repositoryPredicate);
-      pushPredicates.push(repositoryPredicate);
-    }
-
-    const commitEvents = this.db
-      .select()
-      .from(normalizedEvents)
-      .where(and(...commitPredicates))
-      .all()
-      .map(storedEventToNormalizedEvent);
-    // Reconcile all stored push observations before the requested interval is applied. Endpoint
-    // timestamps can straddle a local-day boundary, and Repository Activity is canonical.
-    const pushEvents = this.db
-      .select()
-      .from(normalizedEvents)
-      .where(and(...pushPredicates))
-      .all()
-      .map(storedEventToNormalizedEvent);
-
+    if (query.repositoryIds?.length === 0) return [];
+    const events = this.listGitActivityEvents({ start, end, repositoryIds: query.repositoryIds });
     const commits = new Map(
-      aggregateEventsByLocalDay(deduplicateCommits(commitEvents), {
+      aggregateEventsByLocalDay(events, {
         timeZone,
         eventTypes: ["git.commit.discovered"],
       }).map(({ localDate, count }) => [localDate, count]),
     );
     const pushes = new Map(
-      aggregateEventsByLocalDay(deduplicatePushes(pushEvents), {
+      aggregateEventsByLocalDay(events, {
         timeZone,
         eventTypes: ["github.push.observed"],
       }).map(({ localDate, count }) => [localDate, count]),

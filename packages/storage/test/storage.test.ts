@@ -428,6 +428,13 @@ describe("Storage", () => {
 
     storage.insertEvents([legacyWithTransition, activity]);
 
+    expect(storage.listGitActivityEvents({
+      start: "2026-08-30T06:00:00.000Z", end: "2026-08-31T06:00:00.000Z",
+    })).toEqual([]);
+    expect(storage.listGitActivityEvents({
+      start: "2026-08-31T06:00:00.000Z", end: "2026-09-01T06:00:00.000Z",
+    }).map((row) => row.eventId)).toEqual([activity.eventId]);
+
     expect(
       storage.queryDailyGitActivity({
         startLocalDate: "2026-08-30",

@@ -9,6 +9,7 @@ import { GITHUB_SOURCE_ID, GitHubSyncCoordinator } from "../src/github-sync.js";
 
 const observedAt = "2026-08-31T12:00:00.000Z";
 const now = () => new Date(observedAt);
+const overlapStart = "2026-08-29T12:00:00.000Z";
 const apps: ReturnType<typeof buildApp>[] = [];
 const stores: Storage[] = [];
 
@@ -198,7 +199,7 @@ describe("GitHub service integration", () => {
 
     expect((await coordinator.sync()).status).toBe("succeeded");
     expect((await coordinator.sync()).status).toBe("succeeded");
-    expect(inputs).toEqual([{}, { since: observedAt }]);
+    expect(inputs).toEqual([{}, { since: overlapStart }]);
     expect(store.countEvents()).toBe(3);
   });
 
@@ -218,8 +219,28 @@ describe("GitHub service integration", () => {
     collector.identityKey = "updated-identities-fingerprint";
     await coordinator.sync();
     await coordinator.sync();
-    expect(inputs).toEqual([{}, { since: observedAt }, {}, { since: observedAt }]);
+    expect(inputs).toEqual([{}, { since: overlapStart }, {}, { since: overlapStart }]);
     expect(store.countEvents()).toBe(3);
+  });
+
+  it("picks up delayed GitHub records with older timestamps once across incremental refreshes", async () => {
+    const store = storage();
+    let visible = false;
+    const coordinator = new GitHubSyncCoordinator(store, {
+      collect: async ({ since } = {}) => result({
+        events: result().events.filter((event) =>
+          event.eventType === "repository.discovered" || (visible && (!since || event.occurredAt >= since))),
+      }),
+    }, new ServiceEventHub(), now);
+
+    // The commit existed locally before the first refresh, but reached GitHub later.
+    expect((await coordinator.sync()).insertedEvents).toBe(1);
+    visible = true;
+    expect((await coordinator.sync()).insertedEvents).toBe(2);
+    expect((await coordinator.sync()).insertedEvents).toBe(0);
+    expect(store.queryDailyGitActivity({
+      startLocalDate: "2026-08-30", endLocalDateExclusive: "2026-08-31",
+    })).toEqual([{ localDate: "2026-08-30", commits: 1, pushes: 1 }]);
   });
 
   it("starts listening while startup synchronization is still pending and publishes its terminal state", async () => {
