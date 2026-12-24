@@ -22,10 +22,11 @@ While I’m working, I can open Worklog to check my Codex allowance, see when it
   <img src="docs/images/portfolio/suno-mobile-v3.png" alt="Mobile website showing Suno credit history and the expanded Monthly usage table" width="267">
 </p>
 
-*The Mac app uses sample data in this screenshot. The mobile Suno view and the other website screenshots show my public dashboard on December 19, 2026.*
+*The Mac screenshot shows the earlier layout with sample data. The mobile Suno view and the other website screenshots show my public dashboard on December 19, 2026.*
 
-- Pick **Day**, **Week**, **Month**, **Year** or **All** for totals and recent work. Week and Month cover the last 7 and 30 calendar days, including today.
-- The native heat map always covers 90 days. **All** combines the available commits, pushes, agents and subagents. **Both** combines just commits and pushes. Select a day for the four separate counts. Both apps have Commit and Push filters. The Mac also has Agents and Subagents filters.
+- The [Mac app](apps/macos/README.md) opens on **Overview**. Click a metric to see its trend, the grid icon to open the heat map, or the pulse icon to return. The colored dot opens the same six themes as the website.
+- Pick **Today**, **7 days**, **30 days**, **Year** or **All** for totals and recent work. On Windows the first three are Day, Week and Month. Both rolling ranges include today.
+- The native heat map always covers 90 days. **All** combines the available commits, pushes, agents and subagents. **Both** combines just commits and pushes. Select a day for the four separate counts. Both apps have Commit and Push filters. The Mac also has Agents, Subagents and observed Tokens filters.
 - Both apps keep the last successful snapshot available if the service goes offline. The local API has the full monthly Git history at `GET /api/history?month=YYYY-MM`.
 
 ## Website

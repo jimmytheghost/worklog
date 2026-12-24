@@ -10,6 +10,7 @@ enum ActivityPeriod: String, CaseIterable, Codable, Identifiable {
 struct PeriodSummary: Codable, Equatable {
     struct Metrics: Codable, Equatable {
         let tokens: Double?
+        var tokensKnowledge: String? = nil
         let agents: Double?
         let subagents: Double?
         let commits: Double
@@ -23,10 +24,11 @@ struct PeriodSummary: Codable, Equatable {
     let timezone: String
     let metrics: Metrics
     let recentActivity: [DashboardSnapshot.Activity]
+    var generatedAt: String? = nil
 }
 
 struct DashboardSnapshot: Codable, Equatable {
-    private static func timestamp(_ string: String) -> Date? {
+    static func timestamp(_ string: String) -> Date? {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = formatter.date(from: string) { return date }
@@ -173,7 +175,7 @@ struct DashboardSnapshot: Codable, Equatable {
             let reset: Date?
             let estimatedResetDate: String?
 
-            func resetLabel(at now: Date, timeZone: TimeZone, locale: Locale = .current) -> String {
+            func resetLabel(at now: Date, timeZone: TimeZone, locale: Locale = .current, compact: Bool = false) -> String {
                 guard monthly else { return "Monthly split unavailable" }
                 var calendar = Calendar(identifier: .gregorian)
                 calendar.timeZone = timeZone
@@ -201,6 +203,7 @@ struct DashboardSnapshot: Codable, Equatable {
                 guard let days = calendar.dateComponents(
                     [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)
                 ).day else { return label }
+                if compact && reset == nil { return days < 0 ? "Est. passed" : "Est. \(date.formatted(style))" }
                 let countdown = switch days {
                 case ..<0: "date passed · refresh"
                 case 0: "today"
@@ -277,6 +280,7 @@ struct DashboardSnapshot: Codable, Equatable {
         let value: Double?
         let unit: String
         let freshness: String
+        var completeness: String? = nil
     }
 
     struct Project: Codable, Equatable {
@@ -290,6 +294,7 @@ struct DashboardSnapshot: Codable, Equatable {
         let eventType: String
         let occurredAt: String
         let summary: String
+        var projectName: String? = nil
 
         var id: String { eventId }
         var isMeaningful: Bool {
@@ -312,6 +317,9 @@ struct DashboardSnapshot: Codable, Equatable {
         let subagents: Double?
 
         var id: String { date }
+        var tokens: Double? = nil
+        var projects: Double? = nil
+        var partialMetrics: [String]? = nil
     }
 
     let schemaVersion: Int

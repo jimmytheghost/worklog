@@ -104,7 +104,9 @@ export function buildStorageSnapshot(
     ? activity.filter((day) => day.commits > 0 || day.pushes > 0).length
     : null;
   const codexSessions = storage.listRecentCodexSessions(12);
-  const codexTokenAggregate = sumTokenDays(storage.queryDailyObservedTokens({ ...range, timeZone: options.timeZone }));
+  const tokenDays = storage.queryDailyObservedTokens({ ...range, timeZone: options.timeZone });
+  const codexTokenAggregate = sumTokenDays(tokenDays);
+  const tokensByDate = new Map(tokenDays.map((day) => [day.localDate, day]));
   const agentActivity = buildAgentActivity(storage, range, options.timeZone, now);
   const gitDays = new Map(activity.slice(-DAYS_IN_HEATMAP).map((day) => [day.localDate, day]));
   const agentDays = new Map(agentActivity.days.map((day) => [day.localDate, day]));
@@ -114,20 +116,45 @@ export function buildStorageSnapshot(
   const lastAgentDay = agentActivity.coverage?.coverageEnd === undefined
     ? undefined
     : localDateForInstant(agentActivity.coverage.coverageEnd, options.timeZone);
-  const hasHeatmapData = hasGitHubData || agentActivity.coverage !== undefined || agentDays.size > 0;
   const heatmapStart = addLocalDays(endLocalDateExclusive, -DAYS_IN_HEATMAP);
+  const hasHeatmapData = hasGitHubData || agentActivity.coverage !== undefined || agentDays.size > 0
+    || tokenDays.some((day) => day.localDate >= heatmapStart);
+  const gitEvents = storage.listGitActivityEvents({ start: range.start, end: range.end });
+  // Count distinct repositories before the recent-project preview is truncated.
+  const dailyProjects = new Map<string, Set<string>>();
+  const heatmapInstant = utcRangeForLocalDate(heatmapStart, options.timeZone).start;
+  for (const event of gitEvents) {
+    if (event.occurredAt < heatmapInstant) break;
+    if (!event.repositoryId) continue;
+    const date = localDateForInstant(event.occurredAt, options.timeZone);
+    const ids = dailyProjects.get(date) ?? new Set<string>();
+    ids.add(event.repositoryId);
+    dailyProjects.set(date, ids);
+  }
   const heatmapDays = Array.from({ length: hasHeatmapData ? DAYS_IN_HEATMAP : 0 }, (_, index) => {
     const date = addLocalDays(heatmapStart, index);
     const git = gitDays.get(date);
     const agents = agentDays.get(date);
+    const usage = tokensByDate.get(date);
+    const partialMetrics: string[] = [];
+    if (usage?.tokensKnowledge === "partial") partialMetrics.push("tokens");
+    if (commitCoverage && commitCoverage.completeness !== "complete") partialMetrics.push("commits");
+    if (pushCoverage && pushCoverage.completeness !== "complete") partialMetrics.push("pushes");
+    if (hasGitHubData && (commitCoverage?.completeness !== "complete" || pushCoverage?.completeness !== "complete"))
+      partialMetrics.push("projects");
     const hasAgentCoverage = firstAgentDay !== undefined && lastAgentDay !== undefined
       && date >= firstAgentDay && date <= lastAgentDay;
+    if ((agents || hasAgentCoverage) && agentActivity.coverage?.completeness !== "complete")
+      partialMetrics.push("agents", "subagents");
     return {
       date,
       commits: commitCoverage === undefined ? null : git?.commits ?? 0,
       pushes: pushCoverage === undefined ? null : git?.pushes ?? 0,
       agents: agents?.agents ?? (hasAgentCoverage ? 0 : null),
       subagents: agents?.subagents ?? (hasAgentCoverage ? 0 : null),
+      tokens: usage?.tokens ?? null,
+      projects: hasGitHubData ? dailyProjects.get(date)?.size ?? 0 : null,
+      partialMetrics,
     };
   });
 
@@ -175,7 +202,6 @@ export function buildStorageSnapshot(
     freshness: codexCoverage?.freshness ?? "never",
   });
 
-  const gitEvents = storage.listGitActivityEvents({ start: range.start, end: range.end });
   const recentEvents = gitEvents.slice(0, 100);
   const projects = storage.listProjects();
   const projectNames = new Map(projects.map((project) => [project.id, project.name]));

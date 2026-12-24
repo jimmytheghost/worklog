@@ -297,6 +297,11 @@ describe("Codex service integration", () => {
     await sync();
     await sync();
     expect(await summary()).toMatchObject({ agents: 1, tokens: 75, tokensKnowledge: "partial" });
+    const snapshot = (await app.inject({ method: "GET", url: "/api/snapshot" })).json();
+    expect(snapshot.heatmapDays.at(-1)).toMatchObject({
+      tokens: 75, projects: null, partialMetrics: ["tokens", "agents", "subagents"],
+    });
+    expect(snapshot.heatmapDays.at(-2).tokens).toBeNull();
     const website = (await app.inject({ method: "GET", url: "/api/website" })).json();
     expect(website.months[0].projectDays).toContainEqual({
       name: "example/project", localDate: "2026-08-31", agents: 1, subagents: 0, tokens: 75, tokensKnowledge: "partial",
@@ -332,12 +337,14 @@ describe("Codex service integration", () => {
     const snapshot = await get("/api/snapshot");
     expect(snapshot.activityDays).toEqual([]);
     expect(snapshot.heatmapDays).toHaveLength(90);
+    const empty = { commits: null, pushes: null, projects: null, tokens: null };
+    const partialMetrics = ["agents", "subagents"];
     expect(snapshot.heatmapDays.slice(-5)).toEqual([
-      { date: "2026-08-27", commits: null, pushes: null, agents: null, subagents: null },
-      { date: "2026-08-28", commits: null, pushes: null, agents: 0, subagents: 1 },
-      { date: "2026-08-29", commits: null, pushes: null, agents: 0, subagents: 0 },
-      { date: "2026-08-30", commits: null, pushes: null, agents: 1, subagents: 0 },
-      { date: "2026-08-31", commits: null, pushes: null, agents: 1, subagents: 1 },
+      { ...empty, date: "2026-08-27", agents: null, subagents: null, partialMetrics: [] },
+      { ...empty, date: "2026-08-28", agents: 0, subagents: 1, partialMetrics },
+      { ...empty, date: "2026-08-29", agents: 0, subagents: 0, partialMetrics },
+      { ...empty, date: "2026-08-30", agents: 1, subagents: 0, partialMetrics },
+      { ...empty, date: "2026-08-31", agents: 1, subagents: 1, tokens: 190, partialMetrics: ["tokens", ...partialMetrics] },
     ]);
     expect((await get("/api/history?month=2026-07")).summary.agents).toBeNull();
     const website = await get("/api/website");

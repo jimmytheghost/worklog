@@ -8,16 +8,34 @@ struct AgentDashboardMenuBarApp: App {
         MenuBarExtra {
             DashboardMenuView(store: store)
         } label: {
-            Label("Worklog", systemImage: menuBarSymbol)
+            if let menuBarSymbol {
+                Label("Worklog", systemImage: menuBarSymbol)
+            } else {
+                Image(nsImage: Self.waveform).accessibilityLabel("Worklog")
+            }
         }
         .menuBarExtraStyle(.window)
     }
 
-    private var menuBarSymbol: String {
+    private static let waveform: NSImage = {
+        let image = NSImage(size: NSSize(width: 22, height: 20), flipped: false) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.addPath(WaveformMark().path(in: rect).cgPath)
+            context.setStrokeColor(NSColor.black.cgColor)
+            context.setLineCap(.round)
+            context.setLineWidth(1.9)
+            context.strokePath()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
+    private var menuBarSymbol: String? {
         switch store.state {
         case .refreshing, .startingService: return "arrow.triangle.2.circlepath"
         case .error: return "exclamationmark.circle"
-        default: return "waveform.path.ecg"
+        default: return nil
         }
     }
 }

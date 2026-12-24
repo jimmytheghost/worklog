@@ -44,7 +44,8 @@ export function buildPeriodSummary(
   storage: PeriodStorage,
   options: { period: SummaryPeriod; timeZone: string; now?: Date },
 ) {
-  const bounds = boundsForPeriod(options.period, options.timeZone, options.now);
+  const now = options.now ?? new Date();
+  const bounds = boundsForPeriod(options.period, options.timeZone, now);
   const range = { start: bounds.start, end: bounds.end };
   const events = storage.listGitActivityEvents(range);
   const projectNames = new Map(storage.listProjects().map((project) => [project.id, project.name]));
@@ -58,6 +59,7 @@ export function buildPeriodSummary(
 
   return {
     schemaVersion: 1,
+    generatedAt: now.toISOString(),
     period: options.period,
     timezone: options.timeZone,
     range,
@@ -72,24 +74,24 @@ export function buildPeriodSummary(
       projects: new Set(events.flatMap((event) => event.repositoryId ?? [])).size,
     },
     recentActivity: events.slice(0, 5).map((event) => {
+      const projectName = event.repositoryId === undefined ? undefined : projectNames.get(event.repositoryId);
       if (event.eventType === "git.commit.discovered") {
         const payload = event.payload as EventPayloads["git.commit.discovered"];
         return {
           eventId: event.eventId,
           eventType: event.eventType,
           occurredAt: event.occurredAt,
+          projectName,
           summary: payload.subject ?? `Commit ${payload.sha.slice(0, 7)}`,
         };
       }
       const payload = event.payload as EventPayloads["github.push.observed"];
-      const projectName = event.repositoryId === undefined
-        ? "unknown project"
-        : (projectNames.get(event.repositoryId) ?? "unknown project");
       return {
         eventId: event.eventId,
         eventType: event.eventType,
         occurredAt: event.occurredAt,
-        summary: `Push observed on ${projectName}/${payload.ref.replace(/^refs\/heads\//, "")}`,
+        projectName,
+        summary: `Push observed on ${projectName ?? "unknown project"}/${payload.ref.replace(/^refs\/heads\//, "")}`,
       };
     }),
   };

@@ -58,7 +58,7 @@ The Mac release checkout at `/tmp/worklog-today-release-source` is temporary and
 - Both native apps offer **View on Website** at the bottom, opening [the public dashboard](https://jimmyweber.com/worklog). The Windows tray context menu offers the same action.
 - Windows account facts use compact inline pairs in two columns. Five range metrics share one row, with agent and subagent totals below. Settings explains local tokens and partial coverage. Source status and freshness stay in the overview.
 - Day, Week, Month, Year, and All summaries. Week is today plus the previous six local calendar days; Month is today plus the previous 29.
-- macOS has six heatmap modes for the trailing 90 days, defaulting to All observed activity. Select a date to see commits, pushes, agents, and subagents separately.
+- macOS starts with [Overview](../apps/macos/Sources/AgentDashboardMenuBar/OverviewView.swift). The grid and pulse icons switch between that view and the [90-day heatmap](../apps/macos/Sources/AgentDashboardMenuBar/ActivityHeatmapView.swift). Seven modes include observed tokens. [Usage](../apps/macos/Sources/AgentDashboardMenuBar/UsageView.swift) stays visible in either view. [WorklogTheme](../apps/macos/Sources/AgentDashboardMenuBar/WorklogTheme.swift) defines the palette and font.
 - Windows has All (the default), Commit, Push, and Both heatmap modes with separate selected-day commit, push, agent, and subagent counts. All sums available activity; Both requires both Git counts.
 - Observed token, commit, push, active-day, and project totals.
 - Daily counts of distinct top-level Codex sessions and spawned subagents. Range totals sum those daily counts.
@@ -109,7 +109,7 @@ The Windows Core project decodes display fields, App owns tray, service, cache, 
 | Method and route | Meaning |
 | --- | --- |
 | `GET /health` | Service and collector health |
-| `GET /api/snapshot` | Current overview, the 365-day Git calendar, and the separate 90-day `heatmapDays` projection |
+| `GET /api/snapshot` | Current snapshot, the 365-day Git calendar, and 90 days of `heatmapDays` including observed tokens, distinct Git projects and partial metric labels |
 | `GET /api/summary?period=day\|week\|month\|year\|all` | Selected-range totals and recent work |
 | `GET /api/history?month=YYYY-MM` | Complete monthly work history and daily observed agent counts |
 | `GET /api/website` | Per-machine public projection with Git event timestamps, monthly history, account tokens, daily local token and project rows, allowance history, four aligned rolling 24-hour Codex observations, and source freshness |

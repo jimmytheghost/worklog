@@ -73,6 +73,7 @@ describe("period summary", () => {
       period: "day", timeZone: "America/Denver", now: new Date("2026-09-01T04:00:00.000Z"),
     });
     expect(day.metrics).toMatchObject({ commits: 1, pushes: 0, activeDays: 1, projects: 1 });
-    expect(day.recentActivity[0]?.summary).toBe("Add range picker");
+    expect(day.recentActivity[0]).toMatchObject({ projectName: "worklog", summary: "Add range picker" });
+    expect(day.generatedAt).toBe("2026-09-01T04:00:00.000Z");
   });
 });

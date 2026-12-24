@@ -14,6 +14,9 @@ final class SnapshotStore: ObservableObject {
     @Published private(set) var periodSummary: PeriodSummary?
     @Published private(set) var selectedPeriod: ActivityPeriod
     @Published private(set) var periodIsLoading = false
+    @Published private(set) var usingCachedPeriod = false
+    private var periodRequest = 0
+    private var savedPeriods: [String: PeriodSummary] = [:]
     @Published private(set) var refreshDetail = "Refreshing collectors…"
     @Published private(set) var state: State
 
@@ -22,6 +25,7 @@ final class SnapshotStore: ObservableObject {
     private let baseURL: URL
     private let session: URLSession
     private let cacheURL: URL
+    private let preferences: UserDefaults
     private var requestInFlight = false
     private let serviceLauncher: (() throws -> Void)?
 
@@ -29,17 +33,23 @@ final class SnapshotStore: ObservableObject {
         baseURL: URL = URL(string: "http://127.0.0.1:4317")!,
         session: URLSession = .shared,
         cacheURL: URL? = nil,
+        preferences: UserDefaults = .standard,
         serviceLauncher: (() throws -> Void)? = nil
     ) {
         self.baseURL = baseURL
         self.session = session
+        self.preferences = preferences
         self.serviceLauncher = serviceLauncher
         self.cacheURL = cacheURL ?? Self.defaultCacheURL
-        let cachedSnapshot = Self.readCache(from: self.cacheURL)
-        let savedPeriod = UserDefaults.standard.string(forKey: "worklog.selectedPeriod")
-        snapshot = cachedSnapshot
-        selectedPeriod = savedPeriod.flatMap(ActivityPeriod.init(rawValue:)) ?? .year
-        state = cachedSnapshot == nil ? .loading : .ready
+        let cache = Self.readCache(from: self.cacheURL)
+        let savedPeriod = preferences.string(forKey: "worklog.selectedPeriod")
+        let period = savedPeriod.flatMap(ActivityPeriod.init(rawValue:)) ?? .month
+        snapshot = cache?.snapshot
+        savedPeriods = cache?.periods ?? [:]
+        selectedPeriod = period
+        periodSummary = cache?.periods[period.rawValue]
+        state = cache == nil ? .loading : .ready
+        usingCachedPeriod = periodSummary != nil
     }
 
     func metric(_ name: String) -> Double? {
@@ -48,28 +58,31 @@ final class SnapshotStore: ObservableObject {
             case "codex_observed_tokens": return metrics.tokens
             case "codex_agents": return metrics.agents
             case "codex_subagents": return metrics.subagents
-            case "commits": return metrics.commits
-            case "pushes": return metrics.pushes
-            case "active_days": return metrics.activeDays
-            case "active_projects": return metrics.projects
+            case "commits": return metrics.commits > 0 || snapshot?.metric("commits") != nil ? metrics.commits : nil
+            case "pushes": return metrics.pushes > 0 || snapshot?.metric("pushes") != nil ? metrics.pushes : nil
+            case "active_days", "active_projects":
+                let count = name == "active_days" ? metrics.activeDays : metrics.projects
+                return count > 0 || snapshot?.metric("commits") != nil || snapshot?.metric("pushes") != nil ? count : nil
             default: return nil
             }
         }
-        return selectedPeriod == .year ? snapshot?.metric(name) : nil
+        // The snapshot's rolling 365 days are not a calendar Year summary.
+        return nil
     }
 
     var meaningfulActivity: [DashboardSnapshot.Activity] {
         if let periodSummary {
             return Array(periodSummary.recentActivity.filter(\.isMeaningful).prefix(5))
         }
-        return selectedPeriod == .year ? (snapshot?.meaningfulActivity ?? []) : []
+        return []
     }
 
     func selectPeriod(_ period: ActivityPeriod) {
         guard selectedPeriod != period else { return }
         selectedPeriod = period
-        periodSummary = nil
-        UserDefaults.standard.set(period.rawValue, forKey: "worklog.selectedPeriod")
+        periodSummary = savedPeriods[period.rawValue]
+        usingCachedPeriod = periodSummary != nil
+        preferences.set(period.rawValue, forKey: "worklog.selectedPeriod")
         Task { await fetchPeriodSummary() }
     }
 
@@ -229,15 +242,21 @@ final class SnapshotStore: ObservableObject {
         let (data, response) = try await session.data(for: request)
         try Self.requireSuccess(response)
         let decoded = try JSONDecoder().decode(DashboardSnapshot.self, from: data)
+        if snapshot?.timezone != decoded.timezone {
+            savedPeriods = [:]
+            periodSummary = nil
+        }
         snapshot = decoded
         if state != .refreshing { state = .ready }
-        try? Self.writeCache(data, to: cacheURL)
+        saveCache()
     }
 
     private func fetchPeriodSummary() async {
         let requestedPeriod = selectedPeriod
+        periodRequest += 1
+        let requestID = periodRequest
         periodIsLoading = true
-        defer { periodIsLoading = false }
+        defer { if requestID == periodRequest { periodIsLoading = false } }
         do {
             var components = URLComponents(url: baseURL.appending(path: "api/summary"), resolvingAgainstBaseURL: false)!
             components.queryItems = [URLQueryItem(name: "period", value: requestedPeriod.rawValue)]
@@ -247,9 +266,16 @@ final class SnapshotStore: ObservableObject {
             let (data, response) = try await session.data(for: request)
             try Self.requireSuccess(response)
             let decoded = try JSONDecoder().decode(PeriodSummary.self, from: data)
-            if selectedPeriod == requestedPeriod { periodSummary = decoded }
+            guard requestID == periodRequest, selectedPeriod == requestedPeriod else { return }
+            guard decoded.period == requestedPeriod, decoded.timezone == snapshot?.timezone else {
+                throw URLError(.cannotParseResponse)
+            }
+            periodSummary = decoded
+            usingCachedPeriod = false
+            savedPeriods[requestedPeriod.rawValue] = decoded
+            saveCache()
         } catch {
-            // Keep the full snapshot visible if this optional refinement fails.
+            if requestID == periodRequest { usingCachedPeriod = periodSummary != nil }
         }
     }
 
@@ -271,17 +297,27 @@ final class SnapshotStore: ObservableObject {
             .appending(path: "snapshot.json")
     }
 
-    private static func readCache(from url: URL) -> DashboardSnapshot? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(DashboardSnapshot.self, from: data)
+    // Cache just the decoded native fields, never raw collector/session metadata.
+    private struct Cache: Codable {
+        let snapshot: DashboardSnapshot
+        let periods: [String: PeriodSummary]
     }
 
-    private static func writeCache(_ data: Data, to url: URL) throws {
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(),
+    private static func readCache(from url: URL) -> Cache? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        let decoder = JSONDecoder()
+        if let cache = try? decoder.decode(Cache.self, from: data) { return cache }
+        guard let legacy = try? decoder.decode(DashboardSnapshot.self, from: data) else { return nil }
+        return Cache(snapshot: legacy, periods: [:])
+    }
+
+    private func saveCache() {
+        guard let snapshot, let data = try? JSONEncoder().encode(Cache(snapshot: snapshot, periods: savedPeriods)) else { return }
+        try? FileManager.default.createDirectory(
+            at: cacheURL.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
-        try data.write(to: url, options: .atomic)
+        try? data.write(to: cacheURL, options: .atomic)
     }
 
     private static func calmMessage(for error: Error, cached: Bool) -> String {

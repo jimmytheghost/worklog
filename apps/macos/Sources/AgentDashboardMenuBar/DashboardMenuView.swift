@@ -1,433 +1,283 @@
 import AppKit
 import SwiftUI
 
-private struct OverviewHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 struct DashboardMenuView: View {
     @ObservedObject var store: SnapshotStore
     @StateObject private var loginItem = LoginItemStore()
+    @AppStorage("worklog.theme") private var theme = WorklogTheme.lime
+    @AppStorage("worklog.showSuno") private var showSuno = true
+    @AppStorage("worklog.showRecent") private var showRecent = true
     @State private var showingSettings = false
-    @State private var overviewHeight: CGFloat = 480
-
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+    @State private var showingHeatmap = false
+    @State private var trend: TrendMetric?
+    @State private var metric: HeatmapMetric = .all
+    @State private var selectedDate: String?
+    @State private var expandedRecent = false
+    @State private var showingSources = false
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
-            Group {
-                if showingSettings {
-                    SettingsView(loginItem: loginItem) { showingSettings = false }
-                } else if let snapshot = store.snapshot {
-                    content(snapshot)
-                } else if case let .error(message) = store.state {
-                    emptyState(title: "Worklog is offline", detail: message, icon: "wifi.slash")
-                } else {
-                    emptyState(title: "Loading your worklog", detail: "Reading the local ledger…", icon: "clock")
+            if showingSettings {
+                SettingsView(loginItem: loginItem, showSuno: $showSuno, showRecent: $showRecent) {
+                    showingSettings = false
                 }
+            } else if let snapshot = store.snapshot {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing: 10) {
+                            Group {
+                                if showingHeatmap {
+                                    ActivityHeatmapView(days: snapshot.displayedHeatmapDays,
+                                                        metric: $metric, selectedDate: $selectedDate)
+                                } else {
+                                    OverviewView(store: store, snapshot: snapshot, selected: $trend)
+                                }
+                            }
+                            .id("activity")
+                            UsageView(snapshot: snapshot, sunoURL: store.sunoURL, showSuno: showSuno)
+                            if showRecent { recentWork }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 10)
+                    }
+                    .onChange(of: showingHeatmap) { proxy.scrollTo("activity", anchor: .top) }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(showRecent ? 575 : 485, max(280, (NSScreen.main?.visibleFrame.height ?? 800) - 155)))
+            } else {
+                emptyState
             }
-            Divider()
+            theme.line.frame(height: 1)
             actions
         }
-        .frame(width: 360)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .frame(width: 396)
+        .foregroundStyle(theme.text)
+        .background(theme.canvas)
+        .tint(theme.accent)
+        .environment(\.worklogTheme, theme)
+        .environment(\.colorScheme, .dark)
         .task { await store.load() }
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "waveform.path.ecg")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.mint)
-                .frame(width: 30, height: 30)
-                .background(.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Worklog").font(.headline)
-                statusLine
-            }
-            Spacer()
-            if store.state == .refreshing || store.periodIsLoading {
-                ProgressView().controlSize(.small)
-            }
-            Button {
-                showingSettings.toggle()
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(showingSettings ? Color.mint : Color.secondary)
-                    .frame(width: 26, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(showingSettings ? "Back to overview" : "Settings")
-            .accessibilityLabel(showingSettings ? "Back to overview" : "Settings")
-        }
-        .padding(14)
-    }
-
-    private var periodMenu: some View {
-        Menu {
-            ForEach(ActivityPeriod.allCases) { period in
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                WaveformMark().stroke(theme.accent, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                    .frame(width: 28, height: 28)
+                    .shadow(color: theme.accent.opacity(0.36), radius: 5)
+                    .accessibilityHidden(true)
+                Text("Worklog").font(.system(size: 24, weight: .semibold)).tracking(-1)
+                Spacer()
+                if store.periodIsLoading || store.state == .refreshing {
+                    ProgressView().controlSize(.small)
+                }
                 Button {
-                    store.selectPeriod(period)
+                    showingSettings = false
+                    showingHeatmap.toggle()
                 } label: {
-                    if store.selectedPeriod == period {
-                        Label(period.title, systemImage: "checkmark")
-                    } else {
-                        Text(period.title)
+                    Group {
+                        if showingHeatmap {
+                            Image(systemName: "waveform.path.ecg").font(.system(size: 15, weight: .medium))
+                        } else {
+                            HeatmapIcon().frame(width: 17, height: 17)
+                        }
                     }
+                    .foregroundStyle(theme.accent)
+                    .frame(width: 32, height: 30)
+                    .contentShape(Rectangle())
                 }
+                .accessibilityLabel(showingHeatmap ? "Show overview" : "Show heatmap")
+                .help(showingHeatmap ? "Show overview" : "Show 90-day heatmap")
+                .headerControl(theme)
+                ThemePicker(theme: $theme).headerControl(theme)
+                Button { showingSettings.toggle() } label: {
+                    Image(systemName: showingSettings ? "xmark" : "gearshape")
+                        .font(.system(size: 15, weight: .medium))
+                        .frame(width: 32, height: 30)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(showingSettings ? "Close settings" : "Settings")
+                .help(showingSettings ? "Close settings" : "Settings")
+                .headerControl(theme)
             }
-        } label: {
             HStack(spacing: 5) {
-                Text(store.selectedPeriod.title)
-                    .font(.caption.weight(.semibold))
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .bold))
+                Label("This Mac", systemImage: "laptopcomputer").fixedSize()
+                Spacer(minLength: 0)
+                Button { showingSources.toggle() } label: {
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        HStack(spacing: 5) {
+                            let status = status(at: context.date)
+                            Image(systemName: status.warning ? "exclamationmark.circle" : "checkmark.circle")
+                                .foregroundStyle(status.warning ? Color.orange : theme.accent)
+                            Text(status.label)
+                        }
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentShape(Rectangle())
+                    }
+                }
+                .help("Source status and last successful checks")
+                .accessibilityHint("Show source status")
+                .popover(isPresented: $showingSources, arrowEdge: .bottom) { sources }
             }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 6)
-            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 7))
+            .font(.worklogMono(11))
+            .foregroundStyle(theme.muted)
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel("Activity range")
+        .buttonStyle(.plain)
+        .padding(.horizontal, 17).padding(.top, 15).padding(.bottom, 12)
     }
 
-    @ViewBuilder
-    private var statusLine: some View {
+    private func status(at now: Date) -> (label: String, warning: Bool) {
         switch store.state {
-        case .loading:
-            Text("Loading local activity…").foregroundStyle(.secondary)
-        case .startingService:
-            Text("Starting the local ledger…").foregroundStyle(.secondary)
-        case .refreshing:
-            Text(store.refreshDetail).foregroundStyle(.secondary)
-        case let .error(message):
-            Text(message).foregroundStyle(.orange)
+        case .loading: return ("Loading…", false)
+        case .startingService: return ("Starting service…", false)
+        case .refreshing: return (store.refreshDetail, false)
+        case .error(let message): return (message, true)
         case .ready:
-            Text(store.snapshot?.syncSummary ?? "Ready").foregroundStyle(.secondary)
+            guard let snapshot = store.snapshot else { return ("Offline", true) }
+            guard snapshot.syncSummary == "Up to date" else { return (snapshot.syncSummary, true) }
+            guard let last = snapshot.sources.compactMap({ $0.lastSucceededAt.flatMap(DashboardSnapshot.timestamp) }).max()
+            else { return ("No recent check", true) }
+            let stale = now.timeIntervalSince(last) >= 35 * 60
+            return ((stale ? "Last check " : "Updated ") + Self.age(last, at: now), stale)
         }
     }
 
-    private func content(_ snapshot: DashboardSnapshot) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 14) {
-                    ActivityHeatmapView(days: snapshot.displayedHeatmapDays)
-                    codexAccountUsage(snapshot.codexAccount)
-                    if let suno = snapshot.suno {
-                        sunoUsage(suno, timezone: snapshot.timezone)
-                    }
-                }
-                .background {
-                    GeometryReader { geometry in
-                        Color.clear.preference(key: OverviewHeightKey.self, value: geometry.size.height)
-                    }
-                }
-
-                LazyVGrid(columns: columns, spacing: 8) {
-                    metric("Observed tokens", store.metric("codex_observed_tokens"), "sparkles")
-                    metric("Commits", store.metric("commits"), "point.topleft.down.to.point.bottomright.curvepath")
-                    metric("Pushes", store.metric("pushes"), "arrow.up.circle")
-                    metric("Active days", store.metric("active_days"), "calendar")
-                    metric("Projects", store.metric("active_projects"), "folder")
-                    metric("Agents", store.metric("codex_agents"), "person.crop.circle")
-                        .help("Observed top-level Codex sessions, counted once per active day.")
-                    metric("Subagents", store.metric("codex_subagents"), "person.2")
-                        .help("Observed spawned Codex sessions, counted once per active day.")
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("RECENT WORK").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                    if store.meaningfulActivity.isEmpty {
-                        Text("No recent commits or pushes yet.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .padding(.vertical, 10)
-                    } else {
-                        ForEach(store.meaningfulActivity) { activity in
-                            activityRow(activity)
-                        }
-                    }
-                }
-            }
-            .padding(14)
-        }
-        // On smaller screens, scroll the overview while keeping the header and actions visible.
-        .frame(height: min(overviewHeight + 14, (NSScreen.main?.visibleFrame.height ?? 800) - 130), alignment: .top)
-        .onPreferenceChange(OverviewHeightKey.self) { height in
-            if height > 0 { overviewHeight = height }
-        }
+    private static func age(_ date: Date, at now: Date) -> String {
+        let minutes = Int(now.timeIntervalSince(date) / 60)
+        if minutes < 1 { return "just now" }
+        if minutes < 60 { return "\(minutes)m ago" }
+        if minutes < 1440 { return "\(minutes / 60)h ago" }
+        return "\(minutes / 1440)d ago"
     }
 
-    @ViewBuilder
-    private func codexAccountUsage(_ account: DashboardSnapshot.CodexAccount?) -> some View {
+    private var sources: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("CODEX ACCOUNT")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Text(account?.planType?.replacingOccurrences(of: "_", with: " ").capitalized ?? "Usage unavailable")
-                        .font(.callout.weight(.semibold))
+            Text("Source status").font(.headline)
+            if let snapshot = store.snapshot {
+                ForEach(snapshot.sources.filter { $0.sourceSystem != "openai_usage" }, id: \.sourceSystem) { source in
+                    let names = ["codex_local": "Codex sessions", "codex_account": "Codex account", "github": "GitHub"]
+                    HStack {
+                        Text(names[source.sourceSystem] ?? source.sourceSystem)
+                        Spacer()
+                        Text(source.status == "connected" ? source.freshness : source.status.replacingOccurrences(of: "_", with: " "))
+                            .foregroundStyle(theme.muted)
+                    }
+                    if let date = source.lastSucceededAt.flatMap(DashboardSnapshot.timestamp) {
+                        Text(date.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(theme.muted)
+                    }
                 }
+                Divider()
+                Text("Reporting zone · \(snapshot.timezone)")
+                if let date = DashboardSnapshot.timestamp(snapshot.generatedAt) {
+                    Text("Snapshot · \(date.formatted(date: .abbreviated, time: .shortened))")
+                }
+                if let date = store.periodSummary?.generatedAt.flatMap(DashboardSnapshot.timestamp) {
+                    Text("Totals · \(date.formatted(date: .abbreviated, time: .shortened))")
+                }
+                Text("GitHub observations can include work from other devices. Observed tokens and agents are local to this Mac. * marks partial coverage.")
+                    .foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+            } else { Text("Waiting for the local service.") }
+        }
+        .font(.worklogMono(11)).padding(15).frame(width: 306, alignment: .leading)
+        .foregroundStyle(theme.text).background(theme.panel).environment(\.colorScheme, .dark)
+    }
+
+    private var recentWork: some View {
+        let rows = store.meaningfulActivity
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 7) {
+                Image(systemName: "clock.arrow.circlepath").foregroundStyle(theme.accent)
+                Text("Recent work").font(.system(size: 15, weight: .semibold))
                 Spacer()
-                if let resetCount = account?.bankedResetCount {
-                    Label("\(Int(resetCount)) banked", systemImage: "arrow.counterclockwise.circle")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                if rows.count > 2 {
+                    Button(expandedRecent ? "Show less" : "Show \(rows.count)") { expandedRecent.toggle() }
+                        .font(.worklogMono(11)).buttonStyle(.plain).foregroundStyle(theme.muted)
                 }
-                periodMenu
             }
-
-            if let account, !account.windows.isEmpty {
-                ForEach(Array(account.gaugeWindows.enumerated()), id: \.offset) { _, item in
-                    VStack(spacing: 5) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("\(Int(item.window.remainingPercent.rounded()))%")
-                                .font(.title3.monospacedDigit().weight(.semibold))
-                            TimelineView(.periodic(from: .now, by: 60)) { context in
-                                Text("\(item.name.map { "\($0) · " } ?? "")\(item.window.remainingLabel(at: context.date))")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .help("\(item.window.title) usage remaining" + (item.window.resetDate.map {
-                                        " · Resets " + $0.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-                                    } ?? " · Reset time unavailable"))
-                            }
-                            Spacer()
+            if rows.isEmpty {
+                Text(store.periodSummary != nil ? "No recent commits or pushes." :
+                        (store.periodIsLoading ? "Loading recent work…" : "Recent work unavailable"))
+                    .foregroundStyle(theme.muted).font(.callout)
+            }
+            ForEach(rows.prefix(expandedRecent ? 5 : 2)) { activity in
+                let push = activity.eventType == "github.push.observed"
+                HStack(spacing: 7) {
+                    Group {
+                        if push {
+                            Image(systemName: "arrow.up.circle").foregroundStyle(theme.pushes)
+                        } else {
+                            Path { path in
+                                path.move(to: CGPoint(x: 1, y: 8))
+                                path.addLine(to: CGPoint(x: 5, y: 8))
+                                path.addEllipse(in: CGRect(x: 5, y: 5, width: 6, height: 6))
+                                path.move(to: CGPoint(x: 11, y: 8))
+                                path.addLine(to: CGPoint(x: 15, y: 8))
+                            }.stroke(theme.commits, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
                         }
-                        ProgressView(value: item.window.remainingPercent, total: 100)
-                            .tint(.mint)
+                    }
+                    .frame(width: 16, height: 16)
+                    .accessibilityHidden(true)
+                    Text(activity.projectName ?? activity.summary)
+                        .font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        let age = DashboardSnapshot.timestamp(activity.occurredAt).map { Self.age($0, at: context.date) }
+                        Text((push ? "Push" : "Commit") + (age.map { " · " + $0 } ?? ""))
+                            .foregroundStyle(theme.muted).font(.worklogMono(11)).fixedSize()
                     }
                 }
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 7) {
-                    accountFact("Lifetime tokens", CompactNumber.format(account.tokenUsage.lifetimeTokens))
-                    accountFact("Peak day", CompactNumber.format(account.tokenUsage.peakDailyTokens))
-                    accountFact("Current streak", dayCount(account.tokenUsage.currentStreakDays))
-                    accountFact("Best streak", dayCount(account.tokenUsage.longestStreakDays))
-                    accountFact("Longest turn", minuteCount(account.tokenUsage.longestRunningTurnSeconds))
-                    accountFact("Banked resets", CompactNumber.format(account.bankedResetCount))
-                    accountFact("Credits", account.creditLabel)
-                    ForEach(Array(account.sparkWindows.enumerated()), id: \.offset) { _, item in
-                        accountFact("Spark · \(item.window.title)", "\(Int(item.window.remainingPercent.rounded()))%")
-                            .accessibilityLabel("Codex Spark \(item.window.title): \(Int(item.window.remainingPercent.rounded())) percent remaining")
-                            .help("Codex Spark \(item.window.title) usage remaining")
-                    }
-                }
-            } else {
-                Text("Sign in with Codex, then refresh Worklog.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .frame(height: 24)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(activity.summary)
+                .help(activity.summary)
             }
         }
-        .padding(11)
-        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
+        .padding(.horizontal, 5).padding(.top, 4)
     }
 
-    private func sunoUsage(_ suno: DashboardSnapshot.Suno, timezone: String) -> some View {
-        let zone = TimeZone(identifier: timezone) ?? .current
-        let style = Date.FormatStyle(timeZone: zone)
-            .month(.abbreviated).day().hour().minute()
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text("SUNO · SONG CREDITS")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Link(suno.status == "disconnected" ? "Connect Suno" : "Manage", destination: store.sunoURL)
-                    .font(.caption)
-                    .accessibilityLabel(suno.status == "disconnected" ? "Connect Suno" : "Manage Suno")
-            }
-
-            if suno.status != "disconnected" {
-                TimelineView(.periodic(from: .now, by: 60)) { context in
-                    if let reading = suno.reading(at: context.date) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(reading.label)
-                                .font(.callout.monospacedDigit().weight(.semibold))
-                            if let fraction = reading.fraction {
-                                ProgressView(value: fraction)
-                                    .tint(.mint)
-                                    .accessibilityLabel("Monthly Suno song credits remaining")
-                            }
-                            let reset = Text(reading.resetLabel(at: context.date, timeZone: zone))
-                            let age = reading.checked.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
-                            let checked = Text(suno.status == "failed" ? "Refresh failed · Checked \(age)" : "Checked \(age)")
-                                .help(reading.checked.formatted(style) + " · " + timezone)
-                            ViewThatFits(in: .horizontal) {
-                                HStack {
-                                    reset.fixedSize()
-                                    Spacer()
-                                    checked.fixedSize()
-                                }
-                                VStack(alignment: .leading, spacing: 2) {
-                                    reset
-                                    checked
-                                }
-                            }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            if let credits = suno.credits {
-                                sunoDetails(credits, cycles: suno.recentCycles(through: reading.checked), style: style)
-                            }
-                        }
-                    } else {
-                        Text(suno.status == "failed" ? "Refresh failed · Credits unavailable" : "Credits unavailable")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-        .padding(11)
-        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
-    }
-
-    @ViewBuilder
-    private func sunoDetails(
-        _ credits: DashboardSnapshot.Suno.Credits,
-        cycles: [(cycle: DashboardSnapshot.Suno.Cycle, lastCheck: Date)],
-        style: Date.FormatStyle
-    ) -> some View {
-        let details = credits.details
-        let renewal = credits.renewalDate
-        if !details.isEmpty || renewal != nil || !cycles.isEmpty {
-            DisclosureGroup("Account details") {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 7) {
-                    ForEach(details, id: \.label) { item in
-                        accountFact(item.label, item.value)
-                    }
-                }
-                if let renewal {
-                    Text("Billing renewal · \(renewal.formatted(style.year()))")
-                        .foregroundStyle(.secondary)
-                }
-                if !cycles.isEmpty {
-                    Divider()
-                    SunoCycleHistory(cycles: cycles, style: style.year())
-                }
-            }
-            .font(.caption)
-        }
-    }
-
-    private func accountFact(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.caption.monospacedDigit().weight(.semibold))
-            Text(label).font(.caption2).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func dayCount(_ value: Double?) -> String {
-        value.map { "\(Int($0))d" } ?? "—"
-    }
-
-    private func minuteCount(_ seconds: Double?) -> String {
-        seconds.map { "\(Int(($0 / 60).rounded()))m" } ?? "—"
-    }
-
-    private func metric(_ label: String, _ value: Double?, _ icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Image(systemName: icon).font(.caption).foregroundStyle(.secondary)
-            Text(CompactNumber.format(value)).font(.title3.monospacedDigit().weight(.semibold))
-            Text(label).font(.caption2).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
-    }
-
-    private func activityRow(_ activity: DashboardSnapshot.Activity) -> some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: activity.eventType == "github.push.observed" ? "arrow.up.circle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(activity.eventType == "github.push.observed" ? .blue : .mint)
-                .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(activity.summary).font(.callout).lineLimit(2)
-                if let date = ISO8601DateFormatter().date(from: activity.occurredAt) {
-                    Text(date, style: .relative).font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 3)
-    }
-
-    private func emptyState(title: String, detail: String, icon: String) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon).font(.title2).foregroundStyle(.secondary)
-            Text(title).font(.headline)
-            Text(detail).font(.callout).foregroundStyle(.secondary)
-            if store.snapshot == nil {
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            if case let .error(message) = store.state {
+                Image(systemName: "wifi.slash").font(.title2)
+                Text("Worklog is offline").font(.headline)
+                Text(message).foregroundStyle(theme.muted)
                 Button("Try Again") { Task { await store.load() } }
-                    .buttonStyle(.bordered)
-                    .padding(.top, 4)
+            } else {
+                ProgressView().controlSize(.small)
+                Text("Loading your worklog…")
             }
         }
-        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, minHeight: 190)
-        .padding(20)
     }
 
     private var actions: some View {
-        HStack(spacing: 8) {
-            Button {
-                Task { await store.refresh() }
-            } label: {
-                Label("Refresh now", systemImage: "arrow.clockwise")
+        HStack {
+            Button { Task { await store.refresh() } } label: {
+                Label("Refresh", systemImage: "arrow.clockwise")
             }
-            .disabled(store.state == .refreshing)
-
-            Link("View on Website", destination: URL(string: "https://jimmyweber.com/worklog")!)
-
+            .disabled(store.state == .refreshing || store.state == .startingService)
             Spacer()
-
-            Button {
-                NSApplication.shared.terminate(nil)
-            } label: {
-                Image(systemName: "power")
-            }
-            .help("Quit Worklog")
+            Button("Quit") { NSApplication.shared.terminate(nil) }.help("Quit Worklog")
         }
-        .buttonStyle(.borderless)
-        .padding(12)
+        .foregroundStyle(theme.muted)
+        .overlay {
+            Link(destination: URL(string: "https://jimmyweber.com/worklog")!) {
+                HStack(spacing: 5) {
+                    Text("View on Website")
+                    Image(systemName: "arrow.up.right")
+                }.foregroundStyle(theme.accent)
+            }
+        }
+        .font(.system(size: 12, weight: .medium)).buttonStyle(.plain)
+        .padding(.horizontal, 17).frame(height: 44)
     }
 }
 
-struct SunoCycleHistory: View {
-    let cycles: [(cycle: DashboardSnapshot.Suno.Cycle, lastCheck: Date)]
-    let style: Date.FormatStyle
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Recent cycles · usage at last check").fontWeight(.semibold)
-            ForEach(cycles, id: \.cycle.firstObservedAt) { cycle, lastCheck in
-                HStack(spacing: 4) {
-                    if cycle.refill {
-                        Image(systemName: "bolt.fill")
-                            .foregroundStyle(.mint)
-                            .accessibilityLabel("Refill observed")
-                            .help("Refill observed")
-                    }
-                    Text(lastCheck.formatted(style)).foregroundStyle(.secondary)
-                    Spacer(minLength: 4)
-                    Text(cycle.usageLabel)
-                        .monospacedDigit()
-                        .multilineTextAlignment(.trailing)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .font(.caption)
+private extension View {
+    func headerControl(_ theme: WorklogTheme) -> some View {
+        background(theme.panel, in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(theme.line))
     }
 }

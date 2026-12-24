@@ -25,6 +25,62 @@ private final class RefreshURLProtocol: URLProtocol {
 @Suite("Refresh monitoring", .serialized)
 struct SnapshotStoreTests {
     @Test @MainActor
+    func offlineSummariesStayInTheirOwnRange() async throws {
+        let id = UUID().uuidString
+        let preferences = try #require(UserDefaults(suiteName: id))
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RefreshURLProtocol.self]
+        let session = URLSession(configuration: config)
+        let cache = FileManager.default.temporaryDirectory.appending(path: id)
+        defer {
+            preferences.removePersistentDomain(forName: id)
+            session.invalidateAndCancel()
+            RefreshURLProtocol.handler = nil
+            try? FileManager.default.removeItem(at: cache)
+        }
+        let json = """
+        {"schemaVersion":1,"generatedAt":"2026-11-10T12:00:00Z","timezone":"UTC",
+         "summary":[{"metric":"commits","unit":"count","freshness":"fresh","value":456}],
+         "projects":[],"recentActivity":[],"sources":[],"agents":[{"sessionId":"unused-test-field"}]}
+        """
+        try Data(json.utf8).write(to: cache)
+        let makeStore = { @MainActor in SnapshotStore(session: session, cacheURL: cache, preferences: preferences) }
+        let store = makeStore()
+        #expect(store.selectedPeriod == .month)
+        #expect(store.snapshot?.metric("commits") == 456)
+        #expect(store.metric("commits") == nil)
+        RefreshURLProtocol.handler = { request in
+            switch request.url?.path {
+            case "/api/snapshot": return (200, json)
+            case "/api/summary": return (200, """
+                {"schemaVersion":1,"period":"month","timezone":"UTC","generatedAt":"2026-11-10T12:00:00Z",
+                 "metrics":{"tokens":0,"tokensKnowledge":"partial","commits":2,"pushes":0,"activeDays":1,"projects":1},
+                 "recentActivity":[{"eventType":"git.commit.discovered","eventId":"1","occurredAt":"2026-11-10T10:00:00Z",
+                                    "projectName":"Sample","summary":"Sample change"}]}
+                """)
+            default: return (200, """
+                {"githubSync":"succeeded","codexSync":"succeeded","codexAccountSync":"succeeded"}
+                """)
+            }
+        }
+        await store.load()
+        #expect(!store.usingCachedPeriod)
+        #expect(store.metric("pushes") == nil)
+        #expect(store.metric("codex_observed_tokens") == 0)
+        #expect(store.periodSummary?.metrics.tokensKnowledge == "partial")
+        let saved = try String(contentsOf: cache, encoding: .utf8)
+        #expect(!saved.contains("unused-test-field"))
+        let restored = makeStore()
+        #expect(restored.usingCachedPeriod && restored.metric("commits") == 2)
+        #expect(restored.meaningfulActivity.first?.projectName == "Sample")
+        preferences.set("year", forKey: "worklog.selectedPeriod")
+        let year = makeStore()
+        await year.load() // Mismatched response must not replace the calendar-year summary.
+        #expect(year.selectedPeriod == .year)
+        #expect(year.metric("commits") == nil && year.meaningfulActivity.isEmpty)
+    }
+
+    @Test @MainActor
     func retriesStartupAfterAnEarlierLaunchFailed() async throws {
         try await checkServiceRecovery(refresh: false)
     }

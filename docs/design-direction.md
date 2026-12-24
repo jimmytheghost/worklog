@@ -10,7 +10,7 @@ Worklog should feel like a calm native instrument: compact, immediate, precise, 
 
 ### 1. Native popover / tray flyout
 
-This is the primary daily surface. On macOS the current composition is header, heatmap, account usage/range menu, summary metrics, recent work, and footer actions. The Windows composition is:
+On macOS the header has an icon to switch between Overview and Heatmap, a theme dot with a chevron, and Settings. The theme dropdown pairs each colored name with a line preview. Overview opens first, with range totals and a daily trend. Switching to the heatmap keeps the allowance dials, reset times, recent work and footer in place. Expand Usage remaining for account details. The Windows composition is:
 
 1. Worklog identity, status, and gear button.
 2. Codex account plan, observation time, remaining-use gauges, and reset countdowns.
@@ -39,9 +39,8 @@ Use system sans for headings and large numbers, with Roboto Mono for labels and 
 - Near-black canvas with subtle graphite surfaces and separators.
 - White primary text and quiet gray secondary labels.
 - On Windows, selected range and heatmap-mode buttons use dark text on mint. Button labels inherit their control's foreground so a global text style cannot override selected-state contrast.
-- Native heatmaps use grayscale intensity. The dashboard preview uses the active metric color and scales each mark by usage.
-- Cyan/teal reserved for the Worklog identity and commit/action confirmation.
-- Blue reserved for observed push events.
+- The Windows heatmap uses grayscale intensity. macOS and the website scale the size and brightness of each mark in the selected metric color.
+- macOS matches the website’s six palettes, waveform, system headings and Roboto Mono labels. The Mac menu bar itself uses a monochrome template image.
 - Rounded native controls and panels, but no floating-card collage or heavy shadows.
 - System typography and symbols: native macOS controls and Segoe UI in the Windows WPF flyout.
 - Tabular numerals for counts.
@@ -58,11 +57,11 @@ Color is never the only carrier of meaning. Icons, labels, selection shapes, and
 - Both mode uses the sum for cell intensity. Selected-day details keep the commit and push counts separate.
 - On macOS and the public website, Agents and Subagents use daily counts of their respective session types. Selecting a date shows all four values.
 - The heatmap is independent of the main range picker.
-- The four-metric heatmaps distinguish zero, unavailable, and selected cells. macOS uses a dashed border for unavailable cells and an em dash in the detail. The dashboard preview uses a dark dot for zero and a hollow circle for unavailable days. Positive values grow brighter and larger, reaching a rounded square at peak usage.
+- macOS and the website also offer a Tokens filter. Zero is a dark dot and unavailable is a hollow circle with a dash in the detail. Positive values grow brighter and larger, reaching a rounded square at peak usage.
 
 ## Range control
 
-macOS uses a single compact native menu with one disclosure indicator. Windows uses five compact buttons with mint selection. Week includes today and the previous six local calendar days. Month includes today and the previous 29 local calendar days.
+macOS shows Today, 7 days and 30 days with a menu for Year and All. Windows uses five compact buttons with mint selection. Week includes today and the previous six local calendar days. Month includes today and the previous 29 local calendar days.
 
 Changing the range updates metric cards and recent work without changing the 90-day heatmap.
 

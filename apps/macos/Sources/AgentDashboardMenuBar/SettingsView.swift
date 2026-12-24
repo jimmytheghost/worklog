@@ -4,6 +4,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var loginItem: LoginItemStore
+    @Binding var showSuno: Bool
+    @Binding var showRecent: Bool
     var close: () -> Void
 
     var body: some View {
@@ -51,7 +53,13 @@ struct SettingsView: View {
             }
             .padding(12)
             .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
-            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle("Show Suno credits", isOn: $showSuno)
+                Toggle("Show recent work", isOn: $showRecent)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .toggleStyle(.switch).controlSize(.small)
+            .padding(12).worklogPanel()
         }
         .padding(14)
         .frame(minHeight: 190)

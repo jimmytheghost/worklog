@@ -2,7 +2,13 @@
 
 A minimal native macOS 14+ app for the local Worklog service. It displays cached data immediately, refreshes from `http://127.0.0.1:4317`, and has no Dock icon when packaged. The packaged app quietly starts the one production service when needed.
 
-The popover includes Day, rolling seven-day Week, rolling 30-day Month, Year, and All summaries and a clickable trailing 90-day grayscale heatmap with All, Commit, Push, Both, Agents, and Subagents modes. All is the initial selection and sums the available counts across all four activity types. Both combines commits and pushes. Select a day to see all four counts. Unavailable values appear as dashes. The popover also includes recent work, refresh, View on Website, and quit controls. View on Website opens [the public Worklog dashboard](https://jimmyweber.com/worklog) in your browser. Week and Month both include today as their last day.
+Worklog opens on **Overview**. Use the grid icon for the 90-day heatmap and the pulse icon to come back. Switching views keeps your chart metric, range and selected date. The colored dot opens six theme previews. The app remembers your theme and range, starting with Lime and 30 days on a new installation.
+
+**Overview** shows totals and recent Git activity for Today, 7 days, 30 days, the calendar year or All. The chevron includes Year and All. The chart shows the last seven days for Today and 7 days, 30 for 30 days and 90 for longer ranges. The two rolling presets include today. Overall activity averages the available daily counts relative to each metric’s peak. Click a metric to isolate it and click again to return to Overall. Hover over the line for a daily reading. An asterisk indicates partial coverage. Tokens here are local observations. GitHub activity can include work done on other machines.
+
+**Heatmap** opens with All, the sum of available commits, pushes, agents and subagents. Both combines commits and pushes. Individual filters include Commit, Push, Agents, Subagents and Tokens. Click a date or use the arrow keys on the focused grid. Select the update status to inspect source checks and the reporting timezone.
+
+Expand **Usage remaining** for account facts, model limits and Suno credit details. Settings can hide Suno or recent work. Refresh, [View on Website](https://jimmyweber.com/worklog) and Quit stay accessible while scrolling. The offline cache keeps the last successful summary for each requested range separately.
 
 Heatmap dates follow the local service's reporting timezone and stay fixed when you change the summary range. Each top-level Codex session or spawned subagent counts once per active date. Earlier days depend on retained local records. The selected-day detail shows a dash for an unavailable count and zero for an observed day with no qualifying activity.
 
@@ -48,7 +54,7 @@ Pass an output directory as the first argument to place `Worklog.app` elsewhere.
 
 The repository path is embedded at packaging time. Run the packaging script again if the repository moves. The generated `dist/Worklog.app` is a local build artifact and is not committed.
 
-The bundle includes `Resources/Worklog.icns`, with a mint activity trace on a graphite tile. To regenerate all icon sizes and the PNG preview from the vector drawing:
+The package includes the website’s Roboto Mono font and license. Local SwiftPM builds fall back to system monospace. The bundle also includes `Resources/Worklog.icns`, with a mint activity trace on a graphite tile. To regenerate all icon sizes and the PNG preview from the vector drawing:
 
 ```sh
 swift scripts/generate-icon.swift
