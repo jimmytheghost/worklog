@@ -201,6 +201,8 @@ final class SnapshotStore: ObservableObject {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
         process.arguments = ["-l", launcher.path]
+        // Older launch.command versions open the loopback dashboard by default.
+        process.environment = environment.merging(["DASHBOARD_OPEN_BROWSER": "0"]) { _, quiet in quiet }
         process.currentDirectoryURL = URL(fileURLWithPath: projectRoot)
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice

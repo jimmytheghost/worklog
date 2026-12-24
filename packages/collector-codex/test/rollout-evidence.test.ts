@@ -78,6 +78,41 @@ describe("optional rollout evidence", () => {
     expect(JSON.stringify([metadata, evidence])).not.toContain(secret);
   });
 
+  it.each([false, true])("streams past large replay rows without consuming nested metadata (archive=%s)", async archive => {
+    const payload = { history: [header, tick()], text: "雪".repeat(1_500_000) };
+    const file = await fixture([
+      header, { timestamp: instant, ordinal: 1, type: "compacted", payload },
+      { type: "response_item", payload },
+      { timestamp: instant, ordinal: 3, type: "event_msg", payload: { type: "item_completed", ...payload } },
+      marker("task_started"), tick(),
+    ], archive);
+    const proof = vi.fn<(data: RolloutEvidence) => void>();
+    const metadata = await readRolloutMetadata(file, "child", start, proof);
+    expect(metadata.latestTokenObservation?.lineNumber).toBe(6);
+    expect(metadata.tokenBuckets).toEqual([{ instant: start, tokens: 7, partial: false }]);
+    expect(proof.mock.calls[0]![0]).toMatchObject({
+      invalid: false, headers: [{ ordinal: 0 }], markers: [{ ordinal: 4 }], ticks: [{ ordinal: 5 }],
+    });
+  });
+
+  it("preserves split CRLF, standalone CR and multibyte session metadata across chunks", async () => {
+    const id = "child雪";
+    const row = JSON.stringify({ ...header, payload: { ...header.payload, id } });
+    const padding = " ".repeat(65534 - Buffer.byteLength(row.slice(0, row.indexOf("雪"))));
+    const file = await fixture([" ".repeat(65535), padding + row + "\r" + JSON.stringify(tick())]);
+    const metadata = await readRolloutMetadata(file, id, start);
+    expect(metadata.latestTokenObservation?.lineNumber).toBe(3);
+    expect(metadata.parentSessionId).toBe("parent");
+  });
+
+  it.each([false, true])("rejects unclassifiable oversized records without leaking evidence (archive=%s)", async archive => {
+    const file = await fixture([header, { payload: { type: "compacted", text: "x".repeat(4 * 1024 * 1024) },
+      type: "session_meta" }, tick()], archive);
+    const proof = vi.fn();
+    await expect(readRolloutMetadata(file, "child", start, proof)).rejects.toThrow(/Oversized rollout metadata/);
+    expect(proof).not.toHaveBeenCalled();
+  });
+
   it("keeps signatures stable across input ordering and ignores extra fields", async () => {
     const reordered = Object.fromEntries(Object.entries(counters).reverse());
     const file = await fixture([header, tick(), tick({ ...reordered, extra: secret }, reordered)]);

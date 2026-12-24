@@ -1,6 +1,5 @@
 import { createReadStream } from "node:fs";
 import { open, type FileHandle } from "node:fs/promises";
-import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createZstdDecompress } from "node:zlib";
@@ -96,6 +95,65 @@ export async function readRolloutMetadata(
   }
 }
 
+// A single compaction can contain tens of MB of replayed messages. readline
+// materializes the whole string before we can reject it. Inspect only the
+// envelope and direct event kind, never nested types in replayed content.
+const envelopeType = /^\s*\{\s*(?:"timestamp"\s*:\s*"[^"\\]*"\s*,\s*)?(?:"ordinal"\s*:\s*\d+\s*,\s*)?"type"\s*:\s*"([a-z_]+)"/;
+const ignoredEvent = /^\s*,\s*"payload"\s*:\s*\{\s*"type"\s*:\s*"(?:item_completed|user_message|agent_message)"/;
+const maxMetadataBytes = 4 * 1024 * 1024;
+const prefixBytes = 1024;
+
+function canSkipRow(prefix: string): boolean {
+  const match = envelopeType.exec(prefix);
+  if (!match) return false;
+  return match[1] === "compacted" || match[1] === "response_item" ||
+    (match[1] === "event_msg" && ignoredEvent.test(prefix.slice(match[0].length)));
+}
+
+async function* rolloutLines(input: Readable): AsyncGenerator<string> {
+  let parts: Buffer[] = [];
+  let size = 0;
+  let skipping = false;
+  let afterCR = false;
+  for await (const chunk of input) {
+    const bytes: Buffer = chunk;
+    let offset: number = afterCR && bytes[0] === 10 ? 1 : 0;
+    afterCR = false;
+    let cr = bytes.indexOf(13, offset);
+    let lf = bytes.indexOf(10, offset);
+    while (offset < bytes.length) {
+      const end = cr < 0 ? lf : lf < 0 ? cr : Math.min(cr, lf);
+      const part = bytes.subarray(offset, end < 0 ? bytes.length : end);
+      if (!skipping) {
+        size += part.length;
+        // Fail this rollout through the collector's unreadable-file path
+        // instead of silently losing a session boundary or exhausting the service.
+        if (size > maxMetadataBytes) throw new Error("Oversized rollout metadata");
+        parts.push(part);
+        if (end < 0 && size >= prefixBytes && size - part.length < prefixBytes &&
+            canSkipRow(Buffer.concat(parts, prefixBytes).toString("utf8"))) {
+          skipping = true;
+          parts = [];
+        }
+      }
+      if (end < 0) break;
+      // Ignored lines still occupy a physical evidence ordinal.
+      yield skipping ? "" : (parts.length === 1 ? part : Buffer.concat(parts, size)).toString("utf8");
+      parts = [];
+      size = 0;
+      skipping = false;
+      offset = end + 1;
+      if (end === cr) {
+        afterCR = offset === bytes.length;
+        if (lf === offset) offset++;
+        cr = bytes.indexOf(13, offset);
+      }
+      if (lf >= 0 && lf < offset) lf = bytes.indexOf(10, offset);
+    }
+  }
+  if (skipping || size) yield skipping ? "" : Buffer.concat(parts, size).toString("utf8");
+}
+
 // Only allowlisted counter, activity and lifecycle metadata leaves this parser.
 async function parseRollout(
   input: Readable,
@@ -104,7 +162,6 @@ async function parseRollout(
   archived: boolean,
   evidence?: RolloutEvidence,
 ): Promise<RolloutMetadata> {
-  const lines = createInterface({ input, crlfDelay: Infinity });
   let lineNumber = 0;
   let latestTokenObservation: CumulativeTokenObservation | undefined;
   let parentSessionId: string | undefined;
@@ -120,7 +177,7 @@ async function parseRollout(
   let belongsToSession = !archived;
   const activityMinutes = new Set<string>();
 
-  for await (const line of lines) {
+  for await (const line of rolloutLines(input)) {
     lineNumber += 1;
     const relevant =
       line.includes('"type":"event_msg"') ||
