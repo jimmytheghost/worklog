@@ -11,6 +11,10 @@ promotes it after the public checks pass. For the next rollback, use
 `python3 apps/website/publish-site.py rollback`. The dated commands below are
 release history. The separate activity publisher maintains the live feeds.
 
+## Portfolio refreshed December 24, 2026
+
+The [case study](https://www.jimmyweber.com/pages/projects/worklog/) now leads with SwiftUI Overview and the Windows WPF heatmap using sample data. Seven browser captures show the December 24 public dashboard. The gallery, banner and [share image](https://www.jimmyweber.com/assets/img/projects/worklog/preview-v4.jpg) use the new chart. Portfolio release `portfolio-update-a8ccdbcf1026` passed 28 public checks. The dashboard route, its own preview and the feeds were unchanged. [Capture notes](docs/portfolio-refresh.md)
+
 ## Private project display name published December 20, 2026
 
 Release `worklog-691459614e63` from `19e452d` added one approved name to [the display list](apps/website/src/project-names.js) and updated the three references that load it. The service and feed format are unchanged. The private recovery tag `worklog--20261220T211344Z-3be9f3e0` restores the prior display list and references.
@@ -246,7 +250,7 @@ Earlier checkpoints include `worklog-header-mark-20261116-01` (source `37a3bbc`)
 
 ## Link preview
 
-The dashboard serves its own [1200 × 630 JPEG](https://www.jimmyweber.com/worklog/preview-v3.jpg) from [the static source](apps/website/src/preview-v3.jpg). It matches the [portfolio share image](https://www.jimmyweber.com/assets/img/projects/worklog/preview-v3.jpg) byte for byte. The old `preview.png` remains available for existing links. For future replacements, version the filename and update the Open Graph and Twitter tags, build and publish lists, and preview test together.
+The dashboard serves its own [1200 × 630 JPEG](https://www.jimmyweber.com/worklog/preview-v3.jpg) from [the static source](apps/website/src/preview-v3.jpg). It matches the December 19 [portfolio share image](https://www.jimmyweber.com/assets/img/projects/worklog/preview-v3.jpg) byte for byte. The old `preview.png` remains available for existing links. For future replacements, version the filename and update the Open Graph and Twitter tags, build and publish lists, and preview test together.
 
 Browser, Facebook and Twitter user agents verified the initial HTML for `/worklog` and `/worklog/` on both hosts. All variants identified the canonical [www dashboard](https://www.jimmyweber.com/worklog/) and the same image, alt text, JPEG type and dimensions. Each client retrieved the original bytes. Chromium loaded the activity chart at 390 and 1440 px. Messages rendering was not tested.
 

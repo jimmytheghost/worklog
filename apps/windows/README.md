@@ -1,8 +1,8 @@
 # Worklog for Windows
 
-A native WPF notification-area app using the shared Worklog service and a ledger on the Windows machine. The 360-unit flyout follows Tipoff's charcoal, gray, white, and mint design and Worklog's account card, period summaries, and grayscale heatmap.
+A native WPF notification-area app using the shared Worklog service and a ledger on the Windows machine. The 396-unit flyout shares the Mac app’s Overview, heatmap and six website themes. [See the screenshots](../../README.md#what-it-does-today).
 
-For the next PC update, follow the [Windows Suno handoff](../../docs/windows-suno-handoff.md). It covers the remaining tray work, service migration, installed publisher and live pairing checks.
+For an existing PC, follow the [Windows dashboard handoff](../../docs/windows-dashboard-handoff.md). Installation on Jimmy’s PC is pending.
 
 ## Build and run
 
@@ -26,20 +26,21 @@ The npm Codex launcher on Windows is a command shim; packaging resolves its nati
 
 - The first launch opens the flyout. Left-click the tray icon to toggle it; right-click for Open, Refresh, View on Website, Settings, or Quit. Check the hidden-icons arrow if needed.
 - The flyout closes on focus loss or Escape. `Worklog.exe --inspect` keeps it open for inspection.
-- Day, Week, Month, Year, and All use the existing service summaries. Week is today plus six previous local dates; Month is today plus 29. Year is the calendar year. Reporting defaults to America/Denver; the service inherits `SERVICE_TIMEZONE` when started.
-- The account card keeps remaining-use gauges and reset countdowns above six compact facts: lifetime tokens, peak day, current streak, best streak, banked resets, and credits. Facts use small inline label/value pairs in two columns. Long values are trimmed with their full value available in a tooltip.
-- Local tokens, commits, pushes, active days, and projects fit in one row. Agent and subagent range totals appear below. Selected range and heatmap-mode buttons use dark text on mint.
-- The heatmap shows up to the last 90 reported days in All, Commit, Push, and Both modes. All is the initial selection and sums available commits, pushes, agents, and subagents. Both combines commits and pushes. Click a day for all four separate counts, with unavailable values labeled. Older saved snapshots fall back to their Git calendar and leave agents unavailable. Keyboard focus and accessible labels are provided for each cell.
+- Overview opens first. Choose Today, 7 days or 30 days, or use the chevron for Year and All. The rolling ranges include today. Year starts January 1 in the service reporting timezone. The service uses America/Denver unless configured with `SERVICE_TIMEZONE`.
+- Select a metric to isolate its trend or select it again to restore the daily average of the available metrics normalized to their individual peaks. Today uses a seven-day trend for context. Longer ranges show up to 90 days of trend while preserving the full range totals. Hover or use the arrow keys to inspect readings.
+- The grid icon opens the 90-day heatmap. All adds available commits, pushes, agents and subagents. Both requires both Git counts. Choose Commit, Push, Agents, Subagents or Tokens for one metric. Use arrows to move by day or week. A hollow mark is unavailable, a small dark dot is zero and an asterisk marks partial data. The pulse icon returns to Overview.
+- The dot and chevron open six colored line previews. Theme and range persist across launches. Settings can hide Suno or recent work.
+- Expand Usage remaining for account observations, reset times, model limits, account facts, Suno details and up to three recent cycles. Click the update time for source health and reporting timezone. Recent work previews two Git events and expands to five. View on Website opens the full public history.
 - Codex account limits and reset times appear separately from local session token counters. Unknown values display an em dash. Source status, freshness, and coverage remain visible; push history is partial.
 - View on Website opens [the public Worklog dashboard](https://jimmyweber.com/worklog) in your default browser. The local API provides complete monthly history at `GET /api/history?month=YYYY-MM` while the service is running.
-- Settings explains local token counters and partial push and agent history. Source status, freshness, and coverage stay in the overview.
+- Settings explains local token counters and partial push and agent history. Source status, freshness and coverage are available from the header.
 - Settings also offers Start with Windows, off by default. It registers this executable for the current user. Keep it at a stable path. Windows Startup Apps can separately disable it; there is no installer or automatic updater.
 - Only one tray instance runs per Windows session. It reuses the healthy Worklog service on port 4317 or starts the built service without a console window. The UI polls every 30 seconds and on open, or every two seconds while collectors are running; collectors keep their existing 15-minute GitHub and five-minute Codex schedules. Refresh requests all collectors; results arrive on subsequent polls.
 - Quitting the tray leaves the service running, like macOS. Before updating running service code, stop the Worklog Node process after verifying its command line points to this checkout's `apps/service/dist/server.js`.
 
 ## Local state and privacy
 
-The ledger stays at `~/.agent-dashboard/agent-dashboard.sqlite`. The Windows flyout stores its last decoded snapshot at `%LOCALAPPDATA%\Worklog\snapshot.json`. Only known display fields are cached, never raw prompts, responses, tools, or credentials. This snapshot includes private project/usage metadata. Saved snapshots are labeled when the service is unavailable; selected-range totals remain unavailable until the service responds rather than reusing a different period.
+The ledger stays at `~/.agent-dashboard/agent-dashboard.sqlite`. The Windows flyout stores its last decoded snapshot at `%LOCALAPPDATA%\Worklog\snapshot.json`. Only known display fields are cached, never raw prompts, responses, tools, or credentials. This snapshot includes private project/usage metadata. Saved snapshots and range summaries show their age. Each `summary-<period>.json` must match the requested range and reporting timezone. Uncached ranges stay unavailable. `tray.json` stores the four display preferences.
 
 Service stdout/stderr is drained without retention by the Windows launcher. The tray and service use one local ledger.
 
@@ -112,8 +113,8 @@ An intervening unattended publisher run returned `1`; a foreground rerun, schedu
 
 Update and build this retained checkout before restarting the installed service; changing only the Dropbox source does not update the package's service build or scheduled publisher. Private baseline, ledger backup, and validation records are retained under `%LOCALAPPDATA%\WorklogPreviews\windows-today-runtime-20261117\evidence`, outside Git and Dropbox. Static website publication is tracked separately in the [website handoff](../../WEBSITE-HANDOFF.md).
 
-## Next implementation
+## November 18 checkpoint
 
 At session close on November 18, the website's Today feature is published and both devices support four aligned 24-hour observations; exact shared windows were verified during release. The closing check found Windows healthy and publishing, with the Mac primary feed stale and no current overlap. The installed native package still includes the November 17 keyboard, offline-cache, and DPI work; the reporting service and publisher remain on the validated `fc347c3` build. Native Day remains a calendar-day summary. No further Windows restart or package update is pending for Today. [Closing handoff and publisher follow-up](../../docs/handoff.md#closing-checkpoint)
 
-The Windows daily heatmap still needs Agents and Subagents modes. The [Windows heatmap handoff](../../docs/windows-heatmap-handoff.md) describes the existing service data, cache compatibility, and Windows verification.
+The [December dashboard handoff](../../docs/windows-dashboard-handoff.md) supersedes the old heatmap checklist.

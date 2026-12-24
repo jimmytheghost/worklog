@@ -1,5 +1,15 @@
 # Worklog portfolio refresh
 
+## December 24, 2026
+
+[Live portfolio](https://www.jimmyweber.com/pages/projects/worklog/) · [New banner](images/portfolio/banner-v4.jpg) · [Portfolio share image](images/portfolio/preview-v4.jpg)
+
+The Mac [Overview](images/portfolio/mac-overview-v4.png) and [Heatmap](images/portfolio/mac-heatmap-v4.png) use an isolated SwiftUI host at 2× with sample data and service loading disabled. The Windows [Overview](images/portfolio/windows-overview-v4.png) and [Heatmap](images/portfolio/windows-heatmap-v4.png) come from the [WPF preview](windows-dashboard-handoff.md#preview-without-switching-the-pc) with matching synthetic readings. The public portfolio pairs Mac Overview in Lime with Windows Heatmap in Coral.
+
+Chromium captured the public web dashboard in Lime at 1.5× on December 24, 2026. Desktop views use 1280 CSS pixels. Work history filters to Worklog on December 24 with the Mac redesign commit expanded. The mobile Suno view uses 390 CSS pixels with Monthly usage open. The portfolio repository maintains the published content and artwork. Keep the older URLs available for existing links.
+
+## November 17, 2026 archive
+
 Published November 17, 2026 as `worklog-portfolio-20261117-01` at [the Worklog project page](https://www.jimmyweber.com/pages/projects/worklog/).
 
 The page describes the macOS/Windows apps and public browser dashboard, with actual overview and filtered project-history screenshots. It retains the native menu-bar image, corrects the source link, and explains partial coverage, separate account limits, local collection, and the public feed. [Page content](portfolio-content.json) records the portable copy and image mapping.

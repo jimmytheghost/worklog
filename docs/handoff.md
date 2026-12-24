@@ -10,7 +10,7 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Suno counter on Mac and web
 
-**Next Windows session** · Follow the [Windows Suno handoff](windows-suno-handoff.md) for recent cycle support, the PC upgrade, sign-in and proof of shared readings. Suno reminders remain on hold.
+**Next Windows session** · Use the [Windows dashboard handoff](windows-dashboard-handoff.md) for the PC upgrade, sign-in and proof of shared readings. Suno reminders remain on hold.
 
 [Account collection and cache](../apps/service/src/suno.ts) and [loopback setup](../apps/service/src/suno-setup.ts) run on the default service. Native clients read the optional snapshot field. The [website counter](../apps/website/src/suno-remaining.js) and [AI usage tabs](../apps/website/src/ai-view.js) use the primary feed. Migration 0006 moves the old shared observations into [SQLite](../packages/storage/src/suno-history.ts) after [identity verification](../apps/service/src/suno-identity.ts). Preserve both the ledger and the current connection cache when upgrading. See [setup](../README.md#suno-credits) and [credit definitions](data-contract.md#suno-song-credits). The [December 18 rollout](dashboard-build-plan.md#december-18-suno-credits) updated the Mac app, service, installed publisher and frontend. Windows needs the updated service, publisher and native app. Enable sharing on each contributing computer. The primary selects the account. No reminder job is part of the counter.
 
@@ -54,12 +54,12 @@ The Mac release checkout at `/tmp/worklog-today-release-source` is temporary and
 ## What is implemented
 
 - Native macOS menu-bar popover with cached-first loading and no Dock icon.
-- Native Windows tray flyout with Tipoff-inspired charcoal/mint styling, one tray instance per session, snapshot caching, and optional Start with Windows (off by default).
+- Native Windows tray flyout with one instance per session, per-range offline summaries and optional Start with Windows (off by default).
 - Both native apps offer **View on Website** at the bottom, opening [the public dashboard](https://jimmyweber.com/worklog). The Windows tray context menu offers the same action.
-- Windows account facts use compact inline pairs in two columns. Five range metrics share one row, with agent and subagent totals below. Settings explains local tokens and partial coverage. Source status and freshness stay in the overview.
+- Windows [Overview and Heatmap](../apps/windows/Worklog.App/ActivityViews.cs) share [Usage remaining](../apps/windows/Worklog.App/UsageView.cs), recent Git work and a fixed footer. Select the update time for source health.
 - Day, Week, Month, Year, and All summaries. Week is today plus the previous six local calendar days; Month is today plus the previous 29.
 - macOS starts with [Overview](../apps/macos/Sources/AgentDashboardMenuBar/OverviewView.swift). The grid and pulse icons switch between that view and the [90-day heatmap](../apps/macos/Sources/AgentDashboardMenuBar/ActivityHeatmapView.swift). Seven modes include observed tokens. [Usage](../apps/macos/Sources/AgentDashboardMenuBar/UsageView.swift) stays visible in either view. [WorklogTheme](../apps/macos/Sources/AgentDashboardMenuBar/WorklogTheme.swift) defines the palette and font.
-- Windows has All (the default), Commit, Push, and Both heatmap modes with separate selected-day commit, push, agent, and subagent counts. All sums available activity; Both requires both Git counts.
+- Windows supports All, Commit, Push, Both, Agents, Subagents and Tokens. All sums available counts except tokens and projects. Both requires both Git counts.
 - Observed token, commit, push, active-day, and project totals.
 - Daily counts of distinct top-level Codex sessions and spawned subagents. Range totals sum those daily counts.
 - Recent commit subjects and repository/ref push descriptions.
@@ -192,7 +192,7 @@ A follow-up Windows check exercised current and legacy saved-data rendering in a
 - Keep January 23 Windows tokens unknown. Check an observed zero day against the live table and CSV when one becomes available. [Migration results](#december-13-migrations-and-remaining-checks)
 - Back up and deliberately migrate or repair the shared Mac Git metadata before reusing its linked worktrees. Use an independent clone outside Dropbox for new work, and reconcile the preserved Windows conflict copies and missing files separately. [Recovery status](git-storage.md)
 - Enroll the Mac mini when it is ready. It has no live feed yet. Use [Mac mini enrollment](../WEBSITE-HANDOFF.md#mac-mini-enrollment) from that machine.
-- The native Windows tray has All, Commit, Push, and Both modes; individual Agents and Subagents filters remain pending. Use the [Windows heatmap handoff](windows-heatmap-handoff.md) when working on native Agents and Subagents parity.
+- The redesigned tray passed a hosted Windows build and synthetic WPF render. [Install and verify on the PC](windows-dashboard-handoff.md).
 
 ## Product guardrail
 

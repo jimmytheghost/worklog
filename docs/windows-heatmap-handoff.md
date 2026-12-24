@@ -1,5 +1,7 @@
 # Windows heatmap handoff
 
+**Superseded December 24, 2026.** All seven filters are implemented. Use the [current Windows dashboard handoff](windows-dashboard-handoff.md) for installation and checks. The following notes describe the earlier design.
+
 Status on 2026-11-17 · All is packaged and verified as the default on Windows. Individual Agents/Subagents filters remain pending. The Windows PC already publishes daily agent and subagent counts to the public heatmap. The macOS app is the native reference for the two additional modes.
 
 ## Native Windows scope

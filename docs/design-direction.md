@@ -4,21 +4,13 @@ Status: implemented baseline for continued refinement
 
 ## Product feeling
 
-Worklog should feel like a calm native instrument: compact, immediate, precise, and comfortable in the macOS menu bar or Windows tray all day. The user should be able to open it, understand the current period, and close it in seconds. Windows takes its charcoal/mint palette and compact flyout controls from Tipoff alongside the macOS Worklog reference.
+Worklog should feel like a calm native instrument: compact, immediate, precise, and comfortable in the macOS menu bar or Windows tray all day. The user should be able to open it, understand the current period, and close it in seconds. Both desktop apps use the website’s six palettes.
 
 ## Surface hierarchy
 
 ### 1. Native popover / tray flyout
 
-On macOS the header has an icon to switch between Overview and Heatmap, a theme dot with a chevron, and Settings. The theme dropdown pairs each colored name with a line preview. Overview opens first, with range totals and a daily trend. Switching to the heatmap keeps the allowance dials, reset times, recent work and footer in place. Expand Usage remaining for account details. The Windows composition is:
-
-1. Worklog identity, status, and gear button.
-2. Codex account plan, observation time, remaining-use gauges, and reset countdowns.
-3. Six account facts in two columns of small inline label/value pairs: lifetime tokens, peak day, current/best streak, banked resets, and credits.
-4. Day/Week/Month/Year/All buttons, followed by local tokens, commits, pushes, active days, and projects in one row. Agent and subagent range totals appear below.
-5. A trailing 90-day grayscale heatmap, All/Commit/Push/Both controls with All selected initially, and all four selected-day counts.
-6. Recent work and source status, freshness, and coverage.
-7. Refresh, View on Website, and quit controls, outside the scrolling content. View on Website opens https://jimmyweber.com/worklog.
+On macOS and Windows the header has an icon to switch between Overview and Heatmap, a theme dot with a chevron, and Settings. The theme dropdown pairs each colored name with a line preview. Overview opens first, with range totals and a daily trend. Switching to the heatmap keeps the allowance dials, reset times, recent work and footer in place. Expand Usage remaining for account details. Refresh, View on Website and Quit stay outside the scrolling content.
 
 The popover should remain roughly task-bar sized. A vertical scroll area is acceptable when content exceeds the screen, but sections should not expand merely because more data exists.
 
@@ -38,8 +30,8 @@ Use system sans for headings and large numbers, with Roboto Mono for labels and 
 
 - Near-black canvas with subtle graphite surfaces and separators.
 - White primary text and quiet gray secondary labels.
-- On Windows, selected range and heatmap-mode buttons use dark text on mint. Button labels inherit their control's foreground so a global text style cannot override selected-state contrast.
-- The Windows heatmap uses grayscale intensity. macOS and the website scale the size and brightness of each mark in the selected metric color.
+- All three surfaces scale heatmap size and brightness in the selected metric color.
+- Windows uses Segoe UI with Cascadia Mono or Consolas for compact labels.
 - macOS matches the website’s six palettes, waveform, system headings and Roboto Mono labels. The Mac menu bar itself uses a monochrome template image.
 - Rounded native controls and panels, but no floating-card collage or heavy shadows.
 - System typography and symbols: native macOS controls and Segoe UI in the Windows WPF flyout.
@@ -50,18 +42,18 @@ Color is never the only carrier of meaning. Icons, labels, selection shapes, and
 ## Heatmap behavior
 
 - The native heatmap covers the trailing 90 reporting dates when data is available. The public website uses the latest published date as its endpoint.
-- macOS and the public website use Monday-first week columns. Windows uses 15 columns across six chronological rows, with date tooltips and separate selected-day counts.
+- All three surfaces use Monday-first week columns.
 - Commit mode scales from daily commit counts.
 - All is the default and sums available commits, pushes, agents, and subagents; unavailable components remain visible in the selected-day detail.
 - Push mode scales from daily push counts.
 - Both mode uses the sum for cell intensity. Selected-day details keep the commit and push counts separate.
-- On macOS and the public website, Agents and Subagents use daily counts of their respective session types. Selecting a date shows all four values.
+- Agents and Subagents use daily counts of their respective session types. Selecting a date shows all four values.
 - The heatmap is independent of the main range picker.
-- macOS and the website also offer a Tokens filter. Zero is a dark dot and unavailable is a hollow circle with a dash in the detail. Positive values grow brighter and larger, reaching a rounded square at peak usage.
+- All three surfaces offer a Tokens filter. Zero is a dark dot and unavailable is a hollow circle with a dash in the detail. Positive values grow brighter and larger, reaching a rounded square at peak usage.
 
 ## Range control
 
-macOS shows Today, 7 days and 30 days with a menu for Year and All. Windows uses five compact buttons with mint selection. Week includes today and the previous six local calendar days. Month includes today and the previous 29 local calendar days.
+Both desktop apps show Today, 7 days and 30 days with a menu for Year and All. Week includes today and the previous six local calendar days. Month includes today and the previous 29 local calendar days.
 
 Changing the range updates metric cards and recent work without changing the 90-day heatmap.
 
@@ -82,7 +74,7 @@ Changing the range updates metric cards and recent work without changing the 90-
 - Do not hide historical projects to make the overview shorter; send exhaustive detail to Work History.
 - Avoid decorative charts, neon glow, glass effects, fake terminal chrome, and oversized numbers without context.
 - Prefer one useful row over a new panel, and one panel over a new screen.
-- Keep Windows account facts smaller than the main range totals. Place account labels beside their values. Keep the main five range metrics on one row and the two Codex counts below, with labels and values on single lines.
+- Keep Windows account facts smaller than the main range totals. Keep Tokens, Commits, Pushes and Agents together above the trend. Show Subagents, Projects and active days below it.
 - Keep the routine explanation of local counters and partial push and agent history in Windows Settings. Continue showing actual source-health, stale-data, and unavailable-data states in the overview.
 
 ## Definition of a good tweak

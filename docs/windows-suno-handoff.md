@@ -1,16 +1,16 @@
 # Windows tray handoff for Suno
 
-**Prepared December 19, 2026. Windows installation and live Suno pairing are pending.** Run this on Jimmy’s Windows PC in his usual signed-in account when he is ready. He will need to complete Suno sign-in there if the PC is disconnected. **Leave Suno reminders on hold.** Keep the existing automatic refresh. Do not create scheduled tasks, change the Mac, redeploy the site or repeat the December archive backfill.
+**Updated December 24, 2026. Windows installation and live Suno pairing are pending.** Run this on Jimmy’s Windows PC in his usual signed-in account when he is ready. He will need to complete Suno sign-in there if the PC is disconnected. **Leave Suno reminders on hold.** Keep the existing automatic refresh. Do not create scheduled tasks, change the Mac, redeploy the site or repeat the December archive backfill.
 
 ## What remains
 
 | Area | Already on GitHub main | Windows work |
 | --- | --- | --- |
-| Tray | `10a85b4` and `5bc9998` added Connect/Manage, the balance and gauge, plan and extra counters, freshness and the reset countdown. | Add recent billing cycles to the typed cache and WPF flyout. Package and inspect on Windows. |
+| Tray | `10a85b4` and `5bc9998` added Connect/Manage, the balance and gauge, plan and extra counters, freshness and the reset countdown. | Recent cycles are implemented in `fdd2fe4`. Package and inspect on the PC. |
 | Local service | `5cfc423` added verified account history, migration 0006, background refresh and retries. | Build and restart the service against the PC’s existing ledger. Verify Windows credential storage and migration. |
 | Website | The Mac primary and dashboard are live. `14d977c` aligned the two web meters. The shared publisher supports multiple computers. | Upgrade the separately installed Windows publisher. Verify an opted-in Windows reading reaches the shared Suno chart. |
 
-Windows model tests and a cross-build passed on the Mac before this handoff. They did not exercise native WPF, the Windows credential store or real two-computer publishing. Check the running installation first and skip completed steps. Start from [current main](https://github.com/jimmytheghost/worklog/tree/main), read [AGENTS.md](../AGENTS.md) and use the [Suno data contract](data-contract.md#suno-song-credits).
+The [Windows dashboard handoff](windows-dashboard-handoff.md) records the native Windows runner checks. Live account and PC verification are still pending. Check the running installation first and skip completed steps. Start from [current main](https://github.com/jimmytheghost/worklog/tree/main), read [AGENTS.md](../AGENTS.md) and use the [Suno data contract](data-contract.md#suno-song-credits).
 
 ## 1. Stage the update without disturbing the running tray
 
@@ -36,7 +36,7 @@ New-Item -ItemType Directory -Path $save | Out-Null
 git clone --branch main https://github.com/jimmytheghost/worklog.git $root
 Assert-WorklogExit
 Set-Location -LiteralPath $root
-git merge-base --is-ancestor 5cfc423 HEAD
+git merge-base --is-ancestor fdd2fe4 HEAD
 Assert-WorklogExit
 git status -sb
 git rev-parse HEAD
@@ -44,14 +44,9 @@ git rev-parse HEAD
 
 Run [PC inventory step 2](windows-pc-handoff.md#2-inventory-and-protect-the-current-installation) to back up the existing publisher and recover the **verified** destination. Preserve the installed revision and startup command privately. Check x64 Windows, Node 24+, pnpm 11, .NET 9 Desktop SDK/runtime, native Codex, GitHub CLI, Python and SSH on the signed-in user’s PATH. Record baseline health, monthly history and both public feed timestamps. Keep host details, snapshots, local identifiers, keys and credentials out of Git and chat.
 
-## 2. Finish recent cycles in the Windows tray
+## 2. Build and verify the tray
 
-The service already returns up to three cycles, newest first, under `suno.cycles` in `GET /api/snapshot`. At handoff, Windows decodes only `status` and `credits`. A rebuild alone would silently discard the history.
-
-- Extend [SunoAccount.cs](../apps/windows/Worklog.Core/SunoAccount.cs) with an optional typed cycle list. Mirror [the Mac model](../apps/macos/Sources/AgentDashboardMenuBar/Models.swift) and [the service projection](../apps/service/src/suno.ts). Decode only `firstObservedAt`, `lastObservedAt`, `allowance`, optional `used`, `readings` and `refill`. Old snapshots without Suno or cycles must still work. Preserve the [typed cache](../apps/windows/Worklog.Core/Models.cs) and discard unknown fields, including nested private fields.
-- In [MainWindow.xaml.cs](../apps/windows/Worklog.App/MainWindow.xaml.cs), extend `RenderSuno` with a compact **Recent cycles · usage at last check** view like [SunoCycleHistory](../apps/macos/Sources/AgentDashboardMenuBar/DashboardMenuView.swift). Show the last check in the reporting zone, reported usage and an accessible refill indicator only for `refill: true`. Keep the balance, extras, reset, Connect/Manage and View on Website accessible in the 360-unit flyout. Leave deep history on the website.
-- Require a valid current or last-reported observation. Hide cycles when disconnected. Take at most the first three rows, require positive allowance and reading count, and validate first check ≤ last check ≤ the account observation. Display measured zero and overage as supplied. Missing or negative usage means **Usage unavailable**. Never derive native usage from the balance or add checks. The site shows consumption from the monthly allocation, which can differ from reported usage with overage.
-- Extend [Windows tests](../apps/windows/Worklog.Tests/Program.cs) with synthetic cases from [SunoTests.swift](../apps/macos/Tests/AgentDashboardMenuBarTests/SunoTests.swift). Include zero, 205 of 200 used, missing usage, bad dates, more than three rows, refill flags, offline round trip and nested field exclusion. Compare decoded cycle values structurally. Retain balance-only, stale, failed, disconnected and Denver countdown tests.
+The [typed Suno cache](../apps/windows/Worklog.Core/SunoAccount.cs) accepts up to three recent cycles for display. The [expanded usage section](../apps/windows/Worklog.App/UsageView.cs) shows the last observation in the reporting timezone, reported use and any observed refill. Confirm zero, overage and missing usage with [the synthetic tests](../apps/windows/Worklog.Tests/UsageTests.cs). Never infer usage from the balance.
 
 Run [PC build step 3](windows-pc-handoff.md#3-build-before-interrupting-the-tray) from the new checkout, including frozen install, workspace tests, typecheck, build, SQLite smoke check, both .NET checks, diff check and packaging. Also verify the native keyring loads without reading any credential.
 

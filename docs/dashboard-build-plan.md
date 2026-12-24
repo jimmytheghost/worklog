@@ -1,6 +1,6 @@
 # Worklog dashboard build plan
 
-**Suno monthly history live on Mac and web · Windows counter pending installation · December 19, 2026**
+**December 24, 2026 · Mac dashboard installed, Windows dashboard built and awaiting PC installation**
 
 The [README](../README.md#website) covers shipped behavior. See the [release record](#release-record) for live checks and remaining evidence gaps.
 
@@ -65,6 +65,10 @@ For local tokens, test the optional thread index counter alongside existing evid
 The lead owns the metric definitions, privacy review and integration. For implementation, split independent work across account projection and fixtures, local counter reconciliation, and dashboard refresh and export checks. Use the [handoff rules](#subagent-assignments). Verify the deployed state in the release record before assuming either machine has been upgraded.
 
 ## Release record
+
+### December 24 desktop dashboards
+
+Mac `21f83b4` is installed with one local service. Windows `fdd2fe4` passed [native rendering and model tests](https://github.com/jimmytheghost/worklog/actions/runs/51640219597) on a Windows runner. Both implementations share Overview, seven heatmap modes, usage dials, recent cycles, theme and range preferences. [PC installation and remaining checks](windows-dashboard-handoff.md)
 
 ### December 19 Suno ledger and monthly usage
 

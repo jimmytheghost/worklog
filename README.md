@@ -4,7 +4,7 @@ I use Worklog to keep track of my GitHub commits and pushes, Codex sessions and 
 
 [Live dashboard](https://www.jimmyweber.com/worklog/) · [Project page](https://www.jimmyweber.com/pages/projects/worklog/) · [Build for macOS](#macos) · [Build for Windows](#windows) · [Connect Suno](#suno-credits)
 
-[![Worklog’s lime waveform and name over the activity chart](docs/images/portfolio/banner-v3.jpg)](https://www.jimmyweber.com/worklog/)
+[![Worklog’s lime waveform and name over the activity chart](docs/images/portfolio/banner-v4.jpg)](https://www.jimmyweber.com/worklog/)
 
 I like GitHub’s activity heat map. I wanted something like that in my menu bar, along with a way to check how much Codex usage I had left. [CodexBar](https://github.com/steipete/CodexBar) gave me the idea, but mostly I wanted to try building a menu bar app. This is my first one.
 
@@ -17,23 +17,26 @@ While I’m working, I can open Worklog to check my Codex allowance, see when it
 **Installing Worklog keeps your data local.** Each computer runs one background service and keeps its own SQLite history. **View on Website** opens my public dashboard. I’ve enrolled my MacBook Pro and Windows PC to publish selected data there.
 
 <p align="center">
-  <img src="docs/images/portfolio/mac-menu-v3.png" alt="Mac menu bar with sample activity, Codex reset countdowns and a Suno credit balance" width="288">
+  <img src="docs/images/portfolio/mac-overview-v4.png" alt="Mac Overview in Lime showing 30 days of activity, account balances and recent work" width="330">
   &nbsp;
-  <img src="docs/images/portfolio/suno-mobile-v3.png" alt="Mobile website showing Suno credit history and the expanded Monthly usage table" width="267">
+  <img src="docs/images/portfolio/windows-heatmap-v4.png" alt="Windows tray in Coral with December 24 selected on the 90-day heat map" width="330">
 </p>
 
-*The Mac screenshot shows the earlier layout with sample data. The mobile Suno view and the other website screenshots show my public dashboard on December 19, 2026.*
+*The Mac and Windows apps show sample data. The website screenshots show my public dashboard on December 24, 2026.*
 
-- The [Mac app](apps/macos/README.md) opens on **Overview**. Click a metric to see its trend, the grid icon to open the heat map, or the pulse icon to return. The colored dot opens the same six themes as the website.
-- Pick **Today**, **7 days**, **30 days**, **Year** or **All** for totals and recent work. On Windows the first three are Day, Week and Month. Both rolling ranges include today.
-- The native heat map always covers 90 days. **All** combines the available commits, pushes, agents and subagents. **Both** combines just commits and pushes. Select a day for the four separate counts. Both apps have Commit and Push filters. The Mac also has Agents, Subagents and observed Tokens filters.
+- The [Mac menu bar](apps/macos/README.md) and [Windows tray](apps/windows/README.md) open on **Overview**. Click a metric for its daily trend. Click it again to see overall activity.
+- The grid icon opens **Heatmap**. The pulse icon brings you back. Click the colored dot for six themes with line previews.
+- Choose **Today**, **7 days**, **30 days**, **Year** or **All** for totals and recent work. The trend covers seven days for Today and 7 days, 30 for 30 days and 90 for longer ranges.
+- The heat map covers 90 days. **All** adds the available commits, pushes, agents and subagents. **Both** combines commits and pushes. Individual filters include Commit, Push, Agents, Subagents and observed Tokens.
 - Both apps keep the last successful snapshot available if the service goes offline. The local API has the full monthly Git history at `GET /api/history?month=YYYY-MM`.
+
+[Mac Heatmap](docs/images/portfolio/mac-heatmap-v4.png) · [Windows Overview](docs/images/portfolio/windows-overview-v4.png) · [Windows upgrade checklist](docs/windows-dashboard-handoff.md)
 
 ## Website
 
 I use the [dashboard](https://www.jimmyweber.com/worklog/) to look back across projects and computers. For example, I can see whether the weeks I made the most commits were also the weeks I used the most tokens.
 
-![Worklog overview with project and device filters, weekly activity lines and the latest Codex and Suno balances](docs/images/portfolio/dashboard-v3.png)
+![Worklog overview with project and device filters, weekly activity lines and the latest Codex and Suno balances](docs/images/portfolio/dashboard-v4.png)
 
 Choose a month, a preset or a custom date range in **Overview**. A completed month compares with the previous month. A rolling or custom range compares with the preceding stretch of the same length. The URL keeps your dates, project and device.
 
@@ -41,17 +44,17 @@ Choose a month, a preset or a custom date range in **Overview**. A completed mon
 
 When I compare several lines, each metric’s peak is 100. The **Overall index** averages the available metrics, even the ones I’ve hidden. Leaving one metric on gives me the actual counts. In **Explore**, I can group the counts by day, week or month and switch to **Data table** for exact values. **Export CSV** includes the dates, counts and coverage. It leaves out project names and commit text.
 
-The screenshots use Lime. The color swatch in the header also offers Neon blue, Violet, Coral, Amber and Mono. The browser remembers your choice when local storage is available.
+The website screenshots use Lime. The color swatch in the header also offers Neon blue, Violet, Coral, Amber and Mono. The browser remembers your choice when local storage is available.
 
 ### From the heat map to a commit
 
 The [activity heat map](https://www.jimmyweber.com/worklog/#activity) has its own 90- or 365-day range. Select a date to see the counts, expand the week for a subtotal or choose **View day in history** to open the timeline.
 
-![A year of activity with December 19 selected and separate counts for commits, pushes, agents, subagents and tokens](docs/images/portfolio/heatmap-v3.png)
+![A year of activity with December 24 selected and separate counts for commits, pushes, agents, subagents and tokens](docs/images/portfolio/heatmap-v4.png)
 
-Here’s [December 19 filtered to Worklog](https://www.jimmyweber.com/worklog/?project=jimmytheghost%2Fworklog&day=2026-12-19#work-history). At 2:01:34 PM I [changed the meter](https://github.com/jimmytheghost/worklog/commit/14d977c34fdf5574bfd0c401f44a66401eb47e06) so it would stay put when I switched between OpenAI and Suno. Seven seconds later I pushed it.
+Here’s [December 24 filtered to Worklog](https://www.jimmyweber.com/worklog/?project=jimmytheghost%2Fworklog&day=2026-12-24#work-history). At 10:52:37 AM I [committed the Mac redesign](https://github.com/jimmytheghost/worklog/commit/21f83b404d628fb75ffdd88564c8352f1f939a48). I pushed it one second later.
 
-![Expanded Worklog timeline showing the meter change and its push as separate events](docs/images/portfolio/work-history-v3.png)
+![Worklog timeline showing the Mac dashboard commit and push as separate events](docs/images/portfolio/work-history-v4.png)
 
 Search [Projects](https://www.jimmyweber.com/worklog/#history-title) by repository, display name or commit subject. Filter by visibility, sort by activity or local Codex totals, then expand a project to see the individual events. **Work history** lets you filter by type, search and load more entries. Clear the day or go back to return to the original range.
 
@@ -61,7 +64,7 @@ Both computers can see the same GitHub activity. Worklog counts a commit once pe
 
 The [device filter](https://www.jimmyweber.com/worklog/#devices) changes which local Codex observations I see. GitHub history stays visible because the computer that saw a commit might be different from the one I wrote it on.
 
-![MacBook Pro and Windows PC with separate weekly activity charts, agent counts and observed tokens](docs/images/portfolio/devices-v3.png)
+![MacBook Pro and Windows PC with separate weekly activity charts, agent counts and observed tokens](docs/images/portfolio/devices-v4.png)
 
 Each top-level Codex session counts as one **agent** per active reporting day on a device. A session active on three days contributes three to the range total. Worklog counts spawned **subagents** separately using the same rule.
 
@@ -79,17 +82,21 @@ If a computer goes offline, its last report stays on the site. [Data status](htt
 
 [AI usage](https://www.jimmyweber.com/worklog/#ai-usage) opens on **OpenAI**. I can see how much of my Codex allowance is left, when it resets and how quickly I used it. The lightning bolts mark observed refills.
 
-![OpenAI weekly allowance with a reset countdown, historical readings and two refill markers](docs/images/portfolio/openai-v3.png)
+![OpenAI weekly allowance with a reset countdown, historical readings and two refill markers](docs/images/portfolio/openai-v4.png)
 
 Switch to **Suno** for monthly song credits. Both history charts follow the selected dates and cover the whole account across projects and devices. Use the arrows or slider to inspect a reading. **Latest** returns to the newest one in range. The counters in Overview always show the latest account reports.
 
 Expand the usage row under either chart for the last shared reading in each cycle. OpenAI shows percentages and Suno shows credits. An offline computer can miss the end of a cycle.
 
+<p align="center">
+  <img src="docs/images/portfolio/suno-mobile-v4.png" alt="Mobile Suno credit history with Monthly usage expanded" width="285">
+</p>
+
 ### Special report
 
-I made the [GTA Report](https://www.jimmyweber.com/worklog/#gta-report) to compare my coding activity before and after GTA VI came out. A month in, my average had dropped from 4.72 agents a day to 2. My average for subagents actually went up a little.
+I made the [GTA Report](https://www.jimmyweber.com/worklog/#gta-report) to compare my coding activity before and after GTA VI came out. Through December 24, my average dropped from 4.72 agents a day to 3. My average for subagents went up from 1.98 to 2.5.
 
-![GTA Report comparing daily agent activity on either side of November 19 and averages for all four metrics](docs/images/portfolio/gta-report-v3.png)
+![GTA Report comparing daily agent activity on either side of November 19 and averages for all four metrics](docs/images/portfolio/gta-report-v4.png)
 
 The report compares September 19 through November 18, 2026 with November 19 through the latest published day, independent of the dashboard filters. Pick a metric to change the chart. The default square-root scale makes small counts easier to see. Choose **Linear** for proportional bar heights. Averages include recorded zeros and skip unavailable days.
 
@@ -105,7 +112,7 @@ On an annual plan with no monthly reset date, Worklog uses the renewal day to **
 
 Worklog checks on startup, every five minutes by default, on return after idle and when you refresh. If a check fails, Worklog keeps the last verified balance. A reading becomes historical after 35 minutes or at the reported reset. Reconnecting the same account restores its local history.
 
-Mac **Account details** shows up to three recent cycles. The Windows source includes the meter and countdown. Recent cycles in the tray and live pairing on Windows are still pending. [Windows Suno status](docs/windows-suno-handoff.md)
+Expand **Usage remaining** in either desktop app for up to three recent cycles. Live Suno pairing on my Windows PC is still pending. [Windows Suno status](docs/windows-suno-handoff.md)
 
 <details>
 <summary>Sharing Suno readings with your own dashboard</summary>
@@ -152,7 +159,7 @@ powershell -ExecutionPolicy Bypass -File apps/windows/scripts/package-app.ps1
 Start-Process apps/windows/dist/Worklog.exe
 ```
 
-Left-click the tray icon to open the app. Right-click for Open, Refresh, View on Website, Settings and Quit. **Start with Windows** is off by default. [Tipoff](https://github.com/jimmytheghost/tipoff) inspired the tray design.
+Left-click the tray icon to open the app. Right-click for Open, Refresh, View on Website, Settings and Quit. **Start with Windows** is off by default. The [Windows preview tool](apps/windows/Worklog.Preview) renders both views in all six themes with synthetic data.
 
 The Windows build is unsigned. It records the checkout and Node paths. Keep both available. See the [Windows setup notes](apps/windows/README.md) if the app can’t locate the native Codex executable.
 
@@ -172,7 +179,7 @@ To update, quit the app, pull the changes, then repeat the install, build, packa
 
 Worklog sends no telemetry. It reads GitHub through `gh`, asks the local Codex app-server for account information and reads selected metadata from local Codex files. The ledger keeps commit subjects, canonical GitHub links, a Codex account hash and usage readings. It excludes source code, prompts, responses, commands, tool output, commit bodies, diffs, file lists, Codex credentials and the account email.
 
-The SQLite database at `~/.agent-dashboard/agent-dashboard.sqlite`, logs and cached snapshots can contain private project metadata. Review them before sharing. The Mac launcher writes `~/.agent-dashboard/service.log` and the app caches its last snapshot in Application Support. The Windows app caches display fields at `%LOCALAPPDATA%\Worklog\snapshot.json`. Its launcher discards service output.
+The SQLite database at `~/.agent-dashboard/agent-dashboard.sqlite`, logs and cached snapshots can contain private project metadata. Review them before sharing. The Mac launcher writes `~/.agent-dashboard/service.log` and the app caches its last snapshot in Application Support. The Windows app caches display fields in `snapshot.json` and separate range summaries under `%LOCALAPPDATA%\Worklog`. Its launcher discards service output.
 
 **Website publishing is separate.** The public feeds include Git event counts and timestamps, aggregate Codex activity and shared account readings. Public repositories can include names, commit subjects and links. Private repositories use anonymous labels and omit the original subjects and links. Credentials stay on the enrolled computers.
 
@@ -207,7 +214,7 @@ The [dashboard build plan and results](docs/dashboard-build-plan.md) cover metri
 
 Start with [AGENTS.md](AGENTS.md) and [the handoff](docs/handoff.md). The [product brief](docs/product-brief.md), [architecture](docs/architecture.md), [data contract](docs/data-contract.md), and [design notes](docs/design-direction.md) explain the existing choices.
 
-The [Windows heatmap handoff](docs/windows-heatmap-handoff.md) covers the two pending tray filters.
+The [Windows handoff](docs/windows-dashboard-handoff.md) covers staged packaging, activation and on-device checks.
 
 - [`apps/macos/Sources/AgentDashboardMenuBar`](apps/macos/Sources/AgentDashboardMenuBar): native popover, heatmap, settings, and cached API state.
 - [`apps/windows`](apps/windows): Windows WPF tray flyout, service launcher, snapshot cache, and startup settings.
