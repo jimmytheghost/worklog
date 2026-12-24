@@ -26,8 +26,23 @@ public sealed record SunoCredits(string Scope, long? Remaining, long? Allowance,
 }
 public sealed record SunoDisplay(string Label, double? RemainingPercent, string? Detail, string? Extras = null);
 
-public sealed record SunoAccount(string Status, SunoCredits? Credits)
+public sealed record SunoCycle(string FirstObservedAt, string LastObservedAt, long Allowance, long? Used, int Readings, bool Refill)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string UsageLabel => Used is >= 0 ? FormattableString.Invariant($"{Used:N0} of {Allowance:N0} used") : "Usage unavailable";
+}
+
+public sealed record SunoAccount(string Status, SunoCredits? Credits, SunoCycle[]? Cycles = null)
+{
+    public SunoCycle[] RecentCycles(DateTimeOffset now)
+    {
+        if (Status == "disconnected" || Credits is not { Scope: "monthly" or "balance", Remaining: >= 0 } credits ||
+            !DateTimeOffset.TryParse(credits.ObservedAt, out var observed) || observed > now) return [];
+        return (Cycles ?? []).Take(3).Where(c => c is { Allowance: > 0, Readings: > 0 } &&
+            DateTimeOffset.TryParse(c.FirstObservedAt, out var first) &&
+            DateTimeOffset.TryParse(c.LastObservedAt, out var last) && first <= last && last <= observed).ToArray();
+    }
+
     private static string ResetLabel(SunoCredits credits, DateTimeOffset? reset, DateTimeOffset now, string timezone)
     {
         // A date-only estimate has no instant. Count local calendar days even across DST.

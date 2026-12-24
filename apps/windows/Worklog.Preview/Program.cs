@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Worklog.App;
 using Worklog.Core;
@@ -46,9 +47,32 @@ internal static class Program
             Capture(window, "heatmap", "Show Overview", palette.Name);
             window.ViewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (AutomationProperties.GetName(window.ViewButton) != "Show Heatmap") throw new Exception("Return failed");
+            Click(window, "usage-details");
+            Click(window, "usage-details");
+            window.ViewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(window, "day:2026-12-21");
+            window.ViewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.ViewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            if (!Find(window.ContentPanel, "day:2026-12-21")!.IsTabStop) throw new Exception("Lost selected date");
             window.Hide();
         }
         app.Shutdown();
+    }
+
+    private static Button? Find(DependencyObject element, string key)
+    {
+        if (element is Button button && button.Tag as string == key) return button;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            if (Find(VisualTreeHelper.GetChild(element, i), key) is { } child) return child;
+        return null;
+    }
+
+    private static void Click(MainWindow window, string key)
+    {
+        window.UpdateLayout();
+        var button = Find(window.ContentPanel, key) ?? throw new Exception("Missing control " + key);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     private static void Capture(MainWindow window, string view, string label, string theme)

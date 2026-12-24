@@ -33,12 +33,16 @@ public partial class MainWindow
         AutomationProperties.SetName(ThemeButton, "Color theme · " + theme);
     }
 
+    private System.Windows.Controls.ContextMenu TrayMenu() => new()
+    {
+        Style = (Style)FindResource("TrayMenu"), Foreground = Brush("Text"), Background = Brush("Card"),
+        BorderBrush = Brush("Line"), Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
+    };
+
     private void Theme_Click(object sender, RoutedEventArgs args)
     {
-        var menu = new System.Windows.Controls.ContextMenu {
-            Background = Brush("Card"), BorderBrush = Brush("Line"), Padding = new Thickness(4),
-            PlacementTarget = ThemeButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
-        };
+        var menu = TrayMenu();
+        menu.PlacementTarget = ThemeButton;
         foreach (var palette in TrayPalette.All)
         {
             var ink = Paint(palette.Accent);

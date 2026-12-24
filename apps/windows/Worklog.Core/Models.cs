@@ -64,9 +64,10 @@ public sealed record Account(string ObservedAt, string? PlanType, Limit[] RateLi
 public sealed record Limit(string LimitId, string? LimitName, UsageWindow? Primary, UsageWindow? Secondary);
 public sealed record Credits(bool HasCredits, bool Unlimited, string? Balance);
 public sealed record TokenUsage(double? LifetimeTokens, double? PeakDailyTokens, double? CurrentStreakDays, double? LongestStreakDays, double? LongestRunningTurnSeconds);
-public sealed record UsageWindow([property: JsonRequired] double UsedPercent, double? WindowDurationMinutes, string? ResetsAt)
+public sealed record UsageWindow(double? UsedPercent, double? WindowDurationMinutes, string? ResetsAt)
 {
-    public double Remaining => Math.Clamp(100 - UsedPercent, 0, 100);
+    [JsonIgnore]
+    public double? Remaining => UsedPercent is double used ? Math.Clamp(100 - used, 0, 100) : null;
     public string Title => WindowDurationMinutes switch { 300 => "5-hour", 10080 => "Weekly", null => "Usage", var n => $"{n / 60:0.#}-hour" };
     public string ResetLabel(DateTimeOffset now)
     {

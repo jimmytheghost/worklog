@@ -82,6 +82,14 @@ public partial class MainWindow
             panel.Children.Add(Text((cached ? "Saved snapshot · " : "") + info.Label, 12));
             if (info.Detail is string detail) panel.Children.Add(Text(detail, 11, "Muted"));
             if (info.Extras is string extras) panel.Children.Add(Text(extras, 11, "Muted"));
+            var cycles = suno.RecentCycles(now);
+            if (cycles.Length > 0) panel.Children.Add(Text("Recent cycles · usage at last check", 12));
+            foreach (var cycle in cycles)
+            {
+                var when = Display.Timestamp(cycle.LastObservedAt, data.Timezone, true);
+                var refill = cycle.Refill ? " · Refill observed" : "";
+                panel.Children.Add(Text($"{when} · {cycle.UsageLabel}{refill}", 11, "Muted"));
+            }
         }
     }
 

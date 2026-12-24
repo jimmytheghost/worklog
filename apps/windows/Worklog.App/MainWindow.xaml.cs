@@ -205,7 +205,9 @@ public partial class MainWindow : Window, IDisposable
         System.Windows.Automation.AutomationProperties.SetName(ViewButton, "Show " + destination);
         var stamp = snapshot?.Sources.Select(s => DateTimeOffset.TryParse(s.LastSucceededAt, out var t) ? t : (DateTimeOffset?)null).Max();
         Status.Text = error ?? (snapshot == null ? "Waiting for service" : "Updated " + Age(stamp?.ToString("O") ?? snapshot.GeneratedAt));
-        if (cached) Status.Text = "Saved snapshot · " + Age(snapshot?.GeneratedAt);
+        if (cached) Status.Text = (error == "Offline" ? "Offline · " : "") + "Saved snapshot · " + Age(snapshot?.GeneratedAt);
+        else if (error == null && snapshot?.Sources.Any(s => s.Freshness == "stale" || s.Status == "failed") == true)
+            Status.Text = "Check sources · " + Status.Text;
         if (settings) { RenderSettings(); return; }
         if (snapshot is null)
         {

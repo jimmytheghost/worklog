@@ -115,7 +115,6 @@ Check(ranges.Read("week","UTC") is { Metrics.TokensKnowledge:"partial", RecentAc
 Check(ranges.Read("day","UTC") == null && ranges.Read("week","America/Denver") == null, "Never reuse an unrelated period or timezone");
 ranges.Save(range with { GeneratedAt = null, Period = "day" });
 Check(ranges.Read("day","UTC") == null, "No saved range of unknown age");
-try { JsonSerializer.Deserialize<UsageWindow>("{}", Snapshot.Json); throw new Exception("Missing usage reported as 100%"); } catch (JsonException) { }
 ActivityTests.Run();
 UsageTests.Run();
 Console.WriteLine("Dashboard activity, usage, preferences and range cache checks passed.");

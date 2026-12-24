@@ -1,7 +1,6 @@
 using System.Drawing;
 using System.Windows;
 using Forms = System.Windows.Forms;
-using Point = System.Drawing.Point;
 
 namespace Worklog.App;
 
@@ -39,8 +38,12 @@ public partial class App : System.Windows.Application
         using var bitmap = new Bitmap(32, 32);
         using var graphics = Graphics.FromImage(bitmap);
         graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        using var pen = new Pen(Color.FromArgb(64, 243, 223), 3);
-        graphics.DrawLines(pen, new Point[] { new(1, 17), new(8, 17), new(12, 7), new(18, 26), new(23, 13), new(26, 17), new(31, 17) });
+        using var pen = new Pen(Color.FromArgb(188, 247, 118), 3) {
+            StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round
+        };
+        int[] heights = [4, 14, 26, 10, 20, 10, 4];
+        for (int i = 0; i < heights.Length; i++)
+            graphics.DrawLine(pen, 4 + 4 * i, 16 - heights[i] / 2, 4 + 4 * i, 16 + heights[i] / 2);
         var handle = bitmap.GetHicon();
         try { using var temporary = Icon.FromHandle(handle); return (Icon)temporary.Clone(); }
         finally { DestroyIcon(handle); }

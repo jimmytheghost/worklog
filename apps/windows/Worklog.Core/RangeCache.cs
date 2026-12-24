@@ -14,6 +14,4 @@ public sealed class RangeCache
 
     public Summary? Read(string period, string timezone) =>
         summaries.TryGetValue(period, out var item) && item.Timezone == timezone ? item : null;
-
-    public IEnumerable<Summary> ForZone(string timezone) => summaries.Values.Where(s => s.Timezone == timezone);
 }
