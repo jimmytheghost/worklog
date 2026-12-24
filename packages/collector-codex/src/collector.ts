@@ -99,6 +99,22 @@ function chooseTerminal(
   return { status: turnStatus };
 }
 
+// Codex can emit a null usage notification immediately before an interruption.
+// The index corroborates the interruption, but its initial zero is not a usage reading.
+function interruptedWithoutUsage(
+  thread: CodexThreadRecord,
+  turn: CodexTurnRecord | undefined,
+  rollout: RolloutMetadata,
+): boolean {
+  const observed = rollout.latestTokenObservation?.observedAt;
+  return thread.indexedTokens === 0 && rollout.onlyNullTokenInfo === true && rollout.malformedMetadataLines === 0 &&
+    rollout.terminalStatus === "interrupted" && turn?.status === "interrupted" &&
+    turn.startedAt !== undefined && turn.completedAt !== undefined && rollout.terminalAt !== undefined &&
+    observed !== undefined && turn.startedAt <= observed && observed <= rollout.terminalAt &&
+    // The turn index stores seconds, while the rollout preserves milliseconds.
+    turn.completedAt.slice(0, 19) === rollout.terminalAt.slice(0, 19);
+}
+
 function insideRoot(root: string, path: string): boolean {
   const child = relative(toNamespacedPath(root), toNamespacedPath(path));
   return child !== "" && child !== ".." && !child.startsWith(".." + sep) && !isAbsolute(child);
@@ -263,6 +279,8 @@ export class CodexCollector {
           !metadata.latestTokenObservation.countersAvailable
         ) {
           sessionsMissingCounters += 1;
+          // Keep the unknown minute and the coverage gap even on a successful sync.
+          if (evidence && interruptedWithoutUsage(thread, latestTurns.get(thread.id), metadata)) continue;
           warnings.push({
             code: "missing_counters",
             sessionId: thread.id,

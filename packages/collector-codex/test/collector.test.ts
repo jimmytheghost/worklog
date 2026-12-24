@@ -453,6 +453,65 @@ describe("CodexCollector", () => {
     });
   });
 
+  it.each([false, true])("keeps interrupted null usage unknown without a sync warning (archive=%s)", async archive => {
+    const fixture = await fixtureRoot();
+    const path = join(fixture.root, "sessions", "rollout-child.jsonl");
+    const header = readFileSync(path, "utf8").split("\n")[0]!;
+    const event = (type: string, fields = {}) => JSON.stringify({
+      timestamp: "2026-08-30T02:01:00.123Z", type: "event_msg", payload: { type, ...fields },
+    });
+    const write = (rows: string[]) => {
+      const data = [header, ...rows, event("turn_aborted")].join("\n");
+      writeFileSync(archive ? path + ".zst" : path, archive ? zstdCompressSync(data) : data);
+    };
+    if (archive) unlinkSync(path);
+    const empty = event("token_count", { info: null });
+    write([empty]);
+    const db = new BetterSqlite3(fixture.stateDatabase);
+    const history = new BetterSqlite3(fixture.historyDatabase);
+    const collector = new CodexCollector({ codexRoot: fixture.root, now: () => NOW });
+    try {
+      // A different session's incomplete counters still need attention.
+      history.exec("UPDATE thread_turns SET status='interrupted' WHERE thread_id='session-child'");
+      const mixed = await collector.collect();
+      expect(mixed.warnings.map(w => w.sessionId)).toEqual(["session-missing"]);
+      db.exec("DELETE FROM threads WHERE id='session-missing'");
+      const result = await collector.collect();
+      expect(result.warnings).toEqual([]);
+      expect(result.coverage).toMatchObject({ sessionsMissingCounters: 1, completeness: "partial" });
+      expect(result.tokenBuckets).toContainEqual({
+        sessionId: "session-child", instant: "2026-08-30T02:01:00.000Z", tokens: null, partial: true,
+      });
+      expect(result.events).toContainEqual(expect.objectContaining({
+        sessionId: "session-child", eventType: "codex.usage.recorded",
+        payload: expect.objectContaining({ countersAvailable: false }),
+      }));
+
+      const expectWarning = async () => expect((await collector.collect()).warnings).toEqual([
+        expect.objectContaining({ sessionId: "session-child", code: "missing_counters" }),
+      ]);
+      // Recheck the current index even when the rollout itself is cached.
+      history.exec("UPDATE thread_turns SET status='completed' WHERE thread_id='session-child'");
+      await expectWarning();
+      history.exec("UPDATE thread_turns SET status='interrupted', completed_at=1788055261 WHERE thread_id='session-child'");
+      await expectWarning();
+      history.exec("UPDATE thread_turns SET completed_at=1788055260 WHERE thread_id='session-child'");
+      db.exec("UPDATE threads SET tokens_used=12 WHERE id='session-child'");
+      await expectWarning();
+      db.exec("UPDATE threads SET tokens_used=0 WHERE id='session-child'");
+      const incomplete = event("token_count", { info: { total_token_usage: { total_tokens: 12 } } });
+      write([incomplete]);
+      await expectWarning();
+      write([incomplete, empty]);
+      await expectWarning();
+      write([event("token_count")]);
+      await expectWarning();
+    } finally {
+      history.close();
+      db.close();
+    }
+  });
+
   it("supersedes a complete counter snapshot when a later sync observes incomplete counters", async () => {
     const fixture = await fixtureRoot();
     const collector = new CodexCollector({ codexRoot: fixture.root, now: () => NOW });

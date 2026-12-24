@@ -170,6 +170,7 @@ async function parseRollout(
   let terminalDurationMilliseconds: number | undefined;
   let malformedMetadataLines = 0;
   let missingCumulativeCounters = false;
+  let onlyNullTokenInfo = true;
   const tokenBuckets = new Map<string, TokenBucket>();
   let previousTotal: number | undefined;
   let sawSessionStart = false;
@@ -224,6 +225,7 @@ async function parseRollout(
 
     if (metadata.type === "token_count") {
       const instant = isoInstant(envelope.timestamp);
+      onlyNullTokenInfo &&= sawSessionStart && metadata.info === null && instant !== undefined && instant >= startedAt;
       if (!instant && belongsToSession) gap = true;
       if (instant && belongsToSession && instant >= startedAt) {
         const info = metadata.info as {
@@ -292,5 +294,6 @@ async function parseRollout(
     ...(terminalDurationMilliseconds === undefined ? {} : { terminalDurationMilliseconds }),
     malformedMetadataLines,
     missingCumulativeCounters,
+    ...(latestTokenObservation && onlyNullTokenInfo ? { onlyNullTokenInfo: true as const } : {}),
   };
 }

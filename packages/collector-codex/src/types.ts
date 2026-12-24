@@ -109,6 +109,8 @@ export interface RolloutMetadata {
   terminalDurationMilliseconds?: number;
   malformedMetadataLines: number;
   missingCumulativeCounters: boolean;
+  /** Every token event explicitly had null info. Omitted or malformed fields do not qualify. */
+  onlyNullTokenInfo?: true;
 }
 
 export interface CodexSessionMetadata {
