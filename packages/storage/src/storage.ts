@@ -273,6 +273,8 @@ type TokenEvidence = {
   minute: boolean;
   checkpoint: number | null;
   legacy: number | null;
+  // Retain timing only for the intraday query, never for a full history read.
+  readings?: { instant: string; tokens: number }[];
 };
 
 function sumSessionTokens(observations: Iterable<TokenEvidence>) {
@@ -548,7 +550,7 @@ export class Storage {
       gte(normalizedEvents.occurredAt, query.start),
       lt(normalizedEvents.occurredAt, query.end),
     )).all();
-    type ActiveSession = { sessionId: string | null; role: "primary" | "subagent" };
+    type ActiveSession = { firstAt: string; sessionId: string | null; role: "primary" | "subagent" };
     const sessionsByDay = new Map<string, Map<string, ActiveSession>>();
     const dateByMinute = new Map<string, string>();
     for (const row of rows) {
@@ -559,16 +561,19 @@ export class Storage {
       const prior = sessions.get(payload.sourceSessionId);
       // A later sync can discover a parent missing from an earlier observation.
       sessions.set(payload.sourceSessionId, {
+        firstAt: prior && prior.firstAt < row.occurredAt ? prior.firstAt : row.occurredAt,
         sessionId: prior && prior.sessionId !== row.sessionId ? null : row.sessionId,
         role: prior?.role === "subagent" ? "subagent" : payload.agentRole,
       });
       sessionsByDay.set(date, sessions);
     }
     // Indexed increases can be the only evidence of a resumed session.
-    for (const { sessionId, role, localDate } of threadDeltas(this.sqlite, query)) {
+    for (const { sessionId, role, localDate, observedAt } of threadDeltas(this.sqlite, query)) {
       if (role === "unknown") continue;
       const sessions = sessionsByDay.get(localDate) ?? new Map<string, ActiveSession>();
-      if (!sessions.has(sessionId)) sessions.set(sessionId, { sessionId, role });
+      const prior = sessions.get(sessionId);
+      if (!prior) sessions.set(sessionId, { sessionId, role, firstAt: observedAt });
+      else if (observedAt < prior.firstAt) prior.firstAt = observedAt;
       sessionsByDay.set(localDate, sessions);
     }
     return sessionsByDay;
@@ -622,7 +627,7 @@ export class Storage {
     })();
   }
 
-  private dailyTokenEvidence(query: CodexObservedTokenQuery & { timeZone: string }) {
+  private dailyTokenEvidence(query: CodexObservedTokenQuery & { timeZone: string }, collectTiming = false) {
     assertUtcInstant(query.start, "start");
     assertUtcInstant(query.end, "end");
     if (query.end <= query.start) throw new RangeError("end must be after start");
@@ -665,14 +670,21 @@ export class Storage {
         tokens: null, partial: false, minute: false, checkpoint: null, legacy: null,
       };
       if (row.kind === "minute") {
+        // A minute record supersedes checkpoints for the entire session-day.
+        if (!observation.minute) delete observation.readings;
         observation.minute = true;
-        if (row.tokens !== null) observation.tokens = (observation.tokens ?? 0) + row.tokens;
+        if (row.tokens !== null) {
+          observation.tokens = (observation.tokens ?? 0) + row.tokens;
+          if (collectTiming) (observation.readings ??= []).push({ instant: row.instant, tokens: row.tokens });
+        }
         if (row.partial) observation.partial = true;
       } else if (row.kind === "codex.session.started" && observation.checkpoint === null) {
         observation.checkpoint = 0;
       } else if (row.kind === "codex.usage.recorded") {
         if (row.tokens !== null && observation.checkpoint !== null && row.tokens >= observation.checkpoint) {
-          observation.legacy = (observation.legacy ?? 0) + row.tokens - observation.checkpoint;
+          const tokens = row.tokens - observation.checkpoint;
+          observation.legacy = (observation.legacy ?? 0) + tokens;
+          if (collectTiming && !observation.minute) (observation.readings ??= []).push({ instant: row.instant, tokens });
         }
         observation.checkpoint = row.tokens;
       }
@@ -681,13 +693,14 @@ export class Storage {
     }
     // Use a single evidence stream per thread/day. Recovered minute or legacy
     // evidence replaces the fallback on replay, never adding it a second time.
-    for (const { sessionId, tokens, localDate } of threadDeltas(this.sqlite, query)) {
+    for (const { sessionId, tokens, localDate, observedAt } of threadDeltas(this.sqlite, query)) {
       const sessions = days.get(localDate) ?? new Map<string, TokenEvidence>();
       const observation = sessions.get(sessionId) ?? {
         tokens: null, partial: false, minute: false, checkpoint: null, legacy: null,
       };
       if (observation.minute || observation.legacy !== null) continue;
       observation.tokens = (observation.tokens ?? 0) + tokens;
+      if (collectTiming) (observation.readings ??= []).push({ instant: observedAt, tokens });
       observation.partial = true;
       sessions.set(sessionId, observation);
       days.set(localDate, sessions);
@@ -699,6 +712,33 @@ export class Storage {
     return Array.from(this.dailyTokenEvidence(query), ([localDate, sessions]) => ({
       localDate, ...sumSessionTokens(sessions.values()),
     })).sort((a, b) => a.localDate.localeCompare(b.localDate));
+  }
+
+  /** Resolve roles and evidence for the whole day before splitting into elapsed
+   * hours. A resumed session contributes once, at its first activity that day. */
+  queryHourlyCodexActivity(query: { start: string; end: string; timeZone: string }) {
+    const start = Date.parse(query.start);
+    const hours = new Map<number, { agents: number; subagents: number; tokens: number | null }>();
+    const hourAt = (instant: string) => {
+      const index = Math.floor((Date.parse(instant) - start) / 3_600_000);
+      const hour = hours.get(index) ?? { agents: 0, subagents: 0, tokens: null };
+      hours.set(index, hour);
+      return hour;
+    };
+    for (const sessions of this.dailyAgentSessions(query).values()) {
+      for (const { firstAt, role } of sessions.values()) {
+        hourAt(firstAt)[role === "subagent" ? "subagents" : "agents"]++;
+      }
+    }
+    for (const sessions of this.dailyTokenEvidence(query, true).values()) {
+      for (const session of sessions.values()) {
+        for (const { instant, tokens } of session.readings ?? []) {
+          const hour = hourAt(instant);
+          hour.tokens = (hour.tokens ?? 0) + tokens;
+        }
+      }
+    }
+    return hours;
   }
 
   /** Only one unambiguous public repository may be named for a session, including

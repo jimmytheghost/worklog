@@ -52,6 +52,11 @@ struct SnapshotStoreTests {
         RefreshURLProtocol.handler = { request in
             switch request.url?.path {
             case "/api/snapshot": return (200, json)
+            case "/api/summary" where request.url?.query == "period=day": return (200, """
+                {"schemaVersion":1,"period":"day","timezone":"UTC","generatedAt":"2026-11-10T00:10:00Z",
+                 "metrics":{"tokens":13,"commits":1,"pushes":0,"activeDays":1,"projects":1},
+                 "recentActivity":[],"hourlyActivity":[{"date":"2026-11-10T00:00:00Z","tokens":13,"commits":1}]}
+                """)
             case "/api/summary": return (200, """
                 {"schemaVersion":1,"period":"month","timezone":"UTC","generatedAt":"2026-11-10T12:00:00Z",
                  "metrics":{"tokens":0,"tokensKnowledge":"partial","commits":2,"pushes":0,"activeDays":1,"projects":1},
@@ -73,6 +78,15 @@ struct SnapshotStoreTests {
         let restored = makeStore()
         #expect(restored.usingCachedPeriod && restored.metric("commits") == 2)
         #expect(restored.meaningfulActivity.first?.projectName == "Sample")
+        preferences.set("day", forKey: "worklog.selectedPeriod")
+        let day = makeStore()
+        await day.load()
+        let offline = makeStore()
+        #expect(offline.usingCachedPeriod && offline.metric("commits") == 1)
+        #expect(offline.periodSummary?.hourlyActivity?.first?.tokens == 13)
+        preferences.set("month", forKey: "worklog.selectedPeriod")
+        let month = makeStore()
+        #expect(month.metric("commits") == 2 && month.periodSummary?.hourlyActivity == nil)
         preferences.set("year", forKey: "worklog.selectedPeriod")
         let year = makeStore()
         await year.load() // Mismatched response must not replace the calendar-year summary.

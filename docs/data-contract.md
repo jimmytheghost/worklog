@@ -130,6 +130,8 @@ The native summary ranges use local calendar boundaries and half-open intervals.
 - `year`: the current local calendar year through today.
 - `all`: all recorded dates through today.
 
+The local `GET /api/summary?period=day` response includes `hourlyActivity` for the Mac Overview. Each row uses the heatmap metric fields and a UTC `date` instant for the hour starting at or after reporting midnight. The series ends with the current hour. Elapsed hours keep the two fall-back hours distinct and skip the missing spring hour. Count each session in its first active hour with the final daily role, each project at its first Git event, and each token increase when observed. Resolve token evidence for the whole session-day before grouping it into hours. No hourly evidence means an unavailable reading. Older caches can omit the series. All native summary ranges include `metrics.pushKinds` with counts for each recorded operation type and `unknown` for legacy observations. These local fields do not change public feeds.
+
 The native heatmap uses a trailing 90-day local window independent of the summary range. The public website's 90-day window ends on the current reporting date and stays fixed when visitors change the history month. Monthly Work History uses a calendar month.
 
 ## Provenance, confidence, completeness, and freshness

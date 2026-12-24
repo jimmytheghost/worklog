@@ -48,39 +48,83 @@ extension ActivityPeriod {
         case .year, .all: title
         }
     }
-    // Daily observations only. Keep context explicit when the chart and totals differ.
+
     var trendLength: Int {
         switch self {
-        case .day, .week: 7
+        case .day: 1
+        case .week: 7
         case .month: 30
         case .year, .all: 90
         }
     }
+
+    var trendTitle: String { self == .day ? "Today by hour" : "Last \(trendLength) days" }
 }
 
 struct ActivityTrend {
     struct Sample {
         let date: String
+        let hourLabel: String?
+        var label: String { hourLabel ?? ActivityDayLabel.formatted(date) }
         let value: Double?
         let height: Double?
         let partial: Bool
     }
     let samples: [Sample]
 
-    init(days: [DashboardSnapshot.DayActivity], period: ActivityPeriod, metric: TrendMetric?) {
-        let rows = HeatmapCalendar(days).days.suffix(period.trendLength)
+    init(days: [DashboardSnapshot.DayActivity], period: ActivityPeriod, metric: TrendMetric?,
+         summary: PeriodSummary? = nil) {
+        let rows: [DashboardSnapshot.DayActivity]
+        let hoursByIndex: [String]?
+        if period == .day {
+            // A legacy cache can have totals without hourly evidence. Never substitute daily points.
+            guard let summary, summary.period == .day, let hours = summary.hourlyActivity,
+                  let zone = TimeZone(identifier: summary.timezone) else {
+                samples = []
+                return
+            }
+            rows = hours
+            hoursByIndex = Self.hourLabels(hours, in: zone)
+        } else {
+            rows = Array(HeatmapCalendar(days).days.suffix(period.trendLength))
+            hoursByIndex = nil
+        }
         let metrics = metric.map { [$0] } ?? TrendMetric.allCases
         let peaks = metrics.map { field in max(1, rows.compactMap(field.value).max() ?? 0) }
-        samples = rows.map { row in
+        samples = rows.enumerated().map { index, row in
             // As on the website, overall averages the measured series relative to their own peaks.
             let values = zip(metrics, peaks).compactMap { field, peak in field.value(row).map { $0 / peak } }
             let partial = values.count != metrics.count || metrics.contains {
                 row.partialMetrics?.contains($0.rawValue.lowercased()) == true
             }
             let height = values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
-            return Sample(date: row.date, value: metric == nil ? height.map { $0 * 100 } : metric?.value(row),
+            return Sample(date: row.date, hourLabel: hoursByIndex?[index],
+                          value: metric == nil ? height.map { $0 * 100 } : metric?.value(row),
                           height: height, partial: partial)
         }
+    }
+
+    private static func hourLabels(_ hours: [DashboardSnapshot.DayActivity], in zone: TimeZone) -> [String] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = zone
+        formatter.dateFormat = "HH:mm"
+        let iso = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        let instants = hours.map { (try? iso.parse($0.date)) ?? (try? Date.ISO8601FormatStyle().parse($0.date)) }
+        let labels = instants.map { $0.map(formatter.string) ?? "—" }
+        // On a fall-back day, distinguish the two readings at the same wall time.
+        guard Set(labels).count < labels.count else { return labels }
+        formatter.dateFormat = "HH:mm z"
+        return zip(instants, labels).map { instant, label in
+            guard let instant, labels.filter({ $0 == label }).count > 1 else { return label }
+            return formatter.string(from: instant)
+        }
+    }
+
+    var tickIndices: [Int] {
+        guard samples.count > 1 else { return Array(samples.indices) }
+        let count = min(samples.count, samples.count == 7 ? 4 : 5)
+        return (0..<count).map { Int((Double(samples.count - 1) * Double($0) / Double(count - 1)).rounded()) }
     }
 }
 
@@ -96,7 +140,8 @@ struct OverviewView: View {
     private var periodChoices: [ActivityPeriod] { [.day, .week, .month] }
 
     var body: some View {
-        let trend = ActivityTrend(days: snapshot.displayedHeatmapDays, period: period, metric: selected)
+        let trend = ActivityTrend(days: snapshot.displayedHeatmapDays, period: period, metric: selected,
+                                  summary: store.periodSummary)
         VStack(spacing: 0) {
             HStack(spacing: 7) {
                 Image(systemName: "waveform.path.ecg").foregroundStyle(theme.accent)
@@ -113,7 +158,7 @@ struct OverviewView: View {
             }
             .frame(height: 65)
             theme.line.frame(height: 1)
-            plot(trend.samples)
+            plot(trend)
                 .padding(.horizontal, 14)
                 .onChange(of: period) { hovered = nil }
                 .onChange(of: selected) { hovered = nil }
@@ -209,6 +254,14 @@ struct OverviewView: View {
         let value = store.metric(metric.key)
         let incomplete = value != nil && partial(metric)
         let label = (value?.formatted() ?? "Unavailable") + (incomplete ? " (partial)" : "")
+        let action = active ? "Show overall activity" : period == .day ? "Show hourly trend" : "Show daily trend"
+        let detail: String? = switch metric {
+        case .pushes: store.periodSummary?.metrics.pushDetails ?? "Includes force pushes and branch creations and deletions."
+        case .commits: "Authored commits seen on GitHub, counted once per repository by committer date."
+        case .tokens: "Token increases observed on this Mac. Codex reports account usage separately."
+        case .agents, .subagents, .projects: period == .day ? "Counted in the first hour of activity today." : nil
+        }
+        let help = [detail, action].compactMap { $0 }.joined(separator: "\n")
         let stack = compact ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
         return Button { selected = active ? nil : metric } label: {
             stack {
@@ -235,20 +288,22 @@ struct OverviewView: View {
         .accessibilityLabel(metric.title)
         .accessibilityValue(label)
         .accessibilityAddTraits(active ? .isSelected : [])
-        .help("\(metric.title) · \(label) · " + (active ? "Show overall activity" : "Show daily trend"))
+        .accessibilityHint(help)
+        .help("\(metric.title) · \(label)\n\(help)")
     }
 
     private func reading(_ sample: ActivityTrend.Sample) -> String {
         let amount = sample.value.map { value in
             selected == nil ? "\(Int(value.rounded())) / 100" : value.formatted()
         } ?? "Unavailable"
-        return "\(ActivityDayLabel.formatted(sample.date)) · \(amount)" + (sample.value != nil && sample.partial ? "*" : "")
+        return "\(sample.label) · \(amount)" + (sample.value != nil && sample.partial ? "*" : "")
     }
 
-    private func plot(_ samples: [ActivityTrend.Sample]) -> some View {
+    private func plot(_ trend: ActivityTrend) -> some View {
+        let samples = trend.samples
         let title = selected?.title ?? "Overall activity"
         let index = hovered.flatMap { samples.indices.contains($0) ? $0 : nil }
-        let gaps = samples.contains { $0.partial } || TrendMetric.allCases.contains { partial($0) }
+        let gaps = samples.contains { $0.partial } || (selected.map(partial) ?? TrendMetric.allCases.contains { partial($0) })
         return VStack(spacing: 6) {
             HStack(spacing: 5) {
                 Capsule().fill(color).frame(width: 12, height: 2)
@@ -262,15 +317,16 @@ struct OverviewView: View {
                     } else {
                         Text(store.usingCachedPeriod ? "Cached" : store.periodIsLoading ? "Loading…" : "No totals")
                     }
-                    Text("· \(period.trendLength)d trend")
+                    Text("· \(period.trendTitle)")
                 } else {
                     if gaps { Text("* Partial") }
-                    Text("· Last \(period.trendLength) days")
+                    Text("· \(period.trendTitle)")
                 }
             }
             .lineLimit(1).minimumScaleFactor(0.82)
             .font(.worklogMono(11))
-            .help("Overall averages available daily counts relative to their own peaks. * Partial coverage or missing observations. Tokens are observed on this Mac.")
+            .help("Overall averages available counts relative to their own peaks. * Partial coverage or missing observations. Tokens are observed on this Mac."
+                  + (period == .day ? " Hours follow \(snapshot.timezone). Agents, subagents and projects count in their first active hour today." : ""))
             if samples.contains(where: { $0.height != nil }) {
                 TrendLine(samples: samples, color: color, hovered: index)
                     .overlay {
@@ -286,22 +342,23 @@ struct OverviewView: View {
                         }
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(title), last \(period.trendLength) days")
+                    .accessibilityLabel("\(title), \(period.trendTitle), \(snapshot.timezone)")
                     .accessibilityValue(reading(samples[index ?? samples.count - 1]))
                     .accessibilityAdjustableAction { direction in
                         let next = (index ?? samples.count - 1) + (direction == .increment ? 1 : -1)
                         if samples.indices.contains(next) { hovered = next }
                     }
                 HStack(spacing: 0) {
-                    let tickCount = samples.count == 7 ? 4 : 5
-                    ForEach(0..<tickCount, id: \.self) { tick in
+                    ForEach(trend.tickIndices, id: \.self) { tick in
                         if tick > 0 { Spacer(minLength: 0) }
-                        Text(ActivityDayLabel.formatted(samples[(samples.count - 1) * tick / (tickCount - 1)].date))
+                        Text(samples[tick].label)
                             .font(.worklogMono(10)).lineLimit(1)
                     }
                 }
             } else {
-                Text("No daily readings for this period").font(.callout).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(period == .day ? (store.periodIsLoading ? "Loading hourly activity…" : "No hourly readings for today")
+                     : "No daily readings for this period")
+                    .font(.callout).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .foregroundStyle(theme.muted)
@@ -325,8 +382,8 @@ private struct TrendLine: View {
                 context.stroke(line, with: .color(theme.line), style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
             }
             let points: [CGPoint?] = samples.enumerated().map { i, sample in
-                sample.height.map { CGPoint(x: 7 + (size.width - 14) * CGFloat(i) / CGFloat(max(1, samples.count - 1)),
-                                            y: baseline - CGFloat($0) * (baseline - 7)) }
+                let x = samples.count == 1 ? size.width / 2 : 7 + (size.width - 14) * CGFloat(i) / CGFloat(samples.count - 1)
+                return sample.height.map { CGPoint(x: x, y: baseline - CGFloat($0) * (baseline - 7)) }
             }
             // Missing values break the line. An isolated reading stays visible as a dot.
             for group in points.split(separator: nil) {

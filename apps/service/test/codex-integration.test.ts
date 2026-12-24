@@ -317,7 +317,8 @@ describe("Codex service integration", () => {
       ["main-id", "primary", "2026-08-31T05:59:00.000Z"],
       ["main-id", "primary", "2026-08-31T06:00:00.000Z"],
       ["child-id", "primary", "2026-08-31T06:01:00.000Z"],
-      ["child-id", "subagent", "2026-08-31T06:02:00.000Z"],
+      ["child-id", "subagent", "2026-08-31T07:02:00.000Z"],
+      ["main-id", "primary", "2026-08-31T08:15:00.000Z"],
     ] as const) {
       result.events.push(event("codex.session.activity_observed", at, { sourceSessionId: id, agentRole }, { sessionId: id }));
     }
@@ -326,7 +327,13 @@ describe("Codex service integration", () => {
     expect((await get("/api/summary?period=day")).metrics.agents).toBeNull();
     await app.inject({ method: "POST", url: "/api/sync/codex" });
     await app.inject({ method: "POST", url: "/api/sync/codex" });
-    expect((await get("/api/summary?period=day")).metrics).toMatchObject({ agents: 1, subagents: 1 });
+    const today = await get("/api/summary?period=day");
+    expect(today.metrics).toMatchObject({ agents: 1, subagents: 1 });
+    expect(today.hourlyActivity[0]).toMatchObject({ agents: 1, subagents: 1 });
+    expect(today.hourlyActivity[1]).toMatchObject({ agents: 0, subagents: 0 });
+    expect(today.hourlyActivity[2]).toMatchObject({ agents: 0, subagents: 0 });
+    expect(today.hourlyActivity[4].tokens).toBe(140);
+    expect(today.hourlyActivity[5].tokens).toBe(50);
     const monthly = await get("/api/history?month=2026-08");
     expect(monthly.summary).toMatchObject({ agents: 2, subagents: 2 });
     expect(monthly.agentActivity).toEqual([

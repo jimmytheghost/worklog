@@ -60,6 +60,7 @@ describe("period summary", () => {
     const month = buildPeriodSummary(value, {
       period: "month", timeZone: "America/Denver", now: new Date("2026-09-03T05:59:59.999Z"),
     });
+    expect(month).not.toHaveProperty("hourlyActivity");
     expect(month.metrics).toMatchObject({ commits: 2, pushes: 0, activeDays: 2, projects: 1 });
     expect(month.recentActivity.map((event) => event.occurredAt)).toEqual([
       "2026-09-03T05:59:59.999Z", "2026-08-04T06:00:00.000Z",
@@ -75,5 +76,48 @@ describe("period summary", () => {
     expect(day.metrics).toMatchObject({ commits: 1, pushes: 0, activeDays: 1, projects: 1 });
     expect(day.recentActivity[0]).toMatchObject({ projectName: "worklog", summary: "Add range picker" });
     expect(day.generatedAt).toBe("2026-09-01T04:00:00.000Z");
+  });
+
+  it("buckets the full calendar day through this hour, preserving zeroes, gaps and distinct projects", () => {
+    const value = storage();
+    const now = new Date("2026-08-31T09:21:00.000Z");
+    value.upsertCoverage({
+      sourceId: "github:primary", coverageKey: "github:primary:commits", metric: "commits",
+      completeness: "partial", lastSucceededAt: "2026-08-31T08:59:00.000Z",
+    });
+    value.insertEvents([
+      commit("2026-08-31T05:59:59.999Z"),
+      commit("2026-08-31T06:00:00.000Z", "b".repeat(40)),
+      commit("2026-08-31T06:59:59.999Z", "c".repeat(40)),
+      commit("2026-08-31T07:00:00.000Z", "d".repeat(40)),
+    ]);
+    value.upsertTokenBuckets([
+      { sessionId: "synthetic", instant: "2026-08-31T06:01:00.000Z", tokens: 0, partial: false },
+      { sessionId: "synthetic", instant: "2026-08-31T08:03:00.000Z", tokens: 12, partial: true },
+      { sessionId: "synthetic", instant: "2026-08-31T08:04:00.000Z", tokens: 7, partial: false },
+    ]);
+    const day = buildPeriodSummary(value, { period: "day", timeZone: "America/Denver", now });
+    const hours = day.hourlyActivity!;
+    expect(hours).toHaveLength(4);
+    expect(hours.map(row => row.commits)).toEqual([2, 1, 0, null]);
+    expect(hours.map(row => row.projects)).toEqual([1, 0, 0, null]);
+    expect(hours.map(row => row.tokens)).toEqual([0, null, 19, null]);
+    expect(hours.every(row => row.pushes === null && row.agents === null && row.subagents === null)).toBe(true);
+    expect(hours[2]?.partialMetrics).toContain("tokens");
+    expect(day.metrics).toMatchObject({ commits: 3, projects: 1, tokens: 19 });
+    expect(JSON.stringify(hours)).not.toMatch(/synthetic|sessionId|repositoryId|subject/);
+  });
+
+  it.each([
+    ["2026-03-09T05:59:00.000Z", "2026-03-08T07:00:00.000Z", 23],
+    ["2026-11-02T06:59:00.000Z", "2026-11-01T06:00:00.000Z", 25],
+    ["2026-12-24T07:01:00.000Z", "2026-12-24T07:00:00.000Z", 1],
+  ])("keeps distinct hourly instants from Denver midnight to %s", (instant, first, count) => {
+    const day = buildPeriodSummary(storage(), { period: "day", timeZone: "America/Denver", now: new Date(instant) });
+    const hours = day.hourlyActivity!;
+    expect(hours).toHaveLength(count);
+    expect(hours[0]?.date).toBe(first);
+    expect(new Set(hours.map(row => row.date)).size).toBe(count);
+    expect(hours.at(-1)?.date).toBe(instant.slice(0, 13) + ":00:00.000Z");
   });
 });

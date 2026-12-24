@@ -76,6 +76,7 @@ describe("optional Codex thread index", () => {
   it("prefers recovered legacy then minute evidence instead of summing overlapping counters", () => {
     scan("10:00", thread(130));
     scan("10:10", thread(140));
+    expect(store.queryHourlyCodexActivity(range).get(3)).toEqual({ tokens: 10, agents: 1, subagents: 0 });
     const checkpoint = (totalTokens: number, time: string) => ({
       eventId: time, eventType: "codex.usage.recorded", schemaVersion: 1,
       entityType: "codex_session", entityId: "example", sessionId: "example",
@@ -91,7 +92,11 @@ describe("optional Codex thread index", () => {
     });
     store.insertEvents([checkpoint(20, "10:02"), checkpoint(25, "10:05")]);
     expect(store.queryDailyObservedTokens(range)[0]?.tokens).toBe(5);
-    store.upsertTokenBuckets([{ sessionId: "example", instant: clock("10:03"), tokens: 7, partial: false }]);
+    expect(store.queryHourlyCodexActivity(range).get(3)?.tokens).toBe(5);
+    store.upsertTokenBuckets([{ sessionId: "example", instant: clock("11:03"), tokens: 7, partial: false }]);
     expect(store.queryDailyObservedTokens(range)[0]?.tokens).toBe(7);
+    const hours = store.queryHourlyCodexActivity(range);
+    expect(hours.get(3)?.tokens).toBeNull();
+    expect(hours.get(4)?.tokens).toBe(7);
   });
 });

@@ -17,6 +17,21 @@ struct PeriodSummary: Codable, Equatable {
         let pushes: Double
         let activeDays: Double
         let projects: Double
+        var pushKinds: [String: Int]? = nil
+
+        var pushDetails: String? {
+            guard let pushKinds, pushes > 0 else { return nil }
+            let names = [("push", "regular push", "regular pushes"),
+                         ("force_push", "force push", "force pushes"),
+                         ("branch_creation", "branch created", "branches created"),
+                         ("branch_deletion", "branch deleted", "branches deleted"),
+                         ("unknown", "unknown type", "unknown types")]
+            let parts = names.compactMap { key, one, many -> String? in
+                guard let count = pushKinds[key], count > 0 else { return nil }
+                return "\(count.formatted()) \(count == 1 ? one : many)"
+            }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        }
     }
 
     let schemaVersion: Int
@@ -25,6 +40,7 @@ struct PeriodSummary: Codable, Equatable {
     let metrics: Metrics
     let recentActivity: [DashboardSnapshot.Activity]
     var generatedAt: String? = nil
+    var hourlyActivity: [DashboardSnapshot.DayActivity]? = nil
 }
 
 struct DashboardSnapshot: Codable, Equatable {

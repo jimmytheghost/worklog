@@ -6,13 +6,15 @@ import {
 } from "@agent-dashboard/domain";
 import type { Storage } from "@agent-dashboard/storage";
 import { buildAgentActivity } from "./agent-activity.js";
+import { GITHUB_SOURCE_ID } from "./github-sync.js";
 
 export const PERIODS = ["day", "week", "month", "year", "all"] as const;
 export type SummaryPeriod = (typeof PERIODS)[number];
 
 type PeriodStorage = Pick<
   Storage,
-  "getCoverage" | "listGitActivityEvents" | "listProjects" | "queryDailyObservedTokens" | "queryDailyCodexAgentActivity"
+  "getCoverage" | "listGitActivityEvents" | "listProjects" | "queryDailyObservedTokens"
+  | "queryDailyCodexAgentActivity" | "queryHourlyCodexActivity"
 >;
 
 function shiftLocalDate(localDate: string, days: number): string {
@@ -40,6 +42,63 @@ export function boundsForPeriod(period: SummaryPeriod, timeZone: string, now = n
   };
 }
 
+function hourlyActivity(
+  storage: PeriodStorage,
+  range: { start: string; end: string; timeZone: string },
+  now: Date,
+  events: ReturnType<Storage["listGitActivityEvents"]>,
+  agentCoverage: ReturnType<Storage["getCoverage"]>,
+  partialTokens: boolean,
+) {
+  const start = Date.parse(range.start);
+  const hour = 3_600_000;
+  const commits = storage.getCoverage(`${GITHUB_SOURCE_ID}:commits`, now);
+  const pushes = storage.getCoverage(`${GITHUB_SOURCE_ID}:pushes`, now);
+  const codex = storage.queryHourlyCodexActivity(range);
+  // Count real elapsed hours from reporting midnight. DST days can have 23 or 25.
+  const hours = Array.from({ length: Math.floor((now.getTime() - start) / hour) + 1 },
+    () => ({ commits: 0, pushes: 0, projects: 0 }));
+  const projects = new Set<string>();
+  // Events are newest first. Credit each project to its first Git event today.
+  for (const event of events.toReversed()) {
+    const row = hours[Math.floor((Date.parse(event.occurredAt) - start) / hour)];
+    if (!row) continue;
+    if (event.eventType === "git.commit.discovered") row.commits++;
+    else if (event.eventType === "github.push.observed") row.pushes++;
+    if (event.repositoryId && !projects.has(event.repositoryId)) {
+      projects.add(event.repositoryId);
+      row.projects++;
+    }
+  }
+  return hours.map((git, index) => {
+    const date = new Date(start + index * hour).toISOString();
+    const end = new Date(start + (index + 1) * hour).toISOString();
+    const local = codex.get(index);
+    const hasCommits = git.commits > 0 || (commits?.lastSucceededAt ?? "") >= date;
+    const hasPushes = git.pushes > 0 || (pushes?.lastSucceededAt ?? "") >= date;
+    const hasAgents = Boolean(local?.agents || local?.subagents)
+      || (agentCoverage?.coverageStart !== undefined && agentCoverage.coverageStart < end
+        && (agentCoverage.coverageEnd ?? "") >= date);
+    const partialMetrics: string[] = [];
+    if (hasCommits && commits?.completeness !== "complete") partialMetrics.push("commits");
+    if (hasPushes && pushes?.completeness !== "complete") partialMetrics.push("pushes");
+    if ((hasCommits || hasPushes) && (commits?.completeness !== "complete" || pushes?.completeness !== "complete"))
+      partialMetrics.push("projects");
+    if (hasAgents && agentCoverage?.completeness !== "complete") partialMetrics.push("agents", "subagents");
+    if (local?.tokens != null && partialTokens) partialMetrics.push("tokens");
+    return {
+      date,
+      commits: hasCommits ? git.commits : null,
+      pushes: hasPushes ? git.pushes : null,
+      projects: hasCommits || hasPushes ? git.projects : null,
+      agents: hasAgents ? local?.agents ?? 0 : null,
+      subagents: hasAgents ? local?.subagents ?? 0 : null,
+      tokens: local?.tokens ?? null,
+      partialMetrics,
+    };
+  });
+}
+
 export function buildPeriodSummary(
   storage: PeriodStorage,
   options: { period: SummaryPeriod; timeZone: string; now?: Date },
@@ -50,8 +109,11 @@ export function buildPeriodSummary(
   const events = storage.listGitActivityEvents(range);
   const projectNames = new Map(storage.listProjects().map((project) => [project.id, project.name]));
   const tokenUsage = sumTokenDays(storage.queryDailyObservedTokens({ ...range, timeZone: options.timeZone }));
-  const { agents, subagents } = buildAgentActivity(storage, range, options.timeZone, options.now);
+  const { agents, subagents, coverage } = buildAgentActivity(storage, range, options.timeZone, now);
   const activeDays = new Set(events.map((event) => localDateForInstant(event.occurredAt, options.timeZone)));
+  const pushes = events.filter((event) => event.eventType === "github.push.observed");
+  const pushKinds = { push: 0, force_push: 0, branch_creation: 0, branch_deletion: 0, unknown: 0 };
+  for (const push of pushes) pushKinds[push.payload.activityKind ?? "unknown"]++;
 
   return {
     schemaVersion: 1,
@@ -59,13 +121,18 @@ export function buildPeriodSummary(
     period: options.period,
     timezone: options.timeZone,
     range,
+    ...(options.period === "day" ? {
+      hourlyActivity: hourlyActivity(storage, { ...range, timeZone: options.timeZone }, now, events, coverage,
+        tokenUsage.tokensKnowledge === "partial"),
+    } : {}),
     metrics: {
       tokens: tokenUsage.tokens,
       tokensKnowledge: tokenUsage.tokensKnowledge,
       agents,
       subagents,
       commits: events.filter((event) => event.eventType === "git.commit.discovered").length,
-      pushes: events.filter((event) => event.eventType === "github.push.observed").length,
+      pushes: pushes.length,
+      pushKinds,
       activeDays: activeDays.size,
       projects: new Set(events.flatMap((event) => event.repositoryId ?? [])).size,
     },

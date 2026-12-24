@@ -24,9 +24,9 @@ While I’m working, I can open Worklog to check my Codex allowance, see when it
 
 *The Mac and Windows apps show sample data. The website screenshots show my public dashboard on December 24, 2026.*
 
-- The [Mac menu bar](apps/macos/README.md) and [Windows tray](apps/windows/README.md) open on **Overview**. Click a metric for its daily trend. Click it again to see overall activity.
+- The [Mac menu bar](apps/macos/README.md) and [Windows tray](apps/windows/README.md) open on **Overview**. Click a metric for its trend. Click it again to see overall activity.
 - The grid icon opens **Heatmap**. The pulse icon brings you back. Click the colored dot for six themes with line previews.
-- Choose **Today**, **7 days**, **30 days**, **Year** or **All** for totals and recent work. The trend covers seven days for Today and 7 days, 30 for 30 days and 90 for longer ranges.
+- Choose **Today**, **7 days**, **30 days**, **Year** or **All** for totals and recent work. On the Mac, **Today** shows hourly activity from midnight. Hover over **Pushes** for a breakdown by operation. The Windows Today chart shows the last seven days. Both apps show daily points for 7 days, 30 days and the last 90 days of longer ranges.
 - The heat map covers 90 days. **All** adds the available commits, pushes, agents and subagents. **Both** combines commits and pushes. Individual filters include Commit, Push, Agents, Subagents and observed Tokens.
 - Both apps keep the last successful snapshot available if the service goes offline. The local API has the full monthly Git history at `GET /api/history?month=YYYY-MM`.
 

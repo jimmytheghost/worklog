@@ -10,7 +10,7 @@ Worklog should feel like a calm native instrument: compact, immediate, precise, 
 
 ### 1. Native popover / tray flyout
 
-On macOS and Windows the header has an icon to switch between Overview and Heatmap, a theme dot with a chevron, and Settings. The theme dropdown pairs each colored name with a line preview. Overview opens first, with range totals and a daily trend. Switching to the heatmap keeps the allowance dials, reset times, recent work and footer in place. Expand Usage remaining for account details. Refresh, View on Website and Quit stay outside the scrolling content.
+On macOS and Windows the header has an icon to switch between Overview and Heatmap, a theme dot with a chevron, and Settings. The theme dropdown pairs each colored name with a line preview. Overview opens first with range totals. The Mac Today trend uses hourly points. Other native trends use daily points. Switching to the heatmap keeps the allowance dials, reset times, recent work and footer in place. Expand Usage remaining for account details. Refresh, View on Website and Quit stay outside the scrolling content.
 
 The popover should remain roughly task-bar sized. A vertical scroll area is acceptable when content exceeds the screen, but sections should not expand merely because more data exists.
 

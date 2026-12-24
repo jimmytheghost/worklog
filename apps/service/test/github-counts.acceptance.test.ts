@@ -241,6 +241,26 @@ describe("GitHub count acceptance", () => {
     expect(repeatedSync.json()).toMatchObject({ insertedEvents: 0, ignoredEvents: 39 });
   });
 
+  it("explains observed push kinds and keeps every operation in the correct hour", async () => {
+    const repo = repository("1001", "example");
+    const result = collection([repo], new Map([[repo.id, { commits: 2, pushes: 5 }]]));
+    const kinds = ["push", "force_push", "branch_creation", "branch_deletion"] as const;
+    const pushes = result.events.filter(event => event.eventType === "github.push.observed");
+    kinds.forEach((kind, index) => { pushes[index]!.payload.activityKind = kind; });
+    const app = appFor(result);
+    await app.inject({ method: "POST", url: "/api/sync/github" });
+    const day = (await app.inject({ method: "GET", url: "/api/summary?period=day" })).json();
+    expect(day.metrics).toMatchObject({
+      commits: 2, pushes: 5, projects: 1,
+      pushKinds: { push: 1, force_push: 1, branch_creation: 1, branch_deletion: 1, unknown: 1 },
+    });
+    expect(day.hourlyActivity[10]).toMatchObject({ commits: 2, pushes: 0, projects: 1 });
+    expect(day.hourlyActivity[11]).toMatchObject({ commits: 0, pushes: 5, projects: 0 });
+    const week = (await app.inject({ method: "GET", url: "/api/summary?period=week" })).json();
+    expect(week).not.toHaveProperty("hourlyActivity");
+    expect(week.metrics.pushKinds).toEqual(day.metrics.pushKinds);
+  });
+
   it("aggregates account-wide commit and push totals independently across repositories", async () => {
     const dashboard = repository("1001", "agent-dashboard");
     const toolkit = repository("1002", "agentic-toolkit");
