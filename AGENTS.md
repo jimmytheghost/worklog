@@ -2,6 +2,10 @@
 
 After each completed change, run the relevant validation, commit the changes for that task, and push the current branch to its GitHub remote before reporting completion. The user has authorized this workflow; do not ask for confirmation each time. Preserve unrelated work, and report any commit or push failure explicitly.
 
+## Windows agent starting point
+
+For a Windows tray update or a resumed PC rollout, open the [Windows agent handoff](docs/windows-dashboard-handoff.md) on [current GitHub main](https://github.com/jimmytheghost/worklog/blob/main/docs/windows-dashboard-handoff.md). Check the live installation before acting. Use that file for the current step and update its resume notes after verification. Earlier PC and Suno handoffs supply the specific procedures it links to.
+
 ## Product direction
 
 Worklog mirrors GitHub and Codex for one person. Prefer a direct read of structured source data for each statistic. Use a replaceable cache for speed and offline access. Keep durable evidence for history that cannot reliably be fetched again. Preserve existing monthly records and verify a rebuild before proposing any deletion.

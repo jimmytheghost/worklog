@@ -148,6 +148,8 @@ The script signs the Mac app ad hoc. It isn’t notarized. I haven’t independe
 
 ### Windows
 
+**Updating Jimmy’s enrolled PC?** Start with the [Windows agent handoff](docs/windows-dashboard-handoff.md). The commands below are for a new installation.
+
 Use 64-bit Windows 10 or 11 and the .NET 9 SDK with the Desktop Runtime. Run these commands in PowerShell.
 
 ```powershell

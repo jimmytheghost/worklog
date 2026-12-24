@@ -1,5 +1,7 @@
 # Worklog Handoff
 
+**Windows agent** · [Start here for the current PC upgrade](windows-dashboard-handoff.md). The checklist distinguishes hosted checks from installation on the enrolled PC.
+
 The dashboard redesign shipped December 16, 2026. Both services have published automatically since December 13. [Release record](dashboard-build-plan.md#release-record)
 
 ## Start here
@@ -10,7 +12,7 @@ Keep the product small. It is a personal work ledger, not an agent-control cente
 
 ## Suno counter on Mac and web
 
-**Next Windows session** · Use the [Windows dashboard handoff](windows-dashboard-handoff.md) for the PC upgrade, sign-in and proof of shared readings. Suno reminders remain on hold.
+The [Windows Suno checks](windows-suno-handoff.md#4-connect-and-prove-delivery) cover sign-in and proof of shared readings. Suno reminders remain on hold.
 
 [Account collection and cache](../apps/service/src/suno.ts) and [loopback setup](../apps/service/src/suno-setup.ts) run on the default service. Native clients read the optional snapshot field. The [website counter](../apps/website/src/suno-remaining.js) and [AI usage tabs](../apps/website/src/ai-view.js) use the primary feed. Migration 0006 moves the old shared observations into [SQLite](../packages/storage/src/suno-history.ts) after [identity verification](../apps/service/src/suno-identity.ts). Preserve both the ledger and the current connection cache when upgrading. See [setup](../README.md#suno-credits) and [credit definitions](data-contract.md#suno-song-credits). The [December 18 rollout](dashboard-build-plan.md#december-18-suno-credits) updated the Mac app, service, installed publisher and frontend. Windows needs the updated service, publisher and native app. Enable sharing on each contributing computer. The primary selects the account. No reminder job is part of the counter.
 

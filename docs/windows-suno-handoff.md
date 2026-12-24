@@ -1,5 +1,7 @@
 # Windows tray handoff for Suno
 
+For the full PC upgrade, start with the [Windows agent handoff](windows-dashboard-handoff.md). Use this guide for Suno connection, delivery and recovery.
+
 **Updated December 24, 2026. Windows installation and live Suno pairing are pending.** Run this on Jimmy’s Windows PC in his usual signed-in account when he is ready. He will need to complete Suno sign-in there if the PC is disconnected. **Leave Suno reminders on hold.** Keep the existing automatic refresh. Do not create scheduled tasks, change the Mac, redeploy the site or repeat the December archive backfill.
 
 ## What remains

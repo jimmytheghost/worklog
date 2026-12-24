@@ -2,7 +2,9 @@
 
 A native WPF notification-area app using the shared Worklog service and a ledger on the Windows machine. The 396-unit flyout shares the Mac app’s Overview, heatmap and six website themes. [See the screenshots](../../README.md#what-it-does-today).
 
-For an existing PC, follow the [Windows dashboard handoff](../../docs/windows-dashboard-handoff.md). Installation on Jimmy’s PC is pending.
+**Windows agent starting point** · [Current PC handoff](../../docs/windows-dashboard-handoff.md) · [Latest on GitHub](https://github.com/jimmytheghost/worklog/blob/main/docs/windows-dashboard-handoff.md)
+
+The hosted Windows checks passed. Installation on Jimmy’s PC is pending.
 
 ## Build and run
 

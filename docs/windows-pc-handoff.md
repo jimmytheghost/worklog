@@ -1,6 +1,6 @@
 # Worklog PC handoff
 
-**For the upcoming Suno update**, start with the [Windows Suno handoff](windows-suno-handoff.md). It identifies which blocks below to reuse and supersedes the December 13 runtime and migration assumptions for this update.
+**Start with the [Windows agent handoff](windows-dashboard-handoff.md).** It identifies which PowerShell blocks to reuse. The December 13 checkout and migration targets below describe the previous installation.
 
 **Migration completed December 13, 2026.** The active checkout is `%LOCALAPPDATA%\WorklogRuntime\source-mirror`. Two independent refreshes verified automatic delivery, and the archive backfill reconciled with the dashboard. [Release evidence](dashboard-build-plan.md#release-record) · [Remaining checks](handoff.md#pending-work)
 
