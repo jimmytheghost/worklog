@@ -46,7 +46,9 @@ All counts use raw event or entity counts unless the metric explicitly says othe
 - **Active projects and active days:** distinct repositories and local dates, respectively, with at least one recorded Git commit or push in the interval. The native summary derives these metrics from Git events.
 - **Git heatmap value:** daily commits or pushes in the configured timezone. The native Both mode sums the two values for cell intensity and retains separate exact counts.
 
-Incremental GitHub reads overlap the previous successful sync start by 48 hours to catch recently pushed commits with earlier committer timestamps and delayed Activity records. Older late arrivals can still be missed. Replays use the same event identities. Reconcile legacy push observations with Repository Activity before applying the date range so a shared operation near midnight lands on one day.
+On every GitHub refresh, reconcile all pages of the available year of Repository Activity. Use live branch heads and both sides of observed ref changes to find commit histories. Walk new histories from their exact SHAs without a committer-date cutoff. A push is a lead for a lookup. Only an authored commit returned by GitHub counts as a commit. This also recovers accessible histories of deleted branches and force pushes. A missing reference or inaccessible repository can still leave a gap.
+
+After a successful import, the local cursor records fingerprints scoped to the signed-in account, configured author identities, repository and verified commit SHA. A complete traversal covers its ancestors. A partial import retains its observations, keeps the previous cursor and preserves the last successful check of the failed stream. An old date cursor or changed author configuration triggers a fresh traversal. Replays use the same event identities. Reconcile legacy push observations with Repository Activity before applying the date range so a shared operation near midnight lands on one day.
 
 Push totals use observations from GitHub. Historical reconstruction from commit dates, reflogs, or branch state remains outside the contract.
 

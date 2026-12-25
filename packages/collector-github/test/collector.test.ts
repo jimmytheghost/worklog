@@ -216,6 +216,88 @@ describe("GitHubCollector", () => {
     expect(collector.identityKey).not.toBe(new GitHubCollector().identityKey);
   });
 
+  it("checks changed tips by SHA regardless of commit date, skipping shared and previously verified histories", async () => {
+    let tip = "a".repeat(40);
+    const requests: string[] = [];
+    const runner = new FixtureRunner((_, args) => {
+      const requested = endpoint(args);
+      if (requested === "user") return success(accountFixture);
+      if (requested.startsWith("user/repos")) return success([repositoriesFixture[0]]);
+      if (requested.includes("/activity?")) return success([[]]);
+      if (requested.includes("/branches?")) return success([[
+        { name: "main", commit: { sha: tip } }, { name: "private-branch", commit: { sha: tip } },
+      ]]);
+      requests.push(requested);
+      return success(tip.startsWith("a") ? [commitsFixture[0]] : commitsFixture);
+    });
+    const collector = new GitHubCollector({ runner, now: () => new Date("2026-12-25T12:00:00Z") });
+    const first = await collector.collect({ verifiedHeads: [] });
+    expect(first.verifiedHeads).toEqual([expect.stringMatching(/^[a-f0-9]{64}$/)]);
+    expect(first.verifiedHeads).not.toContain(tip);
+    const unchanged = await collector.collect({ verifiedHeads: first.verifiedHeads! });
+    expect(unchanged.verifiedHeads).toEqual(first.verifiedHeads);
+    expect(unchanged.events.some(e => e.eventType === "git.commit.discovered")).toBe(false);
+    tip = "c".repeat(40);
+    const moved = await collector.collect({ verifiedHeads: unchanged.verifiedHeads! });
+    expect(moved.events.filter(e => e.eventType === "git.commit.discovered")).toHaveLength(2);
+    expect(moved.verifiedHeads).not.toEqual(first.verifiedHeads);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toContain("sha=" + tip);
+    expect(requests.every(request => !request.includes("since="))).toBe(true);
+  });
+
+  it("recovers a deleted branch from delayed activity and follows a force push without inferring authorship", async () => {
+    let visible = false;
+    const requests: string[] = [];
+    const runner = new FixtureRunner((_, args) => {
+      const requested = endpoint(args);
+      if (requested === "user") return success(accountFixture);
+      if (requested.startsWith("user/repos")) return success([repositoriesFixture[0]]);
+      if (requested.includes("/branches?")) return success([[]]);
+      if (requested.includes("/activity?")) return success(visible ? activityFixture : [[]]);
+      requests.push(requested);
+      if (requested.includes("sha=" + "c".repeat(40))) return success(commitsFixture);
+      if (requested.includes("sha=" + "b".repeat(40))) return success([[
+        { ...commitsFixture[0]![0], author: { id: 99 }, sha: "b".repeat(40) },
+      ]]);
+      throw new Error("already traversed ancestor");
+    });
+    const collector = new GitHubCollector({ runner, now: () => new Date("2026-12-25T12:00:00Z") });
+    const first = await collector.collect({ verifiedHeads: [] });
+    visible = true;
+    const recovered = await collector.collect({ verifiedHeads: first.verifiedHeads! });
+    expect(recovered.failures).toEqual([]);
+    expect(recovered.verifiedHeads).toHaveLength(3);
+    expect(recovered.events.filter(e => e.eventType === "git.commit.discovered")).toHaveLength(2);
+    expect(recovered.events.filter(e => e.eventType === "github.push.observed")).toHaveLength(4);
+    const again = await collector.collect({ verifiedHeads: recovered.verifiedHeads! });
+    expect(again.events.filter(e => e.eventType === "github.push.observed")).toHaveLength(4);
+    expect(again.events.some(e => e.eventType === "git.commit.discovered")).toBe(false);
+    expect(requests).toHaveLength(2);
+  });
+
+  it("scopes checkpoints by repository and never verifies a missing tip or a date-limited traversal", async () => {
+    const runner = new FixtureRunner((_, args) => {
+      const requested = endpoint(args);
+      if (requested === "user") return success(accountFixture);
+      if (requested.startsWith("user/repos")) return success(repositoriesFixture);
+      if (requested.includes("/branches?")) return success([[branchesFixture[0]![0]]]);
+      if (requested.includes("/activity?")) return success([[]]);
+      return success(requested.includes("public-tool/") ? [[]] : [commitsFixture[0]]);
+    });
+    const collector = new GitHubCollector({ runner, now });
+    await expect(collector.collect({ verifiedHeads: [], since: now().toISOString() })).rejects.toMatchObject({
+      code: "invalid_input",
+    });
+    expect(runner.calls).toHaveLength(0);
+    const first = await collector.collect({ verifiedHeads: [] });
+    expect(first.verifiedHeads).toHaveLength(1);
+    expect(first.failures).toMatchObject([{ stream: "commits", code: "malformed_response" }]);
+    const second = await collector.collect({ verifiedHeads: first.verifiedHeads! });
+    expect(second.failures).toHaveLength(1);
+    expect(runner.calls.filter(call => endpoint(call.args).includes("public-tool/commits?"))).toHaveLength(2);
+  });
+
   it("bounds incremental commit requests and locally filters repository activity", async () => {
     const runner = new FixtureRunner((_command, args) => {
       const requested = endpoint(args);

@@ -70,7 +70,7 @@ Closing the service explicitly closes active event streams, so relaunches do not
 
 - Uses the authenticated `gh` CLI identity without copying its token into the app.
 - Discovers accessible owned, collaborator, and organization-member repositories.
-- Walks live branches and deduplicates authored commits by repository and SHA.
+- Checks live branch heads and the before and after SHAs in a year of available repository activity. Walks unverified histories by immutable SHA and deduplicates authored commits by repository and SHA. The [Git activity contract](data-contract.md#git-activity) describes the local cursor and retry rules.
 - Records push, force-push, branch-creation, and branch-deletion observations separately from commits.
 - Labels push history partial because GitHub does not expose an unlimited historical push ledger.
 

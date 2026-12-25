@@ -1,4 +1,4 @@
-import type { GitHubCollectionResult } from "@agent-dashboard/collector-github";
+import type { GitHubCollectionInput, GitHubCollectionResult } from "@agent-dashboard/collector-github";
 import type { AnyNormalizedEvent } from "@agent-dashboard/domain";
 import { openStorage, type Storage } from "@agent-dashboard/storage";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,7 +9,8 @@ import { GITHUB_SOURCE_ID, GitHubSyncCoordinator } from "../src/github-sync.js";
 
 const observedAt = "2026-08-31T12:00:00.000Z";
 const now = () => new Date(observedAt);
-const overlapStart = "2026-08-29T12:00:00.000Z";
+const verifiedHeads = ["a".repeat(64), "b".repeat(64)];
+const updatedHeads = ["c".repeat(64)];
 const apps: ReturnType<typeof buildApp>[] = [];
 const stores: Storage[] = [];
 
@@ -157,12 +158,13 @@ function result(overrides: Partial<GitHubCollectionResult> = {}): GitHubCollecti
 }
 
 class FixtureCollector {
-  calls = 0;
+  identityKey?: string;
+  readonly inputs: Array<GitHubCollectionInput | undefined> = [];
 
-  constructor(private readonly value: GitHubCollectionResult) {}
+  constructor(public value: GitHubCollectionResult) {}
 
-  async collect(): Promise<GitHubCollectionResult> {
-    this.calls += 1;
+  async collect(input?: GitHubCollectionInput): Promise<GitHubCollectionResult> {
+    this.inputs.push(input);
     return this.value;
   }
 }
@@ -181,66 +183,81 @@ function integratedApp(store: Storage, collector: FixtureCollector, eventHub?: S
 }
 
 describe("GitHub service integration", () => {
-  it("backfills history after replacing username filtering, then resumes incremental sync", async () => {
+  it("ignores the old date cursor and reuses verified heads across service restarts", async () => {
     const store = storage();
     store.upsertSource({ id: GITHUB_SOURCE_ID, system: "github", immutableSourceId: "42" }, observedAt);
     store.setSyncCursor({
       sourceId: GITHUB_SOURCE_ID,
-      adapterName: "github-gh-api:vnext",
+      adapterName: "github-gh-api:account-id-v2",
       cursor: { since: observedAt },
     }, observedAt);
-    const inputs: unknown[] = [];
-    const coordinator = new GitHubSyncCoordinator(store, {
-      collect: async (input) => {
-        inputs.push(input);
-        return result();
-      },
-    }, new ServiceEventHub(), now);
+    const collector = new FixtureCollector(result({ verifiedHeads }));
+    const sync = () => new GitHubSyncCoordinator(store, collector, new ServiceEventHub(), now).sync();
 
-    expect((await coordinator.sync()).status).toBe("succeeded");
-    expect((await coordinator.sync()).status).toBe("succeeded");
-    expect(inputs).toEqual([{}, { since: overlapStart }]);
+    expect((await sync()).status).toBe("succeeded");
+    expect((await sync()).status).toBe("succeeded");
+    expect(collector.inputs).toStrictEqual([{ verifiedHeads: [] }, { verifiedHeads }]);
     expect(store.countEvents()).toBe(3);
   });
 
   it("backfills once when configured author identities change without duplicating history", async () => {
     const store = storage();
-    const inputs: unknown[] = [];
-    const collector = {
-      identityKey: "first-identities-fingerprint",
-      collect: async (input: unknown) => {
-        inputs.push(input);
-        return result();
-      },
-    };
+    const collector = new FixtureCollector(result({ verifiedHeads }));
+    collector.identityKey = "first-identities-fingerprint";
     const coordinator = new GitHubSyncCoordinator(store, collector, new ServiceEventHub(), now);
     await coordinator.sync();
     await coordinator.sync();
     collector.identityKey = "updated-identities-fingerprint";
+    collector.value = result({ verifiedHeads: updatedHeads });
     await coordinator.sync();
     await coordinator.sync();
-    expect(inputs).toEqual([{}, { since: overlapStart }, {}, { since: overlapStart }]);
+    expect(collector.inputs).toStrictEqual([
+      { verifiedHeads: [] }, { verifiedHeads }, { verifiedHeads: [] }, { verifiedHeads: updatedHeads },
+    ]);
     expect(store.countEvents()).toBe(3);
   });
 
-  it("picks up delayed GitHub records with older timestamps once across incremental refreshes", async () => {
+  it("records a delayed commit and push older than 48 hours once on their original day", async () => {
     const store = storage();
-    let visible = false;
-    const coordinator = new GitHubSyncCoordinator(store, {
-      collect: async ({ since } = {}) => result({
-        events: result().events.filter((event) =>
-          event.eventType === "repository.discovered" || (visible && (!since || event.occurredAt >= since))),
-      }),
-    }, new ServiceEventHub(), now);
+    const later = "2026-09-05T12:00:00.000Z";
+    const delayed = result({ verifiedHeads: updatedHeads });
+    for (const record of [...delayed.events, ...delayed.coverage]) record.observedAt = later;
+    const collector = new FixtureCollector(result({ events: [event("repository.discovered")], verifiedHeads }));
+    const coordinator = new GitHubSyncCoordinator(store, collector, new ServiceEventHub(), () => new Date(later));
 
-    // The commit existed locally before the first refresh, but reached GitHub later.
     expect((await coordinator.sync()).insertedEvents).toBe(1);
-    visible = true;
+    collector.value = delayed;
     expect((await coordinator.sync()).insertedEvents).toBe(2);
     expect((await coordinator.sync()).insertedEvents).toBe(0);
+    expect(collector.inputs).toStrictEqual([{ verifiedHeads: [] }, { verifiedHeads }, { verifiedHeads: updatedHeads }]);
     expect(store.queryDailyGitActivity({
       startLocalDate: "2026-08-30", endLocalDateExclusive: "2026-08-31",
     })).toEqual([{ localDate: "2026-08-30", commits: 1, pushes: 1 }]);
+  });
+
+  it("retries a partial sync from the last verified heads and keeps the failed stream's success time", async () => {
+    const store = storage();
+    const collector = new FixtureCollector(result({ verifiedHeads }));
+    let instant = observedAt;
+    const clock = () => new Date(instant);
+    const coordinator = new GitHubSyncCoordinator(store, collector, new ServiceEventHub(), clock);
+    const coverage = (stream: string) => store.getCoverage(`${GITHUB_SOURCE_ID}:${stream}`, clock());
+    expect((await coordinator.sync()).status).toBe("succeeded");
+
+    instant = "2026-08-31T13:00:00.000Z";
+    collector.value = result({
+      verifiedHeads: updatedHeads,
+      coverage: result().coverage.map((item) => ({ ...item, observedAt: instant })),
+      failures: [{ stream: "commits", code: "api_failed", message: "request failed" }],
+    });
+    expect((await coordinator.sync()).status).toBe("partial");
+    expect(coverage("commits")).toMatchObject({ lastAttemptedAt: instant, lastSucceededAt: observedAt });
+    expect(coverage("pushes")?.lastSucceededAt).toBe(instant);
+
+    collector.value = { ...collector.value, failures: [] };
+    expect((await coordinator.sync()).status).toBe("succeeded");
+    expect(collector.inputs).toStrictEqual([{ verifiedHeads: [] }, { verifiedHeads }, { verifiedHeads }]);
+    expect(coverage("commits")?.lastSucceededAt).toBe(instant);
   });
 
   it("starts listening while startup synchronization is still pending and publishes its terminal state", async () => {
@@ -314,7 +331,7 @@ describe("GitHub service integration", () => {
 
     expect(repeated.json()).toMatchObject({ insertedEvents: 0, ignoredEvents: 3 });
     expect(store.countEvents()).toBe(3);
-    expect(collector.calls).toBe(2);
+    expect(collector.inputs).toStrictEqual([{ verifiedHeads: [] }, { verifiedHeads: [] }]);
   });
 
   it("records partial coverage with allowlisted errors and never stores collector stderr", async () => {
@@ -342,6 +359,7 @@ describe("GitHub service integration", () => {
       completeness: "partial",
       latestError: "GitHub API request failed",
     });
+    expect(coverage?.lastSucceededAt).toBeUndefined();
     expect(JSON.stringify({ body: response.body, coverage })).not.toContain("SECRET_TOKEN");
     expect(JSON.stringify({ body: response.body, coverage })).not.toContain("/private/path");
   });

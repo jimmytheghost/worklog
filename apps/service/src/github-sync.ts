@@ -11,12 +11,17 @@ import type { ServiceEventHub } from "./events.js";
 
 export const GITHUB_SOURCE_ID = "github:primary";
 const EXPECTED_SYNC_INTERVAL_MS = 15 * 60 * 1_000;
-// GitHub filters by committer time, which can precede the push. Activity can
-// also appear late. Replay recent observations using the same idempotency keys.
-const REPLAY_MS = 48 * 60 * 60 * 1_000;
 const STREAMS = ["repositories", "commits", "pushes"] as const;
-// Rewalk history once to recover commits omitted by the old username filter.
-const CURSOR_ADAPTER = "github-gh-api:account-id-v2";
+// A time cursor cannot prove that a newly pushed, older commit was seen.
+// The first pass after an upgrade or an author identity change starts empty.
+const CURSOR_ADAPTER = "github-gh-api:heads-v1";
+
+function verifiedHeads(cursor: unknown): string[] {
+  if (!cursor || typeof cursor !== "object" || !("verifiedHeads" in cursor)) return [];
+  const heads = cursor.verifiedHeads;
+  return Array.isArray(heads) && heads.every(head => typeof head === "string" && /^[0-9a-f]{64}$/.test(head))
+    ? heads : [];
+}
 
 type StoragePort = Pick<
   Storage,
@@ -97,10 +102,7 @@ export class GitHubSyncCoordinator {
     let result: GitHubCollectionResult;
     try {
       const cursor = this.storage.getSyncCursor(GITHUB_SOURCE_ID, cursorAdapter);
-      const since = cursor !== null && typeof cursor === "object" && "since" in cursor && typeof cursor.since === "string"
-        ? new Date(Date.parse(cursor.since) - REPLAY_MS).toISOString()
-        : undefined;
-      result = await this.collector.collect(since === undefined ? {} : { since });
+      result = await this.collector.collect({ verifiedHeads: verifiedHeads(cursor) });
     } catch (error) {
       const completedAt = this.now().toISOString();
       const failure = thrownFailure(error);
@@ -146,10 +148,10 @@ export class GitHubSyncCoordinator {
       inserted = this.storage.insertEvents(result.events);
       this.#recordCoverage(result, completedAt);
       if (result.failures.length === 0) {
-        // Advance to the instant immediately before collection began. Events created during
-        // the network walk remain eligible on the next refresh rather than falling in a gap.
+        // Save only after the observations are durable. A partial pass retries
+        // from the previous set, including any ref that moved during collection.
         this.storage.setSyncCursor(
-          { sourceId: GITHUB_SOURCE_ID, adapterName: cursorAdapter, cursor: { since: startedAt } },
+          { sourceId: GITHUB_SOURCE_ID, adapterName: cursorAdapter, cursor: { verifiedHeads: verifiedHeads(result) } },
           completedAt,
         );
       }
@@ -187,8 +189,14 @@ export class GitHubSyncCoordinator {
       const failures = result.failures.filter((failure) => failure.stream === stream);
       const existing = this.storage.getCoverage(coverageKey(stream), this.now());
       const completeness: Completeness = collected?.completeness ?? "unavailable";
-      const succeeded = collected !== undefined && completeness !== "unavailable";
+      const succeeded = collected !== undefined && completeness !== "unavailable" && failures.length === 0;
       const safeErrors = [...new Set(failures.map(({ code }) => SAFE_FAILURE_MESSAGES[code]))];
+      // Unchanged heads yield no rows, and a newly recovered branch can
+      // predate the last import. Preserve the extent of retained observations.
+      const starts = [existing?.coverageStart, collected?.coverageStart].filter((date): date is string => !!date);
+      const ends = [existing?.coverageEnd, collected?.coverageEnd].filter((date): date is string => !!date);
+      const coverageStart = starts.sort().at(0);
+      const coverageEnd = ends.sort().at(-1);
 
       this.storage.upsertCoverage(
         {
@@ -196,12 +204,8 @@ export class GitHubSyncCoordinator {
           sourceId: GITHUB_SOURCE_ID,
           metric: stream,
           completeness,
-          ...(collected?.coverageStart === undefined
-            ? existing?.coverageStart === undefined
-              ? {}
-              : { coverageStart: existing.coverageStart }
-            : { coverageStart: collected.coverageStart }),
-          ...(collected?.coverageEnd === undefined ? {} : { coverageEnd: collected.coverageEnd }),
+          ...(coverageStart === undefined ? {} : { coverageStart }),
+          ...(coverageEnd === undefined ? {} : { coverageEnd }),
           coverageReason: collected?.reason ?? "GitHub stream could not be collected",
           lastAttemptedAt: completedAt,
           ...(succeeded

@@ -63,6 +63,8 @@ export interface CollectionFailure {
 export interface GitHubCollectionResult {
   account: GitHubAccount;
   repositories: GitHubRepository[];
+  /** Local, opaque fingerprints of histories checked in this pass. */
+  verifiedHeads?: string[];
   events: AnyNormalizedEvent[];
   coverage: CollectionCoverage[];
   failures: CollectionFailure[];
@@ -83,4 +85,6 @@ export interface GitHubAuthorIdentity {
 export interface GitHubCollectionInput {
   /** UTC ISO-8601 instant used to bound commit and push-activity collection. */
   since?: string;
+  /** For service refreshes, skip already checked histories and reconcile the full activity window. */
+  verifiedHeads?: readonly string[];
 }

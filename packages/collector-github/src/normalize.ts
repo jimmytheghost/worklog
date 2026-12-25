@@ -45,6 +45,7 @@ export interface GitHubCommitRecord {
 
 export interface GitHubBranchRecord {
   name?: unknown;
+  commit?: { sha?: unknown };
 }
 
 export interface GitHubRepositoryActivityRecord {
@@ -321,6 +322,12 @@ function activityActorMatches(actor: unknown, account: GitHubAccount): boolean {
 
 export function branchName(record: GitHubBranchRecord): string {
   return requiredString(record.name, "branch.name");
+}
+
+export function branchTip(record: GitHubBranchRecord): string {
+  const sha = normalizedSha(record.commit?.sha);
+  if (!sha) throw new GitHubCollectorError("malformed_response", "GitHub returned an invalid branch tip");
+  return sha;
 }
 
 export function normalizeRepositoryActivity(
