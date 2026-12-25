@@ -102,7 +102,9 @@ I made the [GTA Report](https://www.jimmyweber.com/worklog/#gta-report) to see h
 | Playing | November 19 through December 13, 2026 |
 | After | December 14, 2026 through today |
 
-The gold line marks the days I played. The gold percentage compares **Playing** with **Before**. The pink percentage compares **After** with **Playing**. Both use unrounded daily averages. A dash means one of the two periods has incomplete or stale data, or the earlier average was zero.
+The gold line marks the days I played. The gold percentage compares **Playing** with **Before**. The pink percentage compares **After** with **Playing**. Both use unrounded daily averages. A dash means one of the two periods has missing, stale or incomparable readings, or the earlier average was zero.
+
+The timeline includes today. Commit and push averages stop at yesterday so an unfinished day doesn't skew the comparison. The asterisk on pushes marks observed activity. Worklog compares those observations only when each day has a later GitHub check and every counted push has a distinct activity ID. GitHub may have additional history that Worklog hasn't seen.
 
 Averages include recorded zeros and skip unavailable days. Dashboard filters leave the report unchanged. Pick a metric to change the chart. The default square-root scale makes small counts easier to see. Choose **Linear** for proportional bar heights.
 

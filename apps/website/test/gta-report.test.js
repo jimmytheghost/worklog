@@ -151,6 +151,65 @@ function threePeriods() {
   });
 }
 
+function githubPeriods(today = "2026-12-15") {
+  const days = threePeriods().filter(day => day.date <= today).map(day => ({
+    ...day, pushesIdentified: true, partialMetrics: ["pushes"],
+  }));
+  Object.assign(days.at(-1), { commits: 80, pushes: 90, partialMetrics: ["pushes", "commits"] });
+  const through = { today, commits: { through: today, stale: false }, pushes: { through: today, stale: false } };
+  return { days, through };
+}
+
+test("GitHub rates use completed days while the timeline and Codex averages include today", () => {
+  const { days, through } = githubPeriods();
+  const stats = vacationStats(days, through.today, through);
+  const { commits, pushes } = stats;
+  assert.equal(commits.after.days.at(-1).date, through.today);
+  assert.equal(commits.after.readings.at(-1).count, 80);
+  assert.equal(pushes.after.readings.at(-1).count, 90);
+  assert.equal(commits.after.rate, 10);
+  assert.equal(commits.rebound, 1);
+  assert.equal(pushes.after.rate, 0);
+  assert.equal(pushes.partial, true);
+  assert.equal(pushes.change, 2);
+  assert.equal(pushes.rebound, -1);
+  const story = storyData(stats, labels);
+  assert.deepEqual(story.averages, ["5", "1", "10"]);
+  assert.deepEqual(story.metrics[3].rates.map(rate => rate.label), ["1*", "3*", "0*"]);
+  assert.match(story.coverage, /Dec(?:ember)? 14|12[-/]14/i);
+  assert.match(story.coverage, /observed/i);
+  assert.match(story.coverage, /pushes/i);
+});
+
+test("the first day after finishing has no completed GitHub day yet", () => {
+  const { days, through } = githubPeriods("2026-12-14");
+  const stats = vacationStats(days, through.today, through);
+  for (const metric of [stats.commits, stats.pushes]) {
+    assert.equal(metric.after.rate, null);
+    assert.equal(metric.rebound, null);
+    assert.equal(metric.after.readings.length, 1);
+  }
+  assert.equal(stats.agents.after.rate, 4);
+});
+
+test("observed push percentages require identified counts and fresh checks after each day", () => {
+  const { days, through } = githubPeriods();
+  const read = () => vacationStats(days, through.today, through).pushes;
+  assert.equal(vacationStats(days, through.today).pushes.change, null);
+  days[61].pushesIdentified = false;
+  assert.equal(read().change, null);
+  assert.equal(read().rebound, null);
+  days[61].pushesIdentified = true;
+  days[61].pushes = null;
+  assert.equal(read().change, null);
+  days[61].pushes = 3;
+  through.pushes.stale = true;
+  assert.equal(read().rebound, null);
+  through.pushes = { through: "2026-12-14", stale: false };
+  assert.equal(read().change, 2);
+  assert.equal(read().rebound, null);
+});
+
 test("Story compares playing to before and after to playing for each metric", () => {
   const stats = vacationStats(threePeriods(), "2026-12-15");
   const story = storyData(stats, labels);

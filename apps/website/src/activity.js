@@ -3,7 +3,7 @@ import { renderSunoRemaining } from "./suno-remaining.js?v=2";
 import { accountSeries, withAccountDays, tokenHeadline, recentObservations } from "./account-tokens.js?v=1";
 import { renderAI } from "./ai-view.js?v=12";
 import { renderDevices, renderDataStatus, staleAfterMinutes } from "./device-view.js?v=7";
-import { initializeGtaReport } from "./gta-report.js?v=11";
+import { initializeGtaReport } from "./gta-report.js?v=12";
 import { usageRemaining, windowLabel } from "./usage-remaining.js?v=1";
 import { gitCoverage, gitDayQuality } from "./github-history.js?v=4";
 import { selectToday } from "./today-range.js?v=4";
@@ -214,6 +214,7 @@ function makeMonthlySeries(month, agentCoverage, through, tokenDays) {
       }),
       commits: date <= through.commits?.through ? 0 : null,
       pushes: date <= through.pushes?.through ? 0 : null,
+      pushesIdentified: true,
       agents: dates.get(date)?.agents ?? (hasAgents ? 0 : null),
       subagents: dates.get(date)?.subagents ?? (hasAgents ? 0 : null),
     });
@@ -225,6 +226,7 @@ function makeMonthlySeries(month, agentCoverage, through, tokenDays) {
       if (!day) continue;
       const key = event.kind === "commit" ? "commits" : "pushes";
       day[key] = (day[key] ?? 0) + 1;
+      if (key === "pushes" && !event.key) day.pushesIdentified = false;
     }
   }
   return series;
@@ -580,7 +582,7 @@ async function showDashboard() {
   renderPeriod();
   const reportCount = document.querySelector("#report-count");
   if (reportCount) reportCount.textContent = document.querySelectorAll(".report-tile").length;
-  const updateReport = initializeGtaReport(fullDays, calendarToday, activityLabels);
+  const updateReport = initializeGtaReport(fullDays, through, activityLabels);
   watchFeeds(data, devices, (next, companions, reachable = true) => {
     const focused = document.activeElement;
     const [x, y] = [scrollX, scrollY];
@@ -597,7 +599,7 @@ async function showDashboard() {
     changeScope(dayAtEnd ? null : day);
     renderPeriod(true);
     updateUsage?.(data);
-    updateReport?.(fullDays, calendarToday);
+    updateReport?.(fullDays, through);
 
     // Reuse controls with permanent IDs. Restore the transient ones by their
     // semantic key, never by a position that might now belong to another row.

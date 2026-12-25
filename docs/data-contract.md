@@ -50,6 +50,8 @@ Incremental GitHub reads overlap the previous successful sync start by 48 hours 
 
 Push totals use observations from GitHub. Historical reconstruction from commit dates, reflogs, or branch state remains outside the contract.
 
+The GTA report keeps today on the timeline and excludes it from GitHub daily averages and percentage changes. Each comparison requires two periods with readings for every included date, a GitHub check after those dates, no stale readings and a positive baseline. For pushes, the comparison measures the rate of observed operations with distinct Repository Activity IDs. A day containing an unidentified operation prevents a percentage for its period. The observed total remains a lower bound.
+
 ### Codex activity
 
 - **Agents:** distinct top-level Codex sessions observed active on a reporting date.

@@ -35,29 +35,45 @@ function observation(day, keys) {
   return { date: day.date, count, partial, stale };
 }
 
-function summarize(days, keys) {
+function summarize(days, keys, through) {
   const readings = days.map(day => observation(day, keys));
-  const known = readings.filter(day => day.count != null);
+  // Keep the open day on the timeline. Only GitHub rates end at yesterday.
+  const key = keys[0];
+  const git = key === "commits" || key === "pushes";
+  const check = through?.[key];
+  const sample = git && days.at(-1).date === through?.today ? days.slice(0, -1) : days;
+  const included = sample === days ? readings : readings.slice(0, sample.length);
+  const known = included.filter(day => day.count != null);
   const observed = known.length;
   const total = observed ? known.reduce((sum, day) => sum + day.count, 0) : null;
-  const partial = observed < days.length || readings.some(day => day.partial);
-  const stale = readings.some(day => day.stale);
-  return { days, readings, observed, total, partial, stale, rate: observed ? total / observed : null };
+  const partial = observed < sample.length || included.some(day => day.partial)
+    || Boolean(check && sample.at(-1)?.date >= check.through);
+  const stale = readings.some(day => day.stale) || Boolean(check?.stale && days.at(-1).date >= check.through);
+  // Push history remains a lower bound. Compare the observed series only
+  // when every date was checked after it ended and every event had an ID.
+  const observedPushes = key === "pushes" && observed > 0 && observed === sample.length
+    && sample.every(day => day.pushesIdentified && day.date < check?.through);
+  return { days, sample, readings, observed, total, partial, stale, observedPushes, rate: observed ? total / observed : null };
+}
+
+function incomplete(period) {
+  return period.partial && !period.observedPushes;
 }
 
 // Check each pair independently, using the unrounded daily averages.
 function rateChange(from, to) {
   if (!to) return { value: null, reason: "" };
   const reason = [
-    (!from.observed || !to.observed) ? "Data unavailable" : (from.partial || to.partial) && "Partial data",
+    (!from.observed || !to.observed) ? "Data unavailable"
+      : (incomplete(from) || incomplete(to)) && "Partial data",
     (from.stale || to.stale) && "Stale report",
   ].filter(Boolean).join(" · ");
   if (reason || !from.rate) return { value: null, reason: reason || "Zero baseline" };
   return { value: to.rate / from.rate - 1, reason: "" };
 }
 
-function compare(groups, keys) {
-  const periods = groups.map(days => summarize(days, keys));
+function compare(groups, keys, through) {
+  const periods = groups.map(days => summarize(days, keys, through));
   const [before, playing, after = null] = periods;
   const change = rateChange(before, playing);
   const rebound = rateChange(playing, after);
@@ -78,7 +94,7 @@ function readingLabel({ count, partial, stale }) {
     .filter(Boolean).join(" · ");
 }
 
-export function vacationStats(days, latest) {
+export function vacationStats(days, latest, through) {
   if (latest < launch) return null;
   // Reuse the dashboard calendar so missing months stay gaps and measured zeros count.
   const calendar = selectRange([], days, { start, end: latest }, latest).days;
@@ -86,7 +102,7 @@ export function vacationStats(days, latest) {
   const end = calendar.findIndex(day => day.date > finish);
   const groups = [calendar.slice(0, split), calendar.slice(split, end < 0 ? calendar.length : end)];
   if (end >= 0) groups.push(calendar.slice(end));
-  return Object.fromEntries(metricOrder.map(key => [key, compare(groups, [key])]));
+  return Object.fromEntries(metricOrder.map(key => [key, compare(groups, [key], through)]));
 }
 
 function span(text, className) {
@@ -123,6 +139,14 @@ function rateLabel(rate) {
 
 const metricOrder = ["agents", "subagents", "commits", "pushes"];
 
+function gitNote(stats) {
+  const { periods } = stats.commits;
+  const last = periods.at(-1);
+  if (last.sample.length === last.days.length) return "";
+  const end = last.sample.at(-1) ?? periods.at(-2).sample.at(-1);
+  return "GitHub averages through " + dateLabel(end.date);
+}
+
 // Use the same calendar slots for the averages and both edges of the play marker.
 function playRange({ before, playing }) {
   const completed = playing.days.at(-1).date === finish;
@@ -153,7 +177,10 @@ export function storyData(stats, labels, scale = "sqrt") {
   const partial = combined.partial || metricOrder.some(key => stats[key].partial);
   const stale = combined.stale || metricOrder.some(key => stats[key].stale);
   const coverage = [
-    partial && "* Partial data", stale && "† Stale report",
+    gitNote(stats),
+    stats.pushes.periods.some(period => period.observedPushes) && "* Observed pushes",
+    (combined.partial || metricOrder.some(key => stats[key].periods.some(incomplete))) && "* Partial data",
+    stale && "† Stale report",
     days.some(day => day.count == null) && "Stripes mark gaps",
     (before.rate === 0 || (combined.after && combined.playing.rate === 0)) && "Zero baseline",
   ].filter(Boolean).join(" · ");
@@ -220,7 +247,7 @@ function renderGallery(stats) {
   note.hidden = !note.textContent;
 }
 
-export function initializeGtaReport(days, latest, labels) {
+export function initializeGtaReport(days, through, labels) {
   const report = document.querySelector("#gta-report");
   const link = document.querySelector(".gta-link");
   if (!report || !link) return;
@@ -244,7 +271,7 @@ export function initializeGtaReport(days, latest, labels) {
     }
   });
 
-  let stats = vacationStats(days, latest);
+  let stats = vacationStats(days, through.today, through);
   if (!stats) {
     renderGallery(null);
     report.querySelector(".gta-body").hidden = true;
@@ -268,7 +295,7 @@ export function initializeGtaReport(days, latest, labels) {
     const peak = before.readings.reduce((best, day) => (day.count ?? -1) > (best.count ?? -1) ? day : best);
     const launchCount = playing.readings[0].count;
     const highlight = report.querySelector("#gta-peak");
-    highlight.replaceChildren(span(labels[key] + " per day", "gta-measure"));
+    highlight.replaceChildren(span((key === "pushes" ? "Observed pushes" : labels[key]) + " per day", "gta-measure"));
     if (peak.count > 0 && launchCount != null) {
       const prefix = before.partial || before.stale ? "Observed high on " : "Peak on ";
       highlight.append(span(prefix + dateLabel(peak.date) + " · " + number.format(peak.count) + flags(peak)),
@@ -314,8 +341,11 @@ export function initializeGtaReport(days, latest, labels) {
     slider.value = before.days.length;
     inspect(slider.valueAsNumber);
     status.textContent = [
-      periods.some(p => p.observed < p.days.length) ? "Hatched days are unavailable." : "",
-      metricOrder.some(metric => stats[metric].partial) && "* Partial data. Averages use observed days only.",
+      gitNote(stats) + ".",
+      series.some(day => day.count == null) && "Hatched days are unavailable.",
+      "* Push counts and changes use observed events only.",
+      metricOrder.some(metric => stats[metric].periods.some(incomplete)) && "* Partial data. Averages use observed days only.",
+      key === "commits" && series.at(-1).partial && "* Today’s commit count is still in progress.",
       metricOrder.some(metric => stats[metric].stale) && "† Stale report.",
       (before.rate === 0 || (comparison.after && playing.rate === 0)) && "Percentage unavailable for a zero baseline.",
     ].filter(Boolean).join(" ");
@@ -326,7 +356,7 @@ export function initializeGtaReport(days, latest, labels) {
     renderGallery(stats);
     const periods = stats[defaultMetric].periods.map(period => periodLabel(period, true));
     renderPeriods(report.querySelector("#gta-periods"), periods);
-    report.querySelector("#gta-end").textContent = dateLabel(latest);
+    report.querySelector("#gta-end").textContent = dateLabel(through.today);
     controls.replaceChildren();
     for (const key of metricOrder) {
       const label = labels[key];
@@ -343,7 +373,9 @@ export function initializeGtaReport(days, latest, labels) {
         bar.style.width = rate.width + "%";
         const value = span(rate.label);
         const count = observed ? number.format(total) + " over " + observed + (observed === 1 ? " day" : " days") : "Unavailable";
-        value.title = [periodNames[index], periods[index], count, observed && period.partial && "Partial data", period.stale && "Stale report"].filter(Boolean).join(" · ");
+        const dates = period.sample.length ? periodLabel({ days: period.sample }, true) : "No completed days";
+        const note = period.observedPushes ? "Observed pushes" : observed && period.partial && "Partial data";
+        value.title = [periodNames[index], dates, count, note, period.stale && "Stale report"].filter(Boolean).join(" · ");
         value.setAttribute("aria-label", value.title + " · " + value.textContent + " per day");
         const name = span(periodNames[index], "gta-rate-name");
         name.setAttribute("aria-hidden", "true");
@@ -364,12 +396,12 @@ export function initializeGtaReport(days, latest, labels) {
     draw(currentMetric, stats[currentMetric]);
   }
   render();
-  return (nextDays, nextDate) => {
-    const next = vacationStats(nextDays, nextDate);
+  return (nextDays, nextThrough) => {
+    const next = vacationStats(nextDays, nextThrough.today, nextThrough);
     if (!next) return;
     const previous = slider.value;
     stats = next;
-    latest = nextDate;
+    through = nextThrough;
     render();
     slider.value = previous;
     slider.oninput();
