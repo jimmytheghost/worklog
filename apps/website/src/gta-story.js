@@ -6,6 +6,31 @@ function span(text, className) {
 }
 
 export const periodNames = ["Before", "Playing", "After"];
+const comparisons = ["Playing vs. before", "After vs. playing"];
+
+// The report, gallery and standalone Story label both changes in chronological order.
+export function renderChanges(container, data, count) {
+  const results = [data.quality || data.change, data.reboundQuality || data.rebound];
+  container.replaceChildren(...results.slice(0, count - 1).map((text, index) => {
+    const group = span("", "gta-change " + periodNames[index + 1].toLowerCase());
+    const result = document.createElement("strong");
+    result.textContent = text;
+    if (index ? data.reboundQuality : data.quality) result.className = "gta-reason";
+    group.append(result, span(comparisons[index]));
+    return group;
+  }));
+}
+
+// The first row is the baseline. Each later row compares with the one directly above it.
+export function renderDelta(data, index) {
+  if (!index) return span("");
+  const text = index === 1 ? data.change : data.rebound;
+  const reason = index === 1 ? data.quality : data.reboundQuality;
+  const value = span(text, "gta-delta " + periodNames[index].toLowerCase());
+  value.title = comparisons[index - 1] + " · " + (reason || text);
+  value.setAttribute("aria-label", value.title);
+  return value;
+}
 
 export function periodClass(index, start, end) {
   return index < start ? "before" : index < end ? "playing" : "after";
@@ -32,12 +57,10 @@ export function renderPlayRange(plot, length, { start, end, completed, label }) 
 
 function renderStory(dialog, data) {
   const find = selector => dialog.querySelector(selector);
-  const { days, split, peak, averages, change, scale, ticks, metrics, periods } = data;
+  const { days, split, peak, averages, scale, ticks, metrics, periods } = data;
   const latest = days.at(-1).date;
   const launch = days[split];
-  const result = find("#story-change");
-  result.textContent = data.quality || change;
-  result.classList.toggle("story-quality", Boolean(data.quality));
+  renderChanges(find(".story-delta"), data, periods.length);
   find("#story-measure").textContent = "Agents + subagents per day";
   find("#story-peak").textContent = peak ? (data.quality ? "High on " : "Peak on ") + peak.label + " · " + peak.count + peak.flags : "Peak unavailable";
   find("#story-launch-count").textContent = "Launch day · " + (launch.count ?? "N/A") + launch.flags;
@@ -74,16 +97,14 @@ function renderStory(dialog, data) {
     card.className = "story-metric";
     const name = document.createElement("b");
     name.textContent = metric.label;
-    const delta = document.createElement("strong");
-    delta.textContent = metric.change;
-    card.append(name, delta);
+    card.append(name);
     for (const [index, { label, width }] of metric.rates.entries()) {
       const bar = document.createElement("i");
       bar.className = periodNames[index].toLowerCase();
       bar.style.width = width + "%";
       const value = span(label);
       value.setAttribute("aria-label", periodNames[index] + " · " + label + " per day");
-      card.append(bar, value);
+      card.append(bar, value, renderDelta(metric, index));
     }
     return card;
   }));

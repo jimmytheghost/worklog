@@ -1,4 +1,6 @@
-import { initializeStory, periodClass, periodNames, renderPeriods, renderPlayRange } from "./gta-story.js?v=7";
+import {
+  initializeStory, periodClass, periodNames, renderChanges, renderDelta, renderPeriods, renderPlayRange,
+} from "./gta-story.js?v=8";
 import { selectRange } from "./date-ranges.js?v=4";
 
 const start = "2026-09-19";
@@ -43,14 +45,26 @@ function summarize(days, keys) {
   return { days, readings, observed, total, partial, stale, rate: observed ? total / observed : null };
 }
 
+// Check each pair independently, using the unrounded daily averages.
+function rateChange(from, to) {
+  if (!to) return { value: null, reason: "" };
+  const reason = [
+    (!from.observed || !to.observed) ? "Data unavailable" : (from.partial || to.partial) && "Partial data",
+    (from.stale || to.stale) && "Stale report",
+  ].filter(Boolean).join(" · ");
+  if (reason || !from.rate) return { value: null, reason: reason || "Zero baseline" };
+  return { value: to.rate / from.rate - 1, reason: "" };
+}
+
 function compare(groups, keys) {
   const periods = groups.map(days => summarize(days, keys));
   const [before, playing, after = null] = periods;
-  // Later work has its own average and cannot change the playing vs. before comparison.
-  const reliable = !before.partial && !playing.partial && !before.stale && !playing.stale;
-  const change = reliable && before.rate > 0 && playing.rate != null ? playing.rate / before.rate - 1 : null;
+  const change = rateChange(before, playing);
+  const rebound = rateChange(playing, after);
   return {
-    periods, before, playing, after, change,
+    periods, before, playing, after,
+    change: change.value, quality: change.reason,
+    rebound: rebound.value, reboundQuality: rebound.reason,
     partial: periods.some(period => period.partial), stale: periods.some(period => period.stale),
   };
 }
@@ -62,13 +76,6 @@ function flags({ partial, stale }) {
 function readingLabel({ count, partial, stale }) {
   return [count == null ? "Unavailable" : number.format(count), count != null && partial && "Partial", stale && "Stale"]
     .filter(Boolean).join(" · ");
-}
-
-function quality({ before, playing }) {
-  return [
-    (!before.observed || !playing.observed) ? "Data unavailable" : (before.partial || playing.partial) && "Partial data",
-    (before.stale || playing.stale) && "Stale report",
-  ].filter(Boolean).join(" · ");
 }
 
 export function vacationStats(days, latest) {
@@ -94,6 +101,10 @@ function delta(change) {
   if (change && Math.abs(change) < .005) return change > 0 ? "+<1%" : "−<1%";
   if (change > -1 && change < -.995) return "−99%+";
   return percent.format(change).replace("-", "−");
+}
+
+function formattedChanges({ change, quality, rebound, reboundQuality }) {
+  return { change: delta(change), quality, rebound: delta(rebound), reboundQuality };
 }
 
 function periodLabel({ days }, includeYear = false) {
@@ -137,19 +148,19 @@ export function storyData(stats, labels, scale = "sqrt") {
   const days = periods.flatMap(period => period.readings);
   const { height, ticks } = chartScale(Math.max(1, ...days.map(day => day.count ?? 0)), scale);
   const metrics = metricOrder.map(key => ({
-    label: labels[key], change: delta(stats[key].change), rates: rateBars(stats[key]),
+    label: labels[key], ...formattedChanges(stats[key]), rates: rateBars(stats[key]),
   }));
   const partial = combined.partial || metricOrder.some(key => stats[key].partial);
   const stale = combined.stale || metricOrder.some(key => stats[key].stale);
   const coverage = [
     partial && "* Partial data", stale && "† Stale report",
     days.some(day => day.count == null) && "Stripes mark gaps",
-    !quality(combined) && before.rate === 0 && "Zero baseline",
+    (before.rate === 0 || (combined.after && combined.playing.rate === 0)) && "Zero baseline",
   ].filter(Boolean).join(" · ");
   return {
     periods: periods.map(period => periodLabel(period)), split: before.days.length, playRange: playRange(combined), scale,
     peak: peak && { ...peak, label: dateLabel(peak.date), flags: flags(peak) },
-    change: delta(combined.change), quality: quality(combined),
+    ...formattedChanges(combined),
     averages: periods.map(markedRate),
     days: days.map(day => ({ date: day.date, label: dateLabel(day.date), count: day.count,
       flags: flags(day), height: day.count == null ? null : height(day.count) })),
@@ -165,10 +176,10 @@ function markedRate(period) {
 // The gallery uses the same unfiltered daily agent rates as the report's opening view.
 export function galleryPreview(stats) {
   if (!stats) return null;
-  const { periods, change, partial, stale } = stats.agents;
+  const { periods, change, rebound, partial, stale } = stats.agents;
   const range = playRange(stats.agents);
   return {
-    change, partial, stale,
+    change, rebound, partial, stale,
     days: periods.flatMap(period => period.readings),
     split: range.start, playEnd: range.end,
   };
@@ -186,14 +197,12 @@ function renderGallery(stats) {
     note.hidden = false;
     return;
   }
-  const { change, days, split, playEnd } = data;
+  const { days, split, playEnd } = data;
   const plot = tile.querySelector(".gta-mini");
   const peak = Math.max(1, ...days.map(day => day.count ?? 0));
   const dates = stats.agents.periods.map(period => periodLabel(period, true));
   renderPeriods(tile.querySelector(".gta-dates"), dates);
-  const showRate = change == null && stats.agents.playing.observed > 0;
-  tile.querySelector(".gta-stat strong").textContent = showRate ? markedRate(stats.agents.playing) : delta(change);
-  tile.querySelector(".gta-stat span").textContent = showRate ? "Agents per day while playing" : "Agents per day\nPlaying vs. before";
+  renderChanges(tile.querySelector(".gta-stat"), formattedChanges(stats.agents), dates.length);
   plot.setAttribute("aria-label", "Daily agents, " + dates.map((range, i) => periodNames[i] + " " + range).join(", "));
   plot.replaceChildren(...days.map((day, i) => {
     const { date, count } = day;
@@ -207,7 +216,6 @@ function renderGallery(stats) {
   note.textContent = [
     stats.agents.periods.some(period => !period.observed) ? "Data unavailable" : data.partial && "Partial data",
     data.stale && "Stale report",
-    change == null && "Change unavailable",
   ].filter(Boolean).join(" · ");
   note.hidden = !note.textContent;
 }
@@ -251,18 +259,16 @@ export function initializeGtaReport(days, latest, labels) {
 
   function draw(key, comparison) {
     currentMetric = key;
-    const { before, playing, periods, change } = comparison;
+    const { before, playing, periods } = comparison;
     const label = labels[key].toLowerCase();
     const series = periods.flatMap(period => period.readings);
     const range = playRange(comparison);
     const maximum = Math.max(1, ...series.map(day => day.count ?? 0));
-    if (change == null) {
-      headline.textContent = "Daily " + label + " · " + (quality(stats[key]) || "Zero baseline");
-    } else headline.replaceChildren(span(delta(change)), " " + label + " per day", span("Playing vs. before", "gta-basis"));
+    renderChanges(headline, formattedChanges(comparison), periods.length);
     const peak = before.readings.reduce((best, day) => (day.count ?? -1) > (best.count ?? -1) ? day : best);
     const launchCount = playing.readings[0].count;
     const highlight = report.querySelector("#gta-peak");
-    highlight.replaceChildren();
+    highlight.replaceChildren(span(labels[key] + " per day", "gta-measure"));
     if (peak.count > 0 && launchCount != null) {
       const prefix = before.partial || before.stale ? "Observed high on " : "Peak on ";
       highlight.append(span(prefix + dateLabel(peak.date) + " · " + number.format(peak.count) + flags(peak)),
@@ -311,7 +317,7 @@ export function initializeGtaReport(days, latest, labels) {
       periods.some(p => p.observed < p.days.length) ? "Hatched days are unavailable." : "",
       metricOrder.some(metric => stats[metric].partial) && "* Partial data. Averages use observed days only.",
       metricOrder.some(metric => stats[metric].stale) && "† Stale report.",
-      before.rate === 0 ? "Percentage unavailable for a zero baseline." : "",
+      (before.rate === 0 || (comparison.after && playing.rate === 0)) && "Percentage unavailable for a zero baseline.",
     ].filter(Boolean).join(" ");
     status.hidden = !status.textContent;
   }
@@ -325,14 +331,11 @@ export function initializeGtaReport(days, latest, labels) {
     for (const key of metricOrder) {
       const label = labels[key];
       const comparison = stats[key];
-      const { change } = comparison;
+      const changes = formattedChanges(comparison);
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.gtaMetric = key;
-      const difference = span(delta(change), "gta-delta");
-      difference.title = "Playing vs. before · " + (change == null ? quality(comparison) || "Zero baseline" : difference.textContent);
-      difference.setAttribute("aria-label", difference.title);
-      button.append(span(label), difference);
+      button.append(span(label));
       for (const [index, rate] of rateBars(comparison).entries()) {
         const period = comparison.periods[index];
         const { observed, total } = period;
@@ -344,7 +347,7 @@ export function initializeGtaReport(days, latest, labels) {
         value.setAttribute("aria-label", value.title + " · " + value.textContent + " per day");
         const name = span(periodNames[index], "gta-rate-name");
         name.setAttribute("aria-hidden", "true");
-        button.append(name, bar, value);
+        button.append(name, bar, value, renderDelta(changes, index));
       }
       button.addEventListener("click", () => {
         for (const option of controls.children) option.setAttribute("aria-pressed", String(option === button));
@@ -353,8 +356,9 @@ export function initializeGtaReport(days, latest, labels) {
       button.setAttribute("aria-pressed", String(key === currentMetric));
       controls.append(button);
       if (key === defaultMetric) {
-        teaser.textContent = change == null ? "Daily agents · " + (quality(comparison) || "Zero baseline")
-          : delta(change) + " " + label.toLowerCase() + " per day while playing";
+        const summary = [comparison.change != null && changes.change + " playing",
+          comparison.rebound != null && changes.rebound + " after"].filter(Boolean);
+        teaser.replaceChildren(span("Agents per day"), " ", summary.join(" → ") || comparison.quality);
       }
     }
     draw(currentMetric, stats[currentMetric]);

@@ -102,7 +102,9 @@ I made the [GTA Report](https://www.jimmyweber.com/worklog/#gta-report) to see h
 | Playing | November 19 through December 13, 2026 |
 | After | December 14, 2026 through today |
 
-The gold line marks the days I played. Percentages compare **Playing** with **Before**. Averages include recorded zeros and skip unavailable days. Dashboard filters leave the report unchanged. Pick a metric to change the chart. The default square-root scale makes small counts easier to see. Choose **Linear** for proportional bar heights.
+The gold line marks the days I played. The gold percentage compares **Playing** with **Before**. The pink percentage compares **After** with **Playing**. Both use unrounded daily averages. A dash means one of the two periods has incomplete or stale data, or the earlier average was zero.
+
+Averages include recorded zeros and skip unavailable days. Dashboard filters leave the report unchanged. Pick a metric to change the chart. The default square-root scale makes small counts easier to see. Choose **Linear** for proportional bar heights.
 
 [IG Story](https://www.jimmyweber.com/worklog/#gta-story) opens a vertical version. Its **Codex sessions** average combines agents and subagents on days with both counts. **Save HTML** downloads a self-contained copy with the chart, artwork and coverage notes.
 

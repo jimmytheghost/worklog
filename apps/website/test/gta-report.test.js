@@ -16,6 +16,7 @@ test("two calendar months end before launch and the play period stops at the lat
   assert.equal(commits.playing.total, 48);
   assert.equal(commits.after, null);
   assert.equal(commits.change, -.8);
+  assert.equal(commits.rebound, null);
   assert.equal(pushes.change, 0);
   assert.equal(pushes.playing.total, 96);
 });
@@ -58,7 +59,7 @@ test("gallery compares agent rates and flags only agent coverage issues", () => 
   }));
   const preview = () => galleryPreview(vacationStats(days, "2026-11-20"));
   const expected = {
-    change: -.75, partial: false, stale: false, split: 61, playEnd: 63,
+    change: -.75, rebound: null, partial: false, stale: false, split: 61, playEnd: 63,
     days: days.map(({ date, agents }) => ({ date, count: agents, partial: false, stale: false })),
   };
   assert.deepEqual(preview(), expected);
@@ -150,10 +151,15 @@ function threePeriods() {
   });
 }
 
-test("Story shows three daily rates for each metric and compares playing to before", () => {
+test("Story compares playing to before and after to playing for each metric", () => {
   const stats = vacationStats(threePeriods(), "2026-12-15");
   const story = storyData(stats, labels);
+  assert.equal(stats.agents.rebound, 7);
+  assert.equal(stats.subagents.rebound, null);
+  assert.equal(story.metrics[1].reboundQuality, "Zero baseline");
+  assert.equal(galleryPreview(stats).rebound, 7);
   assert.equal(story.change, "−80%");
+  assert.equal(story.rebound, "+900%");
   assert.deepEqual(story.averages, ["5", "1", "10"]);
   assert.deepEqual(story.periods, ["Sep 19 – Nov 18", "Nov 19 – Dec 13", "Dec 14 – Dec 15"]);
   assert.equal(story.split, 61);
@@ -161,9 +167,9 @@ test("Story shows three daily rates for each metric and compares playing to befo
   assert.equal(story.days[story.split].count, 1);
   assert.equal(story.days.at(-1).count, 16);
   assert.equal(story.partial, false);
-  assert.deepEqual(story.metrics.map(m => [m.label, m.change, ...m.rates.map(r => r.label)]), [
-    ["Agents", "−75%", "4", "1", "8"], ["Subagents", "−100%", "1", "0", "2"],
-    ["Commits", "0%", "5", "5", "10"], ["Pushes", "+200%", "1", "3", "0"],
+  assert.deepEqual(story.metrics.map(m => [m.label, m.change, m.rebound, ...m.rates.map(r => r.label)]), [
+    ["Agents", "−75%", "+700%", "4", "1", "8"], ["Subagents", "−100%", "—", "1", "0", "2"],
+    ["Commits", "0%", "+100%", "5", "5", "10"], ["Pushes", "+200%", "−100%", "1", "3", "0"],
   ]);
   assert.deepEqual(story.metrics[0].rates.map(r => r.width), [50, 12.5, 100]);
   assert.equal(storyData(stats, labels, "linear").days[story.split].height, 6.25);
@@ -171,8 +177,23 @@ test("Story shows three daily rates for each metric and compares playing to befo
   assert.ok(!JSON.stringify(story).includes("excluded"));
 });
 
+test("rebound uses unrounded daily rates even when the before period is unavailable", () => {
+  const days = Array.from({ length: 28 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 10, 19 + i)).toISOString().slice(0, 10),
+    agents: i === 0 || i === 25 ? 1 : 0, subagents: 0, commits: 1,
+  }));
+  const stats = vacationStats(days, "2026-12-16");
+  assert.equal(stats.agents.change, null);
+  assert.equal(stats.commits.rebound, 0);
+  const story = storyData(stats, labels);
+  assert.deepEqual(story.averages, ["N/A", "0.04", "0.33"]);
+  assert.equal(story.change, "—");
+  assert.equal(story.rebound, "+733%"); // One session in 3 days versus one in 25.
+});
+
 test("gaps and stale counts only affect comparisons involving their period", () => {
   const days = threePeriods();
+  days[0].staleMetrics = ["pushes"];
   days[86].staleMetrics = ["agents"];
   days[87].agents = null;
   days[61].partialMetrics = ["commits"];
@@ -180,10 +201,17 @@ test("gaps and stale counts only affect comparisons involving their period", () 
   assert.equal(stats.agents.partial, true);
   assert.equal(stats.agents.stale, true);
   assert.equal(stats.agents.change, -.75);
+  assert.equal(stats.agents.rebound, null);
   assert.equal(galleryPreview(stats).change, -.75);
+  assert.equal(galleryPreview(stats).rebound, null);
   assert.equal(stats.commits.change, null);
+  assert.equal(stats.commits.rebound, null);
+  assert.equal(stats.pushes.change, null);
+  assert.equal(stats.pushes.rebound, -1);
   const story = storyData(stats, labels);
   assert.equal(story.change, "−80%");
+  assert.equal(story.rebound, "—");
+  assert.equal(story.reboundQuality, "Partial data · Stale report");
   assert.equal(story.quality, "");
   assert.deepEqual(story.averages, ["5", "1", "4*†"]);
   assert.deepEqual(story.metrics[2].rates.map(r => r.label), ["5", "5*", "10"]);
