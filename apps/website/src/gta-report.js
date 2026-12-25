@@ -1,8 +1,9 @@
-import { initializeStory } from "./gta-story.js?v=5";
+import { initializeStory, renderPlayRange } from "./gta-story.js?v=6";
 import { selectRange } from "./date-ranges.js?v=4";
 
 const start = "2026-09-19";
 const launch = "2026-11-19";
+const finish = "2026-12-13";
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const dateLabel = date => dateFormat.format(new Date(date + "T00:00:00Z"));
 const number = new Intl.NumberFormat("en-US");
@@ -100,6 +101,16 @@ function rateLabel(rate) {
 
 const metricOrder = ["agents", "subagents", "commits", "pushes"];
 
+// Use calendar slots, including gaps. The right edge belongs just after the finish day.
+function playRange(days, split) {
+  const last = days.findIndex(day => day.date === finish);
+  const completed = last >= 0;
+  return {
+    start: split, end: completed ? last + 1 : days.length, completed,
+    label: "Started GTA VI " + dateLabel(launch) + (completed ? " → Beat it " + dateLabel(finish) : ""),
+  };
+}
+
 // Combine only dates with both observations. Git activity stays in its own comparisons.
 export function storyData(stats, labels, scale = "sqrt") {
   const periods = [stats.agents.before, stats.agents.after].map(period =>
@@ -108,6 +119,7 @@ export function storyData(stats, labels, scale = "sqrt") {
   const peak = periods[0].readings.reduce((best, day) =>
     day.count != null && (!best || day.count > best.count) ? day : best, null);
   const days = periods.flatMap(period => period.readings);
+  const split = periods[0].days.length;
   const { height, ticks } = chartScale(Math.max(1, ...days.map(day => day.count ?? 0)), scale);
   const metrics = metricOrder.map(key => {
     const metric = stats[key];
@@ -128,7 +140,7 @@ export function storyData(stats, labels, scale = "sqrt") {
     !combined.partial && !combined.stale && combined.before.rate === 0 && "Zero baseline",
   ].filter(Boolean).join(" · ");
   return {
-    periods: periods.map(periodLabel), split: periods[0].days.length, scale,
+    periods: periods.map(periodLabel), split, playRange: playRange(days, split), scale,
     peak: peak && { ...peak, label: dateLabel(peak.date), flags: flags(peak) },
     change: delta(combined.change), quality: quality(combined),
     averages: periods.map(markedRate),
@@ -250,8 +262,7 @@ export function initializeGtaReport(days, latest, labels) {
       highlight.append(span(prefix + dateLabel(peak.date) + " · " + number.format(peak.count) + flags(peak)),
         " → ", span("Launch day · " + number.format(launchCount) + flags(after.readings[0])));
     }
-    const plot = report.querySelector("#gta-plot");
-    plot.style.setProperty("--launch", 100 * before.days.length / series.length + "%");
+    renderPlayRange(report.querySelector("#gta-plot"), series.length, playRange(series, before.days.length));
     bars.replaceChildren(...series.map(day => {
       const bar = span("", day.date < launch ? "before" : "after");
       if (day.count == null) bar.classList.add("missing");

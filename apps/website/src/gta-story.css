@@ -1,3 +1,28 @@
+/* Shared by the report, Story and offline HTML. The guides follow the bar edges. */
+.gta-play {
+  position: absolute;
+  inset: -.7em 0 0;
+  pointer-events: none;
+}
+.gta-play::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(100% - var(--finish)) 0 var(--launch);
+  border-top: .18em solid;
+  border-left: 1px dashed;
+}
+.gta-play.completed::before { border-right: 1px dashed; }
+.gta-play span {
+  position: absolute;
+  inset: auto 0 calc(100% + .35em);
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
+}
+/* Center over the bracket, shrinking the spacer first at either edge of the plot. */
+.gta-play span::before { content: ""; flex-basis: max(0%, var(--launch) + var(--finish) - 100%); }
+.gta-play span::after { content: ""; flex-basis: max(0%, 100% - var(--launch) - var(--finish)); }
+
 /* The same 9:16 layout is used for the live preview and the offline HTML file. */
 .story-frame {
   width: 100%;
@@ -68,9 +93,9 @@
 #story-measure { display: block; margin-top: .5cqw; color: var(--muted); font: 600 2.85cqw/1.2 system-ui; letter-spacing: 0; }
 .story-plot {
   position: relative;
-  margin: 6cqw 6cqw 0 13cqw;
+  margin: 7.5cqw 6cqw 0 13cqw;
   height: 27cqw;
-  background: linear-gradient(90deg, transparent var(--split), #ff80b310 var(--split));
+  background: linear-gradient(90deg, transparent var(--launch), #ff80b310 var(--launch));
 }
 #story-ticks span {
   position: absolute;
@@ -106,23 +131,7 @@
   font: 700 2.5cqw/1.3 var(--mono);
   pointer-events: none;
 }
-.story-launch {
-  position: absolute;
-  top: -5.3cqw;
-  left: clamp(14cqw, var(--split), 100% - 14cqw);
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font: 700 2.85cqw/1.3 var(--mono);
-  color: var(--gold);
-}
-.story-plot::after {
-  content: "";
-  position: absolute;
-  left: var(--split);
-  inset-block: -.6cqw 0;
-  border-left: .25cqw dashed var(--gold);
-  pointer-events: none;
-}
+.story-plot .gta-play { font: 700 2.85cqw/1.3 var(--mono); color: var(--gold); }
 .story-dates, .story-highlights, #story-periods, .story-source {
   display: flex;
   align-items: center;

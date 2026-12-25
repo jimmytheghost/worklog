@@ -5,6 +5,16 @@ function span(text, className) {
   return node;
 }
 
+// Both daily charts use the same marker, including the self-contained Story.
+export function renderPlayRange(plot, length, { start, end, completed, label }) {
+  plot.style.setProperty("--launch", 100 * start / length + "%");
+  plot.style.setProperty("--finish", 100 * end / length + "%");
+  const marker = plot.querySelector(".gta-play");
+  if (!marker) return; // A cached page may still have only the launch label.
+  marker.classList.toggle("completed", completed);
+  marker.replaceChildren(span(label));
+}
+
 function renderStory(dialog, data) {
   const find = selector => dialog.querySelector(selector);
   const { days, split, peak, averages, change, scale, ticks, metrics, periods } = data;
@@ -19,7 +29,7 @@ function renderStory(dialog, data) {
   find("#story-end").textContent = days.at(-1).label;
   find("#story-year").textContent = latest.slice(0, 4) === "2026" ? "2026" : "2026 – " + latest.slice(0, 4);
   find("#story-scale").textContent = scale === "sqrt" ? "Square-root scale" : "Linear scale";
-  find(".story-plot").style.setProperty("--split", 100 * split / days.length + "%");
+  renderPlayRange(find(".story-plot"), days.length, data.playRange);
   find("#story-ticks").replaceChildren(...ticks.map(({ value, height }) => {
     const tick = span(value);
     tick.style.bottom = height + "%";

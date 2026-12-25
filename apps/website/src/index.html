@@ -24,8 +24,8 @@
   <meta name="theme-color" content="#070b0f">
   <link rel="stylesheet" href="./styles.css?v=29">
   <link rel="stylesheet" href="./metric-explorer.css?v=7">
-  <link rel="stylesheet" href="./gta-report.css?v=8">
-  <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=2">
+  <link rel="stylesheet" href="./gta-report.css?v=9">
+  <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=3">
   <link rel="stylesheet" href="./work-history.css?v=4">
   <link rel="stylesheet" href="./ai-view.css?v=10">
   <link rel="stylesheet" href="./device-view.css?v=5">
@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="./projects.css?v=3">
   <link rel="stylesheet" href="./overview.css?v=6">
   <link rel="stylesheet" href="./heatmap.css?v=5">
-  <script type="module" src="./activity.js?v=55"></script>
+  <script type="module" src="./activity.js?v=56"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -126,8 +126,8 @@
             <div id="gta-plot">
               <div id="gta-ticks" aria-hidden="true"></div>
               <div id="gta-bars" aria-hidden="true"></div>
-              <span class="gta-launch">Nov 19 · GTA VI</span>
-              <input id="gta-day" type="range" min="0" aria-label="Inspect a reporting day">
+              <span class="gta-play" id="gta-play"></span>
+              <input id="gta-day" type="range" min="0" aria-label="Inspect a reporting day" aria-describedby="gta-play">
             </div>
             <div class="gta-axis"><span>Sep 19</span><output for="gta-day" id="gta-readout"></output><span id="gta-end"></span></div>
           </div>
@@ -296,7 +296,7 @@
         <div class="story-plot">
           <div id="story-ticks" aria-hidden="true"></div>
           <div id="story-bars"></div>
-          <span class="story-launch">Nov 19 · GTA VI</span>
+          <span class="gta-play"></span>
         </div>
         <div class="story-dates"><span>Sep 19</span><span id="story-scale"></span><span id="story-end"></span></div>
         <div class="story-highlights">

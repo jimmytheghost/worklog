@@ -98,7 +98,9 @@ I made the [GTA Report](https://www.jimmyweber.com/worklog/#gta-report) to compa
 
 ![GTA Report comparing daily agent activity on either side of November 19 and averages for all four metrics](docs/images/portfolio/gta-report-v4.png)
 
-The report compares September 19 through November 18, 2026 with November 19 through the latest published day, independent of the dashboard filters. Pick a metric to change the chart. The default square-root scale makes small counts easier to see. Choose **Linear** for proportional bar heights. Averages include recorded zeros and skip unavailable days.
+The gold line on the live chart marks when I started playing on November 19 and beat the game on December 13. The report compares September 19 through November 18, 2026 with November 19 through the latest published day, independent of the dashboard filters.
+
+Pick a metric to change the chart. The default square-root scale makes small counts easier to see. Choose **Linear** for proportional bar heights. Averages include recorded zeros and skip unavailable days.
 
 [IG Story](https://www.jimmyweber.com/worklog/#gta-story) opens a vertical version. Its **Codex sessions** average combines agents and subagents on days with both counts. **Save HTML** downloads a self-contained copy with the chart, artwork and coverage notes.
 

@@ -103,6 +103,29 @@ test("square-root and linear axes preserve zero, peak and original tick units", 
 
 const labels = { agents: "Agents", subagents: "Subagents", commits: "Commits", pushes: "Pushes" };
 
+test("the play window covers Nov 19 through Dec 13 while later work still counts", () => {
+  const days = [
+    { date: "2026-11-19", agents: 0, subagents: 0 },
+    { date: "2026-12-13", agents: 0, subagents: 0 },
+    { date: "2026-12-14", agents: 6, subagents: 3 },
+  ];
+  const through = latest => storyData(vacationStats(days, latest), labels);
+  assert.deepEqual(through("2026-12-12").playRange, {
+    start: 61, end: 85, completed: false, label: "Started GTA VI Nov 19",
+  });
+  const finished = through("2026-12-13");
+  assert.deepEqual(finished.playRange, {
+    start: 61, end: 86, completed: true, label: "Started GTA VI Nov 19 → Beat it Dec 13",
+  });
+  const later = through("2027-01-01");
+  assert.deepEqual(later.playRange, finished.playRange);
+  const { start, end } = later.playRange;
+  assert.equal(later.days[start].date, "2026-11-19");
+  assert.equal(later.days[end - 1].date, "2026-12-13");
+  assert.equal(later.days[end].count, 9);
+  assert.equal(later.averages[1], "3*");
+});
+
 test("Story compares daily agents plus subagents and breaks out all four measures", () => {
   const days = Array.from({ length: 63 }, (_, i) => ({
     date: new Date(Date.UTC(2026, 8, 19 + i)).toISOString().slice(0, 10),
