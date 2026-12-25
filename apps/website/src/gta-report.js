@@ -1,4 +1,4 @@
-import { initializeStory, renderPlayRange } from "./gta-story.js?v=6";
+import { initializeStory, periodClass, periodNames, renderPeriods, renderPlayRange } from "./gta-story.js?v=7";
 import { selectRange } from "./date-ranges.js?v=4";
 
 const start = "2026-09-19";
@@ -10,7 +10,7 @@ const number = new Intl.NumberFormat("en-US");
 const average = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat("en-US", { style: "percent", signDisplay: "exceptZero" });
 
-// Both periods use one zero-based scale. Tick labels and day details stay in original units.
+// All periods use one zero-based scale. Tick labels and day details stay in original units.
 export function chartScale(maximum, mode) {
   const height = count => 100 * (mode === "sqrt" ? Math.sqrt(count / maximum) : count / maximum);
   const ticks = [0];
@@ -43,11 +43,16 @@ function summarize(days, keys) {
   return { days, readings, observed, total, partial, stale, rate: observed ? total / observed : null };
 }
 
-function compare(before, after) {
-  const partial = before.partial || after.partial;
-  const stale = before.stale || after.stale;
-  const change = !partial && !stale && before.rate > 0 && after.rate != null ? after.rate / before.rate - 1 : null;
-  return { before, after, change, partial, stale };
+function compare(groups, keys) {
+  const periods = groups.map(days => summarize(days, keys));
+  const [before, playing, after = null] = periods;
+  // Later work has its own average and cannot change the playing vs. before comparison.
+  const reliable = !before.partial && !playing.partial && !before.stale && !playing.stale;
+  const change = reliable && before.rate > 0 && playing.rate != null ? playing.rate / before.rate - 1 : null;
+  return {
+    periods, before, playing, after, change,
+    partial: periods.some(period => period.partial), stale: periods.some(period => period.stale),
+  };
 }
 
 function flags({ partial, stale }) {
@@ -59,21 +64,22 @@ function readingLabel({ count, partial, stale }) {
     .filter(Boolean).join(" · ");
 }
 
-function quality({ before, after, partial, stale }) {
+function quality({ before, playing }) {
   return [
-    (!before.observed || !after.observed) ? "Data unavailable" : partial && "Partial data",
-    stale && "Stale report",
+    (!before.observed || !playing.observed) ? "Data unavailable" : (before.partial || playing.partial) && "Partial data",
+    (before.stale || playing.stale) && "Stale report",
   ].filter(Boolean).join(" · ");
 }
 
 export function vacationStats(days, latest) {
   if (latest < launch) return null;
   // Reuse the dashboard calendar so missing months stay gaps and measured zeros count.
-  const baseline = selectRange([], days, { start, end: "2026-11-18" }, latest);
-  const vacation = selectRange([], days, { start: launch, end: latest }, latest);
-  return Object.fromEntries(Object.keys(baseline.totals).map(key => [
-    key, compare(summarize(baseline.days, [key]), summarize(vacation.days, [key])),
-  ]));
+  const calendar = selectRange([], days, { start, end: latest }, latest).days;
+  const split = calendar.findIndex(day => day.date === launch);
+  const end = calendar.findIndex(day => day.date > finish);
+  const groups = [calendar.slice(0, split), calendar.slice(split, end < 0 ? calendar.length : end)];
+  if (end >= 0) groups.push(calendar.slice(end));
+  return Object.fromEntries(metricOrder.map(key => [key, compare(groups, [key])]));
 }
 
 function span(text, className) {
@@ -90,8 +96,13 @@ function delta(change) {
   return percent.format(change).replace("-", "−");
 }
 
-function periodLabel({ days }) {
-  return dateLabel(days[0].date) + " – " + dateLabel(days.at(-1).date);
+function periodLabel({ days }, includeYear = false) {
+  const first = days[0].date;
+  const last = days.at(-1).date;
+  const crossYear = first.slice(0, 4) !== last.slice(0, 4);
+  const from = dateLabel(first) + (includeYear && crossYear ? ", " + first.slice(0, 4) : "");
+  const to = dateLabel(last) + (includeYear || crossYear ? ", " + last.slice(0, 4) : "");
+  return first === last ? to : from + " – " + to;
 }
 
 function rateLabel(rate) {
@@ -101,46 +112,42 @@ function rateLabel(rate) {
 
 const metricOrder = ["agents", "subagents", "commits", "pushes"];
 
-// Use calendar slots, including gaps. The right edge belongs just after the finish day.
-function playRange(days, split) {
-  const last = days.findIndex(day => day.date === finish);
-  const completed = last >= 0;
+// Use the same calendar slots for the averages and both edges of the play marker.
+function playRange({ before, playing }) {
+  const completed = playing.days.at(-1).date === finish;
   return {
-    start: split, end: completed ? last + 1 : days.length, completed,
+    start: before.days.length, end: before.days.length + playing.days.length, completed,
     label: "Started GTA VI " + dateLabel(launch) + (completed ? " → Beat it " + dateLabel(finish) : ""),
   };
 }
 
+function rateBars({ periods }) {
+  const maximum = Math.max(...periods.map(period => period.rate ?? 0)) || 1;
+  return periods.map(period => ({
+    label: markedRate(period), width: 100 * (period.rate ?? 0) / maximum,
+  }));
+}
+
 // Combine only dates with both observations. Git activity stays in its own comparisons.
 export function storyData(stats, labels, scale = "sqrt") {
-  const periods = [stats.agents.before, stats.agents.after].map(period =>
-    summarize(period.days, ["agents", "subagents"]));
-  const combined = compare(...periods);
-  const peak = periods[0].readings.reduce((best, day) =>
+  const combined = compare(stats.agents.periods.map(period => period.days), ["agents", "subagents"]);
+  const { periods, before } = combined;
+  const peak = before.readings.reduce((best, day) =>
     day.count != null && (!best || day.count > best.count) ? day : best, null);
   const days = periods.flatMap(period => period.readings);
-  const split = periods[0].days.length;
   const { height, ticks } = chartScale(Math.max(1, ...days.map(day => day.count ?? 0)), scale);
-  const metrics = metricOrder.map(key => {
-    const metric = stats[key];
-    const maximum = Math.max(metric.before.rate, metric.after.rate) || 1;
-    return {
-      label: labels[key], change: delta(metric.change),
-      rates: [metric.before, metric.after].map(period => ({
-        label: markedRate(period),
-        width: 100 * (period.rate ?? 0) / maximum,
-      })),
-    };
-  });
+  const metrics = metricOrder.map(key => ({
+    label: labels[key], change: delta(stats[key].change), rates: rateBars(stats[key]),
+  }));
   const partial = combined.partial || metricOrder.some(key => stats[key].partial);
   const stale = combined.stale || metricOrder.some(key => stats[key].stale);
   const coverage = [
     partial && "* Partial data", stale && "† Stale report",
     days.some(day => day.count == null) && "Stripes mark gaps",
-    !combined.partial && !combined.stale && combined.before.rate === 0 && "Zero baseline",
+    !quality(combined) && before.rate === 0 && "Zero baseline",
   ].filter(Boolean).join(" · ");
   return {
-    periods: periods.map(periodLabel), split, playRange: playRange(days, split), scale,
+    periods: periods.map(period => periodLabel(period)), split: before.days.length, playRange: playRange(combined), scale,
     peak: peak && { ...peak, label: dateLabel(peak.date), flags: flags(peak) },
     change: delta(combined.change), quality: quality(combined),
     averages: periods.map(markedRate),
@@ -158,11 +165,12 @@ function markedRate(period) {
 // The gallery uses the same unfiltered daily agent rates as the report's opening view.
 export function galleryPreview(stats) {
   if (!stats) return null;
-  const { before, after, change, partial, stale } = stats.agents;
+  const { periods, change, partial, stale } = stats.agents;
+  const range = playRange(stats.agents);
   return {
     change, partial, stale,
-    days: [...before.readings, ...after.readings],
-    split: before.days.length,
+    days: periods.flatMap(period => period.readings),
+    split: range.start, playEnd: range.end,
   };
 }
 
@@ -178,23 +186,18 @@ function renderGallery(stats) {
     note.hidden = false;
     return;
   }
-  const { change, days, split } = data;
+  const { change, days, split, playEnd } = data;
   const plot = tile.querySelector(".gta-mini");
   const peak = Math.max(1, ...days.map(day => day.count ?? 0));
-  const dates = [days.slice(0, split), days.slice(split)].map(period => {
-    const first = period[0].date;
-    const last = period.at(-1).date;
-    const year = first.slice(0, 4) === last.slice(0, 4) ? "" : ", " + first.slice(0, 4);
-    return (first === last ? "" : dateLabel(first) + year + " – ") + dateLabel(last) + ", " + last.slice(0, 4);
-  });
-  tile.querySelector(".gta-dates").replaceChildren(...dates.map(text => span(text)));
-  const showRate = change == null && stats.agents.after.observed > 0;
-  tile.querySelector(".gta-stat strong").textContent = showRate ? rateLabel(stats.agents.after.rate) : delta(change);
-  tile.querySelector(".gta-stat span").textContent = showRate ? "Agents per day since launch" : "Agents per day";
-  plot.setAttribute("aria-label", "Daily agents before and after launch, " + dates.join(" versus "));
+  const dates = stats.agents.periods.map(period => periodLabel(period, true));
+  renderPeriods(tile.querySelector(".gta-dates"), dates);
+  const showRate = change == null && stats.agents.playing.observed > 0;
+  tile.querySelector(".gta-stat strong").textContent = showRate ? markedRate(stats.agents.playing) : delta(change);
+  tile.querySelector(".gta-stat span").textContent = showRate ? "Agents per day while playing" : "Agents per day\nPlaying vs. before";
+  plot.setAttribute("aria-label", "Daily agents, " + dates.map((range, i) => periodNames[i] + " " + range).join(", "));
   plot.replaceChildren(...days.map((day, i) => {
     const { date, count } = day;
-    const bar = span("", i < split ? "before" : "after");
+    const bar = span("", periodClass(i, split, playEnd));
     bar.title = date + " · Agents · " + readingLabel(day);
     if (count == null) bar.classList.add("missing");
     else if (count === 0) bar.classList.add("zero");
@@ -202,7 +205,8 @@ function renderGallery(stats) {
     return bar;
   }));
   note.textContent = [
-    quality(stats.agents),
+    stats.agents.periods.some(period => !period.observed) ? "Data unavailable" : data.partial && "Partial data",
+    data.stale && "Stale report",
     change == null && "Change unavailable",
   ].filter(Boolean).join(" · ");
   note.hidden = !note.textContent;
@@ -245,26 +249,28 @@ export function initializeGtaReport(days, latest, labels) {
   let currentMetric = defaultMetric;
   const refreshStory = initializeStory(() => storyData(stats, labels, scale.value));
 
-  function draw(key, { before, after, change }) {
+  function draw(key, comparison) {
     currentMetric = key;
+    const { before, playing, periods, change } = comparison;
     const label = labels[key].toLowerCase();
-    const series = [...before.readings, ...after.readings];
+    const series = periods.flatMap(period => period.readings);
+    const range = playRange(comparison);
     const maximum = Math.max(1, ...series.map(day => day.count ?? 0));
     if (change == null) {
       headline.textContent = "Daily " + label + " · " + (quality(stats[key]) || "Zero baseline");
-    } else headline.replaceChildren(span(delta(change)), " " + label + " per day");
+    } else headline.replaceChildren(span(delta(change)), " " + label + " per day", span("Playing vs. before", "gta-basis"));
     const peak = before.readings.reduce((best, day) => (day.count ?? -1) > (best.count ?? -1) ? day : best);
-    const launchCount = after.readings[0].count;
+    const launchCount = playing.readings[0].count;
     const highlight = report.querySelector("#gta-peak");
     highlight.replaceChildren();
     if (peak.count > 0 && launchCount != null) {
       const prefix = before.partial || before.stale ? "Observed high on " : "Peak on ";
       highlight.append(span(prefix + dateLabel(peak.date) + " · " + number.format(peak.count) + flags(peak)),
-        " → ", span("Launch day · " + number.format(launchCount) + flags(after.readings[0])));
+        " → ", span("Launch day · " + number.format(launchCount) + flags(playing.readings[0])));
     }
-    renderPlayRange(report.querySelector("#gta-plot"), series.length, playRange(series, before.days.length));
-    bars.replaceChildren(...series.map(day => {
-      const bar = span("", day.date < launch ? "before" : "after");
+    renderPlayRange(report.querySelector("#gta-plot"), series.length, range);
+    bars.replaceChildren(...series.map((day, index) => {
+      const bar = span("", periodClass(index, range.start, range.end));
       if (day.count == null) bar.classList.add("missing");
       return bar;
     }));
@@ -302,7 +308,7 @@ export function initializeGtaReport(days, latest, labels) {
     slider.value = before.days.length;
     inspect(slider.valueAsNumber);
     status.textContent = [
-      [before, after].some(p => p.observed < p.days.length) ? "Hatched days are unavailable." : "",
+      periods.some(p => p.observed < p.days.length) ? "Hatched days are unavailable." : "",
       metricOrder.some(metric => stats[metric].partial) && "* Partial data. Averages use observed days only.",
       metricOrder.some(metric => stats[metric].stale) && "† Stale report.",
       before.rate === 0 ? "Percentage unavailable for a zero baseline." : "",
@@ -312,29 +318,33 @@ export function initializeGtaReport(days, latest, labels) {
 
   function render() {
     renderGallery(stats);
-    const { before, after } = stats[defaultMetric];
-    const periods = [periodLabel(before), periodLabel(after)];
-    report.querySelector("#gta-periods").replaceChildren(...periods.map(text => span(text)));
+    const periods = stats[defaultMetric].periods.map(period => periodLabel(period, true));
+    renderPeriods(report.querySelector("#gta-periods"), periods);
     report.querySelector("#gta-end").textContent = dateLabel(latest);
     controls.replaceChildren();
     for (const key of metricOrder) {
       const label = labels[key];
       const comparison = stats[key];
-      const { before, after, change } = comparison;
+      const { change } = comparison;
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.gtaMetric = key;
-      const maximum = Math.max(before.rate, after.rate) || 1;
-      button.append(span(label), span(delta(change), "gta-delta"));
-      for (const [index, period] of [before, after].entries()) {
-        const { rate, observed, total } = period;
-        const bar = span("", "gta-rate");
-        bar.style.width = 100 * (rate ?? 0) / maximum + "%";
-        const value = span(markedRate(period));
-        const count = observed ? number.format(total) + " over " + observed + " days" : "Unavailable";
-        value.title = [periods[index], count, observed && period.partial && "Partial data", period.stale && "Stale report"].filter(Boolean).join(" · ");
+      const difference = span(delta(change), "gta-delta");
+      difference.title = "Playing vs. before · " + (change == null ? quality(comparison) || "Zero baseline" : difference.textContent);
+      difference.setAttribute("aria-label", difference.title);
+      button.append(span(label), difference);
+      for (const [index, rate] of rateBars(comparison).entries()) {
+        const period = comparison.periods[index];
+        const { observed, total } = period;
+        const bar = span("", "gta-rate " + periodNames[index].toLowerCase());
+        bar.style.width = rate.width + "%";
+        const value = span(rate.label);
+        const count = observed ? number.format(total) + " over " + observed + (observed === 1 ? " day" : " days") : "Unavailable";
+        value.title = [periodNames[index], periods[index], count, observed && period.partial && "Partial data", period.stale && "Stale report"].filter(Boolean).join(" · ");
         value.setAttribute("aria-label", value.title + " · " + value.textContent + " per day");
-        button.append(bar, value);
+        const name = span(periodNames[index], "gta-rate-name");
+        name.setAttribute("aria-hidden", "true");
+        button.append(name, bar, value);
       }
       button.addEventListener("click", () => {
         for (const option of controls.children) option.setAttribute("aria-pressed", String(option === button));
@@ -344,7 +354,7 @@ export function initializeGtaReport(days, latest, labels) {
       controls.append(button);
       if (key === defaultMetric) {
         teaser.textContent = change == null ? "Daily agents · " + (quality(comparison) || "Zero baseline")
-          : delta(change) + " " + label.toLowerCase() + " per day";
+          : delta(change) + " " + label.toLowerCase() + " per day while playing";
       }
     }
     draw(currentMetric, stats[currentMetric]);

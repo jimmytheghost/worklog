@@ -24,8 +24,8 @@
   <meta name="theme-color" content="#070b0f">
   <link rel="stylesheet" href="./styles.css?v=29">
   <link rel="stylesheet" href="./metric-explorer.css?v=7">
-  <link rel="stylesheet" href="./gta-report.css?v=9">
-  <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=3">
+  <link rel="stylesheet" href="./gta-report.css?v=10">
+  <link rel="stylesheet" id="story-styles" href="./gta-story.css?v=4">
   <link rel="stylesheet" href="./work-history.css?v=4">
   <link rel="stylesheet" href="./ai-view.css?v=10">
   <link rel="stylesheet" href="./device-view.css?v=5">
@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="./projects.css?v=3">
   <link rel="stylesheet" href="./overview.css?v=6">
   <link rel="stylesheet" href="./heatmap.css?v=5">
-  <script type="module" src="./activity.js?v=56"></script>
+  <script type="module" src="./activity.js?v=57"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to worklog</a>
@@ -101,7 +101,7 @@
           <span class="gta-title">GTA REPORT</span>
           <span id="gta-teaser"></span>
           <span class="gta-kicker"><span aria-hidden="true">★★★★★</span> Vacation mode</span>
-          <span class="gta-tagline">Vibe Coding Since GTA Released</span>
+          <span class="gta-tagline">Vibe coding before, during and after GTA VI</span>
         </summary>
         <div class="gta-body">
           <div class="gta-chart">
@@ -132,7 +132,7 @@
             <div class="gta-axis"><span>Sep 19</span><output for="gta-day" id="gta-readout"></output><span id="gta-end"></span></div>
           </div>
           <div class="gta-comparison">
-            <h3>Daily averages</h3>
+            <h3>Daily averages <small>% playing vs. before</small></h3>
             <div class="gta-legend" id="gta-periods"></div>
             <div id="gta-metrics" role="group" aria-label="Choose a metric to chart"></div>
           </div>
@@ -234,7 +234,7 @@
                 </div>
               </div>
               <div class="report-content">
-                <p class="report-title">Vibe coding before and after GTA VI</p>
+                <p class="report-title">Vibe coding before, during and after GTA VI</p>
                 <div class="gta-sample" hidden>
                   <div class="gta-stat">
                     <strong></strong>
@@ -287,10 +287,10 @@
         <header class="story-header">
           <div class="story-kicker"><span aria-hidden="true">★★★★★</span> Vacation mode</div>
           <h2 id="story-title">GTA REPORT</h2>
-          <p>Vibe Coding Since GTA Released</p>
+          <p>Vibe coding before, during and after GTA VI</p>
         </header>
         <div class="story-result">
-          <strong id="story-change"></strong>
+          <div class="story-delta"><strong id="story-change"></strong><small>Playing vs. before</small></div>
           <div>Codex sessions<small id="story-measure"></small><span id="story-averages"></span></div>
         </div>
         <div class="story-plot">
@@ -304,7 +304,7 @@
           <span id="story-launch-count"></span>
         </div>
         <section class="story-comparisons">
-          <h3>Daily averages</h3>
+          <h3>Daily averages <small>% playing vs. before</small></h3>
           <div id="story-periods"></div>
           <div id="story-metrics"></div>
         </section>

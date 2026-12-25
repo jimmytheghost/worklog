@@ -1,7 +1,10 @@
 [data-palette="grey"] #gta-report { filter: grayscale(1); }
-#gta-report {
+#gta-report, #gta-preview {
   --before: #65e7ee;
+  --playing: #ffdc89;
   --after: #ff80b3;
+}
+#gta-report {
   --dim: #bdb4cf;
   margin: 0 0 20px;
   border: 1px solid #513254;
@@ -57,8 +60,9 @@
 #gta-peak { font: 700 .85rem/1.4 var(--mono); color: #ffe19e; }
 #gta-peak span { white-space: nowrap; }
 #gta-headline { font-weight: 650; font-size: clamp(1rem, 2vw, 1.4rem); }
-#gta-headline span { margin-right: .12em; font: 800 clamp(2.3rem, 5vw, 3.4rem)/1 system-ui; letter-spacing: -.06em; color: var(--after); }
-.gta-legend, .gta-axis {
+#gta-headline span:first-child { margin-right: .12em; font: 800 clamp(2.3rem, 5vw, 3.4rem)/1 system-ui; letter-spacing: -.06em; color: var(--after); }
+.gta-basis { display: block; font: 600 .8rem/1.5 var(--mono); color: var(--dim); }
+.gta-axis {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -71,14 +75,15 @@
 #gta-scale, #gta-story-open { background: #211c32; border: 1px solid #615672; border-radius: 4px; color: inherit; font: inherit; min-height: 34px; }
 #gta-story-open { padding: 6px 10px; color: #fff6fb; }
 #gta-story-open:hover { border-color: var(--after); }
-.gta-legend span:first-child { color: var(--before); }
-.gta-legend span:last-child { color: var(--after); }
+.gta-legend .before, .gta-dates .before { color: var(--before); }
+.gta-legend .playing, .gta-dates .playing { color: var(--playing); }
+.gta-legend .after, .gta-dates .after { color: var(--after); }
 #gta-plot {
   position: relative;
   flex: 1;
   min-height: 170px;
   margin-left: 32px;
-  background: linear-gradient(to right, transparent var(--launch), #ff80b30e var(--launch));
+  background: linear-gradient(to right, transparent var(--launch), #ffdc8910 var(--launch) var(--finish), #ff80b30e var(--finish));
 }
 #gta-ticks span {
   position: absolute;
@@ -97,7 +102,8 @@
 }
 #gta-bars { position: absolute; inset: 0; display: flex; align-items: end; }
 #gta-bars span { flex: 1; background: var(--before); box-shadow: inset -1px 0 #141223; }
-#gta-bars .after { background: var(--after); }
+#gta-bars .playing, .gta-rate.playing { background: var(--playing); }
+#gta-bars .after, .gta-rate.after { background: var(--after); }
 #gta-bars .missing { height: 100%; background: repeating-linear-gradient(135deg, #776d8e 0 1px, transparent 1px 5px); }
 #gta-bars .selected { position: relative; outline: 1px solid white; }
 #gta-bars .selected::before { content: ""; position: absolute; inset: auto 0 -1px; border-top: 2px solid white; }
@@ -106,8 +112,11 @@
 :root:not(.pointer-focus) #gta-plot:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 .gta-axis { margin: 10px 0 0 30px; align-items: center; }
 #gta-readout { color: white; padding: 2px 8px; background: #332b47; border-radius: 4px; }
-.gta-comparison h3 { font-size: 1rem; margin: 0; }
-.gta-legend { margin: 4px 0 10px; }
+.gta-comparison h3 { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; font-size: 1rem; margin: 0; }
+.gta-comparison h3 small { font: 500 .72rem system-ui; color: var(--dim); }
+.gta-legend { margin: 6px 0 10px; font: .78rem/1.6 var(--mono); }
+.gta-legend > span { display: flex; gap: 8px; justify-content: space-between; }
+.gta-legend > span > span:first-child { font-weight: bold; }
 #gta-metrics { display: grid; gap: 7px; }
 #gta-metrics button {
   display: grid;
@@ -125,16 +134,20 @@
 #gta-metrics button:hover { background: #33243f; }
 #gta-metrics button[aria-pressed=true] { border-color: var(--after); background: #352038; }
 #gta-metrics button span:first-child { font: 650 .93rem/1.25 system-ui; }
-#gta-metrics button span:nth-child(even) { text-align: right; }
-.gta-delta { font-weight: bold; color: var(--after); }
+.gta-delta, .gta-rate + span { text-align: right; }
+.gta-delta { font-weight: bold; color: var(--playing); }
+.gta-rate-name { display: none; color: var(--dim); font-size: .72rem; }
 .gta-rate { display: block; height: 6px; background: var(--before); border-radius: 1px; }
-.gta-rate ~ .gta-rate { background: var(--after); }
 #gta-status { color: var(--dim); padding: 0 28px 16px; font-size: .8rem; }
 
+@media (min-width: 540px) {
+  #gta-metrics button { grid-template-columns: auto 1fr auto; }
+  #gta-metrics button span:first-child { grid-column: span 2; }
+  .gta-rate-name { display: block; }
+}
 @media (max-width: 920px) {
   .gta-body { grid-template-columns: 1fr; gap: 20px; }
   #gta-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gta-legend { justify-content: start; gap: 20px; }
 }
 @media (max-width: 640px) {
   #gta-report summary { flex-direction: column; align-items: start; padding: 10px 14px; background-size: 100% 100%, auto 100%; background-position: center, right -46px center; }
@@ -163,7 +176,6 @@
   #gta-story-open, #gta-scale { padding-inline: 4px; }
   #gta-scale { font-size: .8rem; }
   .gta-tools { gap: 4px; }
-  .gta-legend { gap: 8px; }
 }
 
 body:has(#gta-story[open]) { overflow: hidden; }
@@ -191,7 +203,6 @@ body:has(#gta-story[open]) { overflow: hidden; }
 #story-error { color: #ffdc89; }
 
 /* Report gallery cover and daily activity sample */
-#gta-preview { --before: #65e7ee; --after: #ff80b3; }
 .gta-cover {
   display: flex;
   align-items: center;
@@ -217,9 +228,9 @@ body:has(#gta-story[open]) { overflow: hidden; }
 .gta-cover-type h3 { margin: 0; font: inherit; }
 .gta-cover-type h3 span { display: block; font-size: .64em; }
 .gta-sample { display: flex; width: 100%; align-items: center; gap: 6%; }
-.gta-stat { display: grid; gap: 5px; color: var(--soft); font-size: .76rem; }
+.gta-stat { display: grid; gap: 5px; color: var(--soft); font-size: .76rem; white-space: pre-line; }
 .gta-stat strong { font: 620 2.15rem/1.15 system-ui; letter-spacing: -.055em; color: var(--after); }
-.gta-trend { flex: 1; min-width: 0; }
+.gta-trend { flex: 1; min-width: 0; container-type: inline-size; }
 .gta-mini { display: flex; height: 52px; align-items: end; position: relative; z-index: 1; }
 .gta-mini span {
   flex: 1;
@@ -229,6 +240,7 @@ body:has(#gta-story[open]) { overflow: hidden; }
   min-height: 2px;
   box-shadow: 0 0 6px #68eff620;
 }
+.gta-mini .playing { background: var(--playing); }
 .gta-mini .after { background: var(--after); box-shadow: 0 0 6px #ff80b344; }
 .gta-mini .zero { opacity: .4; }
 .gta-mini .missing { height: 100%; background: repeating-linear-gradient(135deg, #a0afbc70 0 1px, transparent 1px 4px); }
@@ -237,10 +249,13 @@ body:has(#gta-story[open]) { overflow: hidden; }
   /* Keep the sun to the right of the title as the cover gets narrower. */
   .gta-cover { background-position: center, calc(60% + 5.3cqw) center; }
 }
-.gta-dates { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin-top: 8px; font-size: .69rem; color: var(--soft); }
-.gta-dates span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-.gta-dates span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--before); }
-.gta-dates span:last-child::before { background: var(--after); }
+.gta-dates { display: flex; justify-content: space-between; gap: 4px; margin-top: 8px; font-size: .69rem; }
+.gta-dates > span { display: grid; align-content: start; gap: 2px; }
+.gta-dates > span > span:first-child { font-weight: bold; }
+@container (max-width: 430px) {
+  .gta-dates { display: grid; justify-content: stretch; gap: 2px; }
+  .gta-dates > span { display: flex; justify-content: space-between; gap: 6px; }
+}
 .gta-note { font-size: .71rem; color: var(--stale); }
 .gta-sample:not([hidden]) + .gta-note { margin-top: -10px; }
 @container report (max-width: 940px) {

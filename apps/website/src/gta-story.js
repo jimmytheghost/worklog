@@ -5,6 +5,21 @@ function span(text, className) {
   return node;
 }
 
+export const periodNames = ["Before", "Playing", "After"];
+
+export function periodClass(index, start, end) {
+  return index < start ? "before" : index < end ? "playing" : "after";
+}
+
+export function renderPeriods(container, dates) {
+  container.replaceChildren(...dates.map((range, index) => {
+    const name = periodNames[index];
+    const row = span("", name.toLowerCase());
+    row.append(span(name), span(range));
+    return row;
+  }));
+}
+
 // Both daily charts use the same marker, including the self-contained Story.
 export function renderPlayRange(plot, length, { start, end, completed, label }) {
   plot.style.setProperty("--launch", 100 * start / length + "%");
@@ -36,7 +51,7 @@ function renderStory(dialog, data) {
     return tick;
   }));
   find("#story-bars").replaceChildren(...days.map(({ date, label, count, height, flags }, index) => {
-    const day = span("", index < split ? "before" : "after");
+    const day = span("", periodClass(index, split, data.playRange.end));
     day.dataset.readout = label + " · " + (count ?? "N/A") + flags;
     day.setAttribute("role", "img");
     day.setAttribute("aria-label", date + " · " + (count ?? "Unavailable") + flags);
@@ -48,8 +63,12 @@ function renderStory(dialog, data) {
     }
     return day;
   }));
-  find("#story-periods").replaceChildren(...periods.map(label => span(label)));
-  find("#story-averages").textContent = averages.join(" → ");
+  renderPeriods(find("#story-periods"), periods);
+  find("#story-averages").replaceChildren(...averages.map((rate, index) => {
+    const value = span(rate, periodNames[index].toLowerCase());
+    value.setAttribute("aria-label", periodNames[index] + " · " + rate);
+    return value;
+  }));
   find("#story-metrics").replaceChildren(...metrics.map(metric => {
     const card = document.createElement("div");
     card.className = "story-metric";
@@ -58,10 +77,13 @@ function renderStory(dialog, data) {
     const delta = document.createElement("strong");
     delta.textContent = metric.change;
     card.append(name, delta);
-    for (const { label, width } of metric.rates) {
+    for (const [index, { label, width }] of metric.rates.entries()) {
       const bar = document.createElement("i");
+      bar.className = periodNames[index].toLowerCase();
       bar.style.width = width + "%";
-      card.append(bar, span(label));
+      const value = span(label);
+      value.setAttribute("aria-label", periodNames[index] + " · " + label + " per day");
+      card.append(bar, value);
     }
     return card;
   }));

@@ -94,13 +94,15 @@ Expand the usage row under either chart for the last shared reading in each cycl
 
 ### Special report
 
-I made the [GTA Report](https://www.jimmyweber.com/worklog/#gta-report) to compare my coding activity before and after GTA VI came out. Through December 24, my average dropped from 4.72 agents a day to 3. My average for subagents went up from 1.98 to 2.5.
+I made the [GTA Report](https://www.jimmyweber.com/worklog/#gta-report) to see how much I coded before, during and after playing GTA VI. I averaged 4.72 agents per day before I started and 1.8 while I played. The [original chart](docs/images/portfolio/gta-report-v4.png) grouped everything since launch together. The live chart shows how work picked up after I beat the game.
 
-![GTA Report comparing daily agent activity on either side of November 19 and averages for all four metrics](docs/images/portfolio/gta-report-v4.png)
+| Period | Dates |
+| --- | --- |
+| Before | September 19 through November 18, 2026 |
+| Playing | November 19 through December 13, 2026 |
+| After | December 14, 2026 through today |
 
-The gold line on the live chart marks when I started playing on November 19 and beat the game on December 13. The report compares September 19 through November 18, 2026 with November 19 through the latest published day, independent of the dashboard filters.
-
-Pick a metric to change the chart. The default square-root scale makes small counts easier to see. Choose **Linear** for proportional bar heights. Averages include recorded zeros and skip unavailable days.
+The gold line marks the days I played. Percentages compare **Playing** with **Before**. Averages include recorded zeros and skip unavailable days. Dashboard filters leave the report unchanged. Pick a metric to change the chart. The default square-root scale makes small counts easier to see. Choose **Linear** for proportional bar heights.
 
 [IG Story](https://www.jimmyweber.com/worklog/#gta-story) opens a vertical version. Its **Codex sessions** average combines agents and subagents on days with both counts. **Save HTML** downloads a self-contained copy with the chart, artwork and coverage notes.
 
