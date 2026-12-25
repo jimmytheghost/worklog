@@ -630,6 +630,10 @@ async function showDashboard() {
   }
 }
 
+// Text inputs and controls clicked again after keyboard use can still match :focus-visible.
+document.addEventListener("pointerdown", () => document.documentElement.classList.add("pointer-focus"), true);
+document.addEventListener("keydown", () => document.documentElement.classList.remove("pointer-focus"), true);
+
 initializeMenus();
 showDashboard().catch(() => {
   dashboard.hidden = true;

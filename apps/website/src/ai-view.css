@@ -103,7 +103,7 @@
   }
 }
 .ai-history input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); margin: 0; opacity: 0; cursor: ew-resize; }
-.ai-history:has(:focus-visible) { outline: 1px solid var(--accent); outline-offset: 8px; border-radius: 4px; }
+:root:not(.pointer-focus) .ai-history:has(:focus-visible) { outline: 1px solid var(--accent); outline-offset: 8px; border-radius: 4px; }
 .ai-note { font-size: .7rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
 .ai-cycles { margin: 0 var(--gutter); border-top: 1px solid var(--divider); }
 .ai-cycles summary {

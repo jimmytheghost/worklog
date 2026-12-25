@@ -68,7 +68,7 @@
 }
 .heatmap-day[aria-pressed="true"]::after { border-color: var(--series); }
 .heatmap-day:focus-visible { outline: none; }
-.heatmap-day:focus-visible::after { border: 2px solid white; }
+:root:not(.pointer-focus) .heatmap-day:focus-visible::after { border: 2px solid white; }
 .heatmap-tip {
   position: absolute;
   z-index: 3;

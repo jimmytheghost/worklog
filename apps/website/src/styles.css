@@ -37,6 +37,7 @@ h1, h2, p, dl, dd { margin: 0; }
 a { color: inherit; text-underline-offset: .24em; }
 a:hover { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+:focus:not(:focus-visible), .pointer-focus :focus { outline: none; }
 button, select, input { font: inherit; }
 button, select, summary { cursor: pointer; }
 .skip {
