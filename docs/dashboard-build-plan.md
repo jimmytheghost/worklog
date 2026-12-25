@@ -1,6 +1,6 @@
 # Worklog dashboard build plan
 
-**December 24, 2026 · Mac dashboard installed, Windows dashboard built and awaiting PC installation**
+**December 25, 2026 · GitHub history reconciled on Mac and the website, Windows upgrade pending**
 
 The [README](../README.md#website) covers shipped behavior. See the [release record](#release-record) for live checks and remaining evidence gaps.
 
@@ -65,6 +65,12 @@ For local tokens, test the optional thread index counter alongside existing evid
 The lead owns the metric definitions, privacy review and integration. For implementation, split independent work across account projection and fixtures, local counter reconciliation, and dashboard refresh and export checks. Use the [handoff rules](#subagent-assignments). Verify the deployed state in the release record before assuming either machine has been upgraded.
 
 ## Release record
+
+### December 25 GitHub history
+
+The Mac service runs `2e5d826`. An independent check of the accessible repositories found 142 additional authored commits by following GitHub’s references to histories outside the current branches. All available historical push operations already matched. The service now checks live branch heads and both sides of recorded ref changes on refresh. See the [Git activity rules](data-contract.md#git-activity) for scope and limits.
+
+The replay on a private copy preserved every event. The Mac retained one listener and all 41,989 events from the backup taken before restart. Two successful refreshes published matching GitHub history. The second inserted zero additional events. All 12 monthly histories agreed with the ledger and both public feeds combined. The website CSV files matched the local daily counts for all 334 completed dates from January 25 through December 24. The [Windows installation](windows-dashboard-handoff.md#where-to-resume) remains pending.
 
 ### December 24 desktop dashboards
 

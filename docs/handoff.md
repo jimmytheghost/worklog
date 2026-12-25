@@ -10,6 +10,10 @@ Worklog has a native macOS menu-bar popover and a Windows WPF tray flyout. Each 
 
 Keep the product small. It is a personal work ledger, not an agent-control center, team analytics platform, or general project-management suite.
 
+## GitHub history
+
+The [December 25 Mac release](dashboard-build-plan.md#december-25-github-history) reconciles live branches and the commit histories referenced by Repository Activity. The first refresh with the new service checks those histories in full. Later refreshes reuse the local fingerprints. Preserve historical events and the existing ledger when upgrading another device. The shared website already includes the Mac recovery.
+
 ## Suno counter on Mac and web
 
 The [Windows Suno checks](windows-suno-handoff.md#4-connect-and-prove-delivery) cover sign-in and proof of shared readings. Suno reminders remain on hold.

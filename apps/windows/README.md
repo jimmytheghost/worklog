@@ -4,7 +4,7 @@ A native WPF notification-area app using the shared Worklog service and a ledger
 
 **Windows agent starting point** · [Current PC handoff](../../docs/windows-dashboard-handoff.md) · [Latest on GitHub](https://github.com/jimmytheghost/worklog/blob/main/docs/windows-dashboard-handoff.md)
 
-The hosted Windows checks passed. Installation on Jimmy’s PC is pending.
+The hosted Windows checks passed. Installation on Jimmy’s PC is pending. The shared service now [checks GitHub history](../../docs/data-contract.md#git-activity) on the first refresh after upgrade and reuses verified histories on later refreshes.
 
 ## Build and run
 

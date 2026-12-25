@@ -8,6 +8,8 @@
 
 ## Where to resume
 
+**December 25, 2026.** The [Mac GitHub recovery](dashboard-build-plan.md#december-25-github-history) is live on the shared website. The Windows service upgrade is still pending. The first sync with the new collector checks full branch histories and available Repository Activity. Allow that pass to finish before verifying a second refresh. Compare shared GitHub events by identity across devices.
+
 **December 24, 2026.** The Windows UI is implemented. [Windows runner checks](https://github.com/jimmytheghost/worklog/actions/runs/51640219597) passed at [fdd2fe4](https://github.com/jimmytheghost/worklog/commit/fdd2fe4202b4c42a6fd00a9bb953c5b510792340) with synthetic readings. The runner built the app, rendered all 12 view and theme combinations, toggled usage details and verified date selection across views. The Mac app, website portfolio and GitHub screenshots are complete.
 
 **Remaining work on Jimmy’s PC** is to install the current tray and service, preserve the enrolled secondary publisher, check real tray behavior and verify existing account connections. Suno sign-in and live pairing have not been verified on this PC. The last recorded installation used `%LOCALAPPDATA%\WorklogRuntime\source-mirror`, Start with Windows enabled, and the old scheduled publisher disabled. Inspect the machine before relying on those details.
