@@ -23,7 +23,7 @@ function button(label, text, className) {
 
 // Validate each historical observation at its own timestamp. A reset that has
 // since passed does not invalidate what was observed at the time.
-function samplesInRange(history, bounds, timeZone) {
+function samplesInRange(history, bounds, timeZone, includeEarlier = false) {
   const calendar = new Intl.DateTimeFormat("sv-SE", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
   const samples = new Map();
   const bounded = bounds.startAt && bounds.endAt;
@@ -33,44 +33,35 @@ function samplesInRange(history, bounds, timeZone) {
     if (typeof sample?.observedAt !== "string") continue;
     const time = Date.parse(sample.observedAt);
     if (!Number.isFinite(time)) continue;
-    if (bounded) {
-      if (time < start || time >= end) continue;
-    } else {
-      const date = calendar.format(time);
-      if (date < bounds.start || date > bounds.end) continue;
-    }
-    samples.set(time, sample);
+    const date = bounded ? time : calendar.format(time);
+    if (bounded ? date >= end : date > bounds.end) continue;
+    const earlier = date < (bounded ? start : bounds.start);
+    if (!earlier || includeEarlier) samples.set(time, [time, sample, earlier]);
   }
-  return [...samples].sort(([a], [b]) => a - b);
+  return [...samples.values()].sort(([a], [b]) => a - b);
 }
 
 export function allowanceSeries(history, bounds, timeZone) {
   const series = new Map();
-  const seenDeadlines = new Set();
+  const previousByDuration = new Map();
   let lastTime;
-  for (const [time, sample] of samplesInRange(history, bounds, timeZone)) {
+  // Use earlier observations to validate the first visible marker. Never
+  // include them in the selected range's line, scale, counts or cycle rows.
+  for (const [time, sample, earlier] of samplesInRange(history, bounds, timeZone, true)) {
     const windows = usageRemaining(sample, time);
-    for (const { durationMinutes, remainingPercent, resetsAt } of windows) {
+    for (const { durationMinutes, remainingPercent, resetsAt, bankedResetUsed } of windows) {
       if (windows.filter(w => w.durationMinutes === durationMinutes).length > 1) continue;
-      const rows = series.get(durationMinutes) ?? [];
-      const previous = rows.at(-1);
+      const previous = previousByDuration.get(durationMinutes);
       const reset = Date.parse(resetsAt);
-      const connected = previous != null && previous.time === lastTime && previous.reset === reset
+      const rise = previous != null && remainingPercent > previous.remainingPercent;
+      const scheduled = rise && time >= previous.reset;
+      const boost = rise && !scheduled && bankedResetUsed === true;
+      previousByDuration.set(durationMinutes, { time, reset, remainingPercent });
+      if (earlier) continue;
+      const rows = series.get(durationMinutes) ?? [];
+      const connected = rows.length > 0 && !rise && previous.time === lastTime && previous.reset === reset
         && time - previous.time < freshnessMs;
-      // The provider can keep reporting the old balance after a new window
-      // starts. Allow that delay only while the inferred start is fresh.
-      const windowStart = reset - durationMinutes * 60_000;
-      const earlyWindow = previous != null && reset > previous.reset
-        && windowStart <= time && (windowStart > previous.time || time - windowStart < freshnessMs);
-      // A near-full weekly balance can bounce back as the provider revises
-      // the start. Compare deadlines so clipping the chart cannot add a bolt.
-      const revision = earlyWindow && durationMinutes === 10080
-        && previous.remainingPercent >= 98 && reset - previous.reset <= 2 * 60 * 60_000;
-      const deadline = durationMinutes + "/" + reset;
-      const boost = previous != null && remainingPercent > previous.remainingPercent
-        && !seenDeadlines.has(deadline) && (time >= previous.reset || (earlyWindow && !revision));
-      seenDeadlines.add(deadline);
-      rows.push({ time, reset, remainingPercent, connected, boost });
+      rows.push({ time, reset, remainingPercent, connected, boost, scheduled });
       series.set(durationMinutes, rows);
     }
     lastTime = time;
@@ -200,13 +191,20 @@ function historyChart(points, timeZone, priorTime) {
   // so the marker never invents samples or an exact refill time.
   const boosts = new Map();
   points.forEach((point, i) => {
+    if (point.scheduled) {
+      const marker = node("span", "↻", "ai-scheduled");
+      marker.setAttribute("aria-hidden", "true");
+      marker.style.left = x(i) * 100 + "%";
+      marker.style.top = y(point.remainingPercent) * 100 + "%";
+      chart.append(marker);
+    }
     if (!point.boost) return;
     const beam = node("span", null, "ai-boost");
     beam.setAttribute("aria-hidden", "true");
     const top = y(point.remainingPercent);
     beam.style.left = x(i) * 100 + "%";
     beam.style.top = top * 100 + "%";
-    beam.style.height = (y(points[i - 1].remainingPercent) - top) * 100 + "%";
+    if (i > 0) beam.style.height = (y(points[i - 1].remainingPercent) - top) * 100 + "%";
     beam.append(node("span", null, "ai-bolt"));
     boosts.set(i, beam);
     chart.append(beam);
@@ -265,7 +263,7 @@ export function allowanceCycleRows(points, timeZone) {
   let row, previous;
   for (const point of points) {
     if (!previous || point.boost || point.time >= previous.reset) {
-      row = { first: point.time, readings: 0 };
+      row = { first: point.time, readings: 0, event: allowanceEvent(point) };
       rows.push(row);
     }
     row.readings++;
@@ -274,9 +272,15 @@ export function allowanceCycleRows(points, timeZone) {
     previous = point;
   }
   return rows.reverse().map(row => ({
-    dates: day.formatRange(row.first, row.last), readings: row.readings,
+    dates: day.formatRange(row.first, row.last), readings: row.readings, event: row.event,
     used: 100 - row.remaining, remaining: row.remaining, allowance: 100,
   }));
+}
+
+function allowanceEvent(point) {
+  if (point.boost) return "Power-up";
+  if (point.scheduled) return "Scheduled reset";
+  return "";
 }
 
 function cycleHistory(points, timeZone, duration, open) {
@@ -287,7 +291,8 @@ function cycleHistory(points, timeZone, duration, open) {
   details.open = Boolean(open);
   const summary = node("summary", title);
   summary.setAttribute("aria-label", title + (suno ? " for Suno" : " for OpenAI"));
-  summary.append(node("span", format(rows.length) + (rows.length === 1 ? " cycle" : " cycles")));
+  const unit = rows.length === 1 ? "cycle" : "cycles";
+  summary.append(node("span", format(rows.length) + (suno ? " " : " observed ") + unit));
   const table = node("table");
   table.setAttribute("aria-label", suno ? "Suno monthly song credits" : "OpenAI allowance percentages");
   const heading = node("tr");
@@ -297,6 +302,7 @@ function cycleHistory(points, timeZone, duration, open) {
     const line = node("tr");
     const dates = node("th", row.dates);
     dates.scope = "row";
+    if (row.event) dates.append(node("small", row.event));
     dates.append(node("small", format(row.readings) + (row.readings === 1 ? " reading" : " readings")));
     const usage = node("td", suno ? format(row.used) + " of " + format(row.allowance) : format(row.used) + "%");
     const bar = node("span", null, "ai-cycle-bar");
@@ -308,7 +314,8 @@ function cycleHistory(points, timeZone, duration, open) {
   const head = node("thead");
   head.append(heading);
   table.append(head, body);
-  details.append(summary, table, node("p", "Dates cover shared readings in this range. Amounts reflect the last check in each cycle. Later usage may be missing."));
+  const note = "Dates cover shared readings in this range. Amounts reflect the last check in each cycle. Later usage may be missing.";
+  details.append(summary, table, node("p", suno ? note : note + " Older readings may lack banked reset history."));
   return details;
 }
 
@@ -369,8 +376,8 @@ function renderAllowance(panel, heading, suno, options, prior) {
       reset.replaceChildren(node("span", date));
       if (countdown) reset.append(" ", node("span", countdown));
       const value = suno ? count.textContent : format(point.remainingPercent) + "%";
-      const event = point.boost ? (suno ? "Refill observed. " : "Refill inferred. ") : "";
-      picker.setAttribute("aria-valuetext", `${event}${value} left on ${text.title}. ${labels.reset}`);
+      const event = suno ? (point.boost ? "Refill observed" : "") : allowanceEvent(point);
+      picker.setAttribute("aria-valuetext", `${event ? event + ". " : ""}${value} left on ${text.title}. ${labels.reset}`);
     };
     function update() {
       const i = Number(picker.value);
@@ -411,11 +418,20 @@ function renderAllowance(panel, heading, suno, options, prior) {
     if (points.some(point => point.boost)) {
       const key = node("span", null, "ai-boost-key");
       key.title = suno ? "First higher reading after a reset. Breaks show gaps or resets."
-        : "Refill inferred from the balance and reset time. Breaks show gaps or deadline changes.";
-      key.append(node("span", null, "ai-bolt"), "Refill");
+        : "A banked reset was used and the allowance rose before the scheduled reset.";
+      key.append(node("span", null, "ai-bolt"), suno ? "Refill" : "Power-up");
       note.append(key);
-    } else if (points.some((point, i) => i && !point.connected)) {
-      note.append(node("span", "Breaks show gaps or resets"));
+    }
+    if (points.some(point => point.scheduled)) {
+      const key = node("span", null, "ai-scheduled-key");
+      key.title = "The allowance rose after the previous reset deadline.";
+      const icon = node("span", "↻");
+      icon.setAttribute("aria-hidden", "true");
+      key.append(icon, "Scheduled reset");
+      note.append(key);
+    }
+    if (!note.childElementCount && points.some((point, i) => i && !point.connected)) {
+      note.append(node("span", suno ? "Breaks show gaps or resets" : "Breaks show gaps or allowance changes"));
     }
     readings.append(head, chart, note);
     plot.replaceChildren(balance, readings);

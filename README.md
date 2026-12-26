@@ -80,7 +80,7 @@ If a computer goes offline, its last report stays on the site. [Data status](htt
 
 ### OpenAI and Suno
 
-[AI usage](https://www.jimmyweber.com/worklog/#ai-usage) opens on **OpenAI**. I can see how much of my Codex allowance is left, when it resets and how quickly I used it. The lightning bolts mark refills inferred from changes in the balance and reset time.
+[AI usage](https://www.jimmyweber.com/worklog/#ai-usage) opens on **OpenAI**. I can see how much of my Codex allowance is left, when it resets and how quickly I used it. A lightning bolt marks a **power-up** when my banked reset count drops and my allowance rises before its deadline. A circular arrow marks a **scheduled reset** when the allowance rises at or after the deadline. The bank balance stays on my computer. Older readings may lack reset history.
 
 ![OpenAI weekly allowance with a reset countdown, historical readings and two refill markers](docs/images/portfolio/openai-v4.png)
 

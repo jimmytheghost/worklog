@@ -962,7 +962,7 @@ export class Storage {
     // Keep prior accounts' history local, including when returning to the same account.
     const other = this.sqlite.prepare("SELECT MAX(observed_at) AS cutoff FROM codex_account_state WHERE source_id <> ?")
       .get(latest.sourceId) as {cutoff: string | null};
-    return readAllowance(this.sqlite, latest.sourceId).filter(sample => !other.cutoff || sample.observedAt > other.cutoff);
+    return readAllowance(this.sqlite, latest.sourceId, other.cutoff);
   }
 
   getCodexAccountUsage(): CodexAccountUsageSnapshot | undefined {

@@ -1,3 +1,6 @@
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { CodexAccountUsageSnapshot, CodexRateLimitWindow } from "@agent-dashboard/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -115,5 +118,113 @@ describe("official Codex allowance observations", () => {
     data.rateLimits[0]!.secondary = window;
     recordAllowance(storage.sqlite, "one", data);
     expect(readAllowance(storage.sqlite, "one")[0]?.windows).toHaveLength(1);
+  });
+});
+
+describe("banked reset evidence", () => {
+  const at = (minute: number) => new Date(Date.parse(first) + minute * 60_000).toISOString();
+  const reading = (minute: number, count: number | null, usedPercent = 10, deadline = 60) => ({
+    ...snapshot({ ...window, usedPercent, resetsAt: at(deadline) }, at(minute)), bankedResetCount: count,
+  });
+  let storage: Storage;
+  beforeEach(() => {
+    storage = openStorage({ filename: ":memory:" });
+    for (const id of ["one", "two"]) storage.upsertSource({ id, system: "codex_account", immutableSourceId: id });
+  });
+  afterEach(() => storage.close());
+
+  const markers = () => storage.queryAllowanceHistory()
+    .filter(row => row.windows.some(w => w.bankedResetUsed)).map(row => row.observedAt);
+  const counts = () => storage.sqlite.prepare(
+    "SELECT available_count FROM codex_banked_reset_history ORDER BY observed_at",
+  ).pluck().all();
+
+  it("keeps real count observations across compacted endpoints, zero, grants, replay and corrections", () => {
+    for (const sample of [reading(0, 0), reading(5, 1), reading(10, 1), reading(15, 0, 1), reading(15, 1),
+      reading(5, 0), reading(20, 0, 1), reading(25, 0, 2), reading(30, 0, 0, 90)]) {
+      storage.upsertCodexAccountUsage("one", sample);
+    }
+    expect(counts()).toEqual([0, 1, 0]);
+    expect(markers()).toEqual([at(15)]);
+    expect(storage.queryAllowanceHistory().map(row => row.observedAt))
+      .toEqual([0, 10, 15, 20, 25, 30].map(at));
+    expect(JSON.stringify(storage.queryAllowanceHistory())).not.toMatch(/available_count|bankedResetCount|confirmed_at/);
+  });
+
+  it("keeps unknown counts distinct from zero and never moves a spend to a later rise", () => {
+    for (const sample of [reading(0, 1), reading(5, null), reading(10, 0, 0), reading(15, 1),
+      reading(20, 0), reading(25, 0, 0), reading(30, -1), reading(35, 1.5), reading(40, 2 ** 53)]) {
+      storage.upsertCodexAccountUsage("one", sample);
+    }
+    expect(counts()).toEqual([1, null, 0, 1, 0, null]);
+    expect(markers()).toEqual([]);
+  });
+
+  it("requires adjacent valid readings of the same account and duration", () => {
+    storage.upsertCodexAccountUsage("one", reading(0, 1));
+    storage.upsertCodexAccountUsage("two", reading(5, 1));
+    storage.upsertCodexAccountUsage("one", reading(10, 0, 0));
+    storage.upsertCodexAccountUsage("one", reading(15, 1));
+    storage.upsertCodexAccountUsage("one", { ...reading(20, 1), rateLimits: [] });
+    storage.upsertCodexAccountUsage("one", reading(25, 0, 0));
+    expect(counts()).toEqual([1, 1, 0, 1, 0]);
+    expect(markers()).toEqual([]);
+    expect(readAllowance(storage.sqlite, "one").flatMap(row => row.windows).some(w => w.bankedResetUsed)).toBe(false);
+  });
+
+  it("separates scheduled gains from a banked reset on another window", () => {
+    for (const sample of [reading(0, 1), reading(60, 0, 0, 360)]) {
+      sample.rateLimits[0]!.secondary = { ...window, windowDurationMinutes: 10080,
+        usedPercent: sample.bankedResetCount ? 2 : 0, resetsAt: at(10000) };
+      storage.upsertCodexAccountUsage("one", sample);
+    }
+    expect(storage.queryAllowanceHistory().at(-1)?.windows.map(w => w.bankedResetUsed)).toEqual([undefined, true]);
+  });
+
+  it("only associates a recovered drop with the user-confirmed reading in its interval", () => {
+    for (const sample of [reading(0, 1), reading(5, null, 0), reading(10, null, 2), reading(15, 0, 0)]) {
+      storage.upsertCodexAccountUsage("one", sample);
+    }
+    expect(markers()).toEqual([]);
+    const confirm = storage.sqlite.prepare(`
+      UPDATE codex_banked_reset_history SET previous_start = ?, confirmed_at = ? WHERE observed_at = ?
+    `);
+    expect(() => confirm.run(at(0), at(20), at(15))).toThrow();
+    confirm.run(at(0), at(5), at(15));
+    expect(markers()).toEqual([at(5)]);
+    expect(readAllowance(storage.sqlite, "one", at(0)).some(r => r.windows[0]?.bankedResetUsed)).toBe(false);
+    confirm.run(at(0), at(10), at(15));
+    expect(markers()).toEqual([]);
+  });
+
+  it("seeds only the saved snapshot on upgrade and preserves the first real drop after restart", () => {
+    const dir = mkdtempSync(join(tmpdir(), "worklog-bank-test-"));
+    try {
+      const filename = join(dir, "test.sqlite");
+      const migrationsFolder = join(dir, "previous");
+      cpSync(new URL("../drizzle", import.meta.url), migrationsFolder, { recursive: true });
+      const journal = join(migrationsFolder, "meta", "_journal.json");
+      const prior = JSON.parse(readFileSync(journal, "utf8"));
+      prior.entries = prior.entries.filter((entry: { idx: number }) => entry.idx < 7);
+      writeFileSync(journal, JSON.stringify(prior));
+      storage.close();
+      storage = openStorage({ filename, migrationsFolder });
+      storage.upsertSource({ id: "one", system: "codex_account", immutableSourceId: "one" });
+      storage.sqlite.prepare("INSERT INTO codex_account_state VALUES (?, ?, ?, ?)")
+        .run("one", first, JSON.stringify(reading(0, 1)), first);
+      storage.sqlite.prepare("INSERT INTO codex_allowance_history VALUES (?, ?, ?, ?, ?, ?)")
+        .run("one", first, 300, 90, reset, first);
+      storage.close();
+      storage = openStorage({ filename });
+      expect(counts()).toEqual([1]);
+      storage.upsertCodexAccountUsage("one", reading(5, 0, 0));
+      storage.close();
+      storage = openStorage({ filename });
+      expect(counts()).toEqual([1, 0]);
+      expect(markers()).toEqual([at(5)]);
+    } finally {
+      storage.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

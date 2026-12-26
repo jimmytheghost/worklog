@@ -94,7 +94,21 @@
   height: 22px;
   background: linear-gradient(white, var(--charge) 70%);
 }
-.ai-boost-key { display: inline-flex; align-items: center; gap: 4px; color: var(--charge); }
+.ai-boost-key, .ai-scheduled-key { display: inline-flex; align-items: center; gap: 4px; color: var(--charge); }
+.ai-scheduled-key { color: var(--text); }
+.ai-scheduled-key span, .ai-scheduled { font: 600 1rem/1 system-ui; }
+.ai-scheduled {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: var(--text);
+  border-radius: 50%;
+  background: #18242d;
+  text-align: center;
+  width: 1.25rem;
+  line-height: 1.25rem;
+  pointer-events: none;
+  z-index: 2;
+}
 @media (prefers-reduced-motion: no-preference) {
   .ai-boost.is-charging { animation: ai-charge .65s ease-out; }
   @keyframes ai-charge {

@@ -97,8 +97,12 @@ def instant(value):
 
 
 def primary_history(snapshot):
+    return allowance_samples(snapshot.get("usageHistory"), historical=True)
+
+
+def allowance_samples(samples, *, historical):
     history = []
-    for sample in records(snapshot.get("usageHistory")):
+    for sample in records(samples):
         observed = instant(sample.get("observedAt"))
         if not observed:
             continue
@@ -108,7 +112,11 @@ def primary_history(snapshot):
             minutes, remaining = window.get("durationMinutes"), window.get("remainingPercent")
             if (reset and reset > observed and type(minutes) is int and minutes > 0
                     and type(remaining) in (float, int) and 0 <= remaining <= 100):
-                windows.append(dict(durationMinutes=minutes, remainingPercent=remaining, resetsAt=window["resetsAt"]))
+                projected = dict(durationMinutes=minutes, remainingPercent=remaining, resetsAt=window["resetsAt"])
+                # The bank balance stays local. Only historical windows can carry a redemption.
+                if historical and window.get("bankedResetUsed") is True:
+                    projected["bankedResetUsed"] = True
+                windows.append(projected)
         if windows:
             history.append(dict(observedAt=sample["observedAt"], windows=windows))
     return history
@@ -627,7 +635,7 @@ def install_remote():
         if new_time and new_time > generated:
             raise SystemExit("Account observation is newer than the publication")
         if snapshot.get("usageRemaining"):
-            samples = primary_history({"usageHistory": [snapshot["usageRemaining"]]})
+            samples = allowance_samples([snapshot["usageRemaining"]], historical=False)
             current = samples[0] if samples else None
             if new_time and current and new_time != instant(current["observedAt"]):
                 current = None
@@ -672,7 +680,7 @@ def install_remote():
 def remote_source():
     # Keep one deployable file. Share the sanitizers with the POSIX installer.
     functions = (github_digest, records, valid_date, project_days, instant, count, timestamp,
-                 account_tokens, suno_credits, public_suno, suno_proof, merge_suno, update_suno, primary_history,
+                 account_tokens, suno_credits, public_suno, suno_proof, merge_suno, update_suno, allowance_samples,
                  token_value, daily_rows, monthly_rows, public_projects, rolling_windows, scrub_device,
                  compact, map_blocks, available_blocks, unpack, atomic_write, device_paths, install_devices,
                  account_time, install_remote)

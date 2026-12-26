@@ -137,17 +137,20 @@ test("Only the latest Suno reading counts down and estimates never expire credit
   assert.deepEqual(sunoLabels(point, zone, now + 10 * 60_000), { caption: "at reading", reset: "Reset Dec 1, 2:10 AM" });
 });
 
-test("OpenAI boosts require a rise across the prior reset for the same window", () => {
+test("a rise at or after the scheduled reset is separate from a banked power-up", () => {
   const refill = { ...hourly, remainingPercent: 100, resetsAt: "2026-12-01T09:00:00Z" };
   const compare = (time, next) => allowanceSeries([
     sample("07:15", hourly), sample(time, next),
   ], range, zone).get(next.durationMinutes);
-  const points = compare("08:00", refill);
-  assert.deepEqual(points.map(p => [p.boost, p.connected]), [[false, false], [true, false]]);
-  assert.equal(compare("07:55", hourly).at(-1).boost, false); // Gap only.
-  assert.equal(compare("07:55", refill).at(-1).boost, false); // Reset time corrected early.
-  assert.equal(compare("08:01", { ...refill, remainingPercent: 89 }).at(-1).boost, false);
-  assert.equal(compare("08:01", { ...weekly, remainingPercent: 100 }).at(-1).boost, false);
+  for (const [time, next] of [["08:00", refill], ["08:01", { ...refill, bankedResetUsed: true }]]) {
+    const points = compare(time, next);
+    assert.deepEqual(points.map(p => [p.boost, p.scheduled, p.connected]), [[false, false, false], [false, true, false]]);
+    assert.deepEqual(allowanceCycleRows(points, zone).map(row => row.event), ["Scheduled reset", ""]);
+  }
+  assert.equal(compare("07:55", hourly).at(-1).scheduled, false);
+  assert.equal(compare("07:55", refill).at(-1).scheduled, false);
+  assert.equal(compare("08:01", { ...refill, remainingPercent: 89 }).at(-1).scheduled, false);
+  assert.equal(compare("08:01", { ...weekly, remainingPercent: 100 }).at(-1).scheduled, false);
 });
 
 test("Suno boosts require comparable monthly balances across a reported reset", () => {
@@ -174,20 +177,24 @@ test("Suno estimated resets require an observed increase and the local reset dat
   assert.equal(compare(before, estimated("12T07:05", 2400, "2027-01-11")), true);
 });
 
-test("an early full refill starts a new OpenAI window between readings", () => {
-  const previous = sample("07:15", { ...weekly, remainingPercent: 79 });
-  const next = sample("07:20", { ...weekly, remainingPercent: 100, resetsAt: "2026-12-08T07:19:59Z" });
-  const points = allowanceSeries([previous, next], range, zone).get(10080);
-  assert.equal(points[1].boost, true);
-  assert.equal(points[1].connected, false);
-  assert.deepEqual(allowanceCycleRows(points, zone).map(row => row.used), [0, 21]);
+test("an early allowance jump without verified reset use never creates a power-up or a cycle", () => {
+  for (const bankedResetUsed of [undefined, false, null, "true", 1, {}]) {
+    const points = allowanceSeries([
+      sample("07:15", weekly),
+      sample("07:20", { ...weekly, remainingPercent: 100, resetsAt: "2026-12-08T07:19:59Z", bankedResetUsed }),
+    ], range, zone).get(10080);
+    assert.equal(points.at(-1).boost, false);
+    assert.equal(points.at(-1).scheduled, false);
+    assert.equal(points.at(-1).connected, false);
+    assert.equal(allowanceCycleRows(points, zone).length, 1);
+  }
 });
 
-test("a near-full weekly balance revision keeps the original refill and all observations", () => {
+test("a banked power-up followed by an unverified increase keeps every reading and a single marker", () => {
   const fresh = { ...weekly, remainingPercent: 100, resetsAt: "2026-12-08T07:10:00Z" };
   const revised = { ...fresh, resetsAt: "2026-12-08T08:20:00Z" };
   const history = [
-    sample("07:05", { ...weekly, remainingPercent: 12 }), sample("07:12", fresh),
+    sample("07:05", { ...weekly, remainingPercent: 12 }), sample("07:12", { ...fresh, bankedResetUsed: true }),
     sample("07:45", { ...fresh, remainingPercent: 99 }), sample("08:18", { ...fresh, remainingPercent: 98 }),
     sample("08:23", revised), sample("08:28", { ...revised, remainingPercent: 97 }),
   ];
@@ -196,85 +203,59 @@ test("a near-full weekly balance revision keeps the original refill and all obse
   assert.deepEqual(points.map(p => p.remainingPercent), [12, 100, 99, 98, 100, 97]);
   assert.equal(points[4].reset, Date.parse(revised.resetsAt));
   assert.equal(points[4].connected, false);
-  assert.deepEqual(allowanceCycleRows(points, zone).map(r => [r.used, r.readings]), [[3, 5], [88, 1]]);
+  assert.deepEqual(allowanceCycleRows(points, zone).map(r => [r.used, r.readings, r.event]), [[3, 5, "Power-up"], [88, 1, ""]]);
 
-  // Filtering out the original refill must not turn the revision into one.
-  const clipped = allowanceSeries(history, { startAt: "2026-12-01T08:00Z", endAt: "2026-12-01T09:00Z" }, zone);
+  // Validate a visible marker against the preceding reading without including it.
+  const clipped = allowanceSeries(history, { startAt: "2026-12-01T07:12Z", endAt: "2026-12-01T08:00Z" }, zone).get(10080);
+  assert.deepEqual(clipped.map(p => [p.boost, p.connected]), [[true, false], [false, true]]);
+  assert.deepEqual(allowanceCycleRows(clipped, zone).map(r => [r.readings, r.event]), [[2, "Power-up"]]);
+  const later = allowanceSeries(history, { startAt: "2026-12-01T08:00Z", endAt: "2026-12-01T09:00Z" }, zone);
+  assert.equal(later.get(10080).some(p => p.boost), false);
+});
+
+test("replayed readings and a stale balance cannot duplicate an earlier banked power-up", () => {
+  const fresh = { ...weekly, remainingPercent: 99, resetsAt: "2026-12-08T07:10:00Z", bankedResetUsed: true };
+  const history = [
+    sample("07:05", weekly), sample("07:10", fresh), sample("07:10", fresh), sample("07:15", weekly),
+    sample("07:20", { ...fresh, bankedResetUsed: undefined }),
+  ];
+  const points = allowanceSeries(history, range, zone).get(10080);
+  assert.deepEqual(points.map(p => p.boost), [false, true, false, false]);
+  assert.equal(allowanceCycleRows(points, zone).length, 2);
+  const clipped = allowanceSeries(history, { startAt: "2026-12-01T07:15Z", endAt: "2026-12-01T08:00Z" }, zone);
   assert.equal(clipped.get(10080).some(p => p.boost), false);
 });
 
-test("a returned weekly deadline cannot earn another marker after a stale reading", () => {
-  const fresh = { ...weekly, remainingPercent: 99, resetsAt: "2026-12-08T07:10:00Z" };
-  const points = allowanceSeries([
-    sample("07:05", weekly), sample("07:10", fresh), sample("07:15", weekly), sample("07:20", fresh),
-  ], range, zone).get(10080);
-  assert.deepEqual(points.map(p => p.boost), [false, true, false, false]);
-  assert.equal(allowanceCycleRows(points, zone).length, 2);
-});
-
-test("distinct weekly refills still count after substantial use, a later start or a scheduled reset", () => {
+test("a verified power-up counts even with little use, an unchanged deadline or another nearby power-up", () => {
   const prior = { ...weekly, remainingPercent: 98, resetsAt: "2026-12-08T07:00:00Z" };
-  const full = { ...weekly, remainingPercent: 100, resetsAt: "2026-12-08T08:00:00Z" };
-  const boost = (before, after, time = "08:00") => allowanceSeries([
-    sample("07:55", before), sample(time, after),
-  ], range, zone).get(10080).at(-1).boost;
-  assert.equal(boost(prior, { ...full, resetsAt: "2026-12-08T09:00:00Z" }, "09:00"), false);
-  assert.equal(boost({ ...prior, remainingPercent: 60 }, full), true);
-  assert.equal(boost(prior, { ...full, resetsAt: "2026-12-08T14:00:00Z" }, "14:01"), true);
-  assert.equal(boost({ ...prior, resetsAt: "2026-12-01T08:00:00Z" }, full), true);
+  const first = { ...prior, remainingPercent: 99, bankedResetUsed: true };
+  const second = { ...first, remainingPercent: 100 };
+  const points = allowanceSeries([
+    sample("07:05", prior), sample("07:10", first), sample("07:30", second),
+  ], range, zone).get(10080);
+  assert.deepEqual(points.map(p => [p.boost, p.connected]), [[false, false], [true, false], [true, false]]);
+  assert.deepEqual(allowanceCycleRows(points, zone).map(row => row.used), [0, 1, 2]);
 });
 
-test("a small rise after a scheduled reset or in a shorter window still counts", () => {
-  const before = { ...hourly, remainingPercent: 99 };
-  for (const [time, reset] of [["07:50", "08:50"], ["08:00", "09:00"]]) {
-    const after = { ...hourly, remainingPercent: 100, resetsAt: "2026-12-01T" + reset + ":00Z" };
-    const points = allowanceSeries([sample("07:45", before), sample(time, after)], range, zone).get(60);
-    assert.equal(points.at(-1).boost, true);
-  }
+test("an unverified increase with an unchanged deadline breaks the line without splitting the cycle", () => {
+  const points = allowanceSeries([
+    sample("07:05", weekly), sample("07:10", { ...weekly, remainingPercent: 100 }),
+  ], range, zone).get(10080);
+  assert.equal(points[1].connected, false);
+  assert.equal(points[1].boost, false);
+  assert.equal(allowanceCycleRows(points, zone).length, 1);
 });
 
-test("a delayed weekly refill marks the first full reading once, even at the chart edge", () => {
-  const first = { ...weekly, remainingPercent: 100, resetsAt: "2026-12-08T07:10:00Z" };
-  const prior = { ...first, remainingPercent: 86 };
-  const next = { ...first, resetsAt: "2026-12-08T19:50:00Z" };
-  const history = [
-    sample("07:05", { ...weekly, remainingPercent: 79 }), sample("07:10", first),
-    sample("19:54", prior), sample("19:59", prior), sample("20:04", next),
-  ];
-  const points = allowanceSeries(history, range, zone).get(10080);
-  assert.deepEqual(points.map(p => p.boost), [false, true, false, false, true]);
-  assert.equal(points.at(-1).connected, false);
-  const repeated = allowanceSeries([...history, sample("20:09", next)], range, zone).get(10080);
-  assert.equal(repeated.at(-1).boost, false);
-  assert.deepEqual(allowanceCycleRows(repeated, zone).map(row => [row.used, row.readings]), [[0, 2], [14, 3], [21, 1]]);
-});
-
-test("an early weekly refill first observed at 99% starts one cycle, including after a reporting delay", () => {
-  const prior = { ...weekly, remainingPercent: 86 };
-  const next = { ...weekly, remainingPercent: 99, resetsAt: "2026-12-08T07:15:00Z" };
-  for (const time of ["07:10", "07:20"]) {
-    const history = [sample(time, prior), sample("07:25", next)];
-    const points = allowanceSeries(history, range, zone).get(10080);
-    assert.equal(points.at(-1).boost, true);
-    assert.equal(points.at(-1).connected, false);
-    assert.deepEqual(allowanceCycleRows(points, zone).map(row => row.used), [1, 14]);
-    const later = sample("07:30", { ...next, remainingPercent: 100 });
-    const extended = allowanceSeries([...history, later], range, zone).get(10080);
-    assert.deepEqual(extended.map(p => p.boost), [false, true, false]);
-    assert.equal(allowanceCycleRows(extended, zone).length, 2);
-  }
-});
-
-test("a delayed weekly refill requires a fresh window and an increase", () => {
-  const prior = sample("07:30", { ...weekly, remainingPercent: 86 });
-  const boost = (time, remainingPercent) => allowanceSeries([
-    prior, sample(time, { ...weekly, remainingPercent, resetsAt: "2026-12-08T07:00:00Z" }),
-  ], range, zone).get(10080).at(-1).boost;
-  assert.equal(boost("07:34", 86), false);
-  assert.equal(boost("07:34", 99), true);
-  assert.equal(boost("07:34", 100), true);
-  assert.equal(boost("07:35", 99), false);
-  assert.equal(boost("07:35", 100), false);
+test("reset use requires a rise for that duration and cannot overrule a missing baseline", () => {
+  const points = allowanceSeries([
+    sample("07:05", { ...hourly, remainingPercent: 50 }),
+    sample("07:10", { ...hourly, remainingPercent: 50, bankedResetUsed: true },
+      { ...weekly, remainingPercent: 99, bankedResetUsed: true }),
+    sample("07:15", { ...hourly, remainingPercent: 49, bankedResetUsed: true }),
+    sample("07:20", { ...hourly, remainingPercent: 100, bankedResetUsed: true }, { ...weekly, remainingPercent: 100 }),
+  ], range, zone);
+  assert.deepEqual(points.get(60).map(p => p.boost), [false, false, false, true]);
+  assert.deepEqual(points.get(10080).map(p => p.boost), [false, false]);
 });
 
 test("OpenAI usage shows the last percentage per observed window without adding gaps or deadline corrections", () => {
@@ -284,8 +265,8 @@ test("OpenAI usage shows the last percentage per observed window without adding 
     sample("08:10", { ...hourly, resetsAt: "2026-12-01T09:10:00Z", remainingPercent: 0 }),
   ], range, zone).get(60);
   assert.deepEqual(allowanceCycleRows(points, zone), [
-    { dates: "Dec 1, 2026", readings: 1, allowance: 100, used: 100, remaining: 0 },
-    { dates: "Dec 1, 2026", readings: 2, allowance: 100, used: 14.5, remaining: 85.5 },
+    { dates: "Dec 1, 2026", readings: 1, allowance: 100, used: 100, remaining: 0, event: "" },
+    { dates: "Dec 1, 2026", readings: 2, allowance: 100, used: 14.5, remaining: 85.5, event: "" },
   ]);
 });
 

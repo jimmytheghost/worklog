@@ -25,6 +25,8 @@ if sys.argv[2] == "primary":
         output = install.call_args.args[1]
 elif sys.argv[2] == "device":
     output = p.device_activity(snapshot)
+elif sys.argv[2] == "gauge":
+    output = p.allowance_samples([snapshot["usageRemaining"]], historical=False)
 else:
     output = p.primary_history(snapshot)
 sys.stdout.buffer.write(gzip.compress(json.dumps(output).encode()))
@@ -77,6 +79,34 @@ test("only primary publishes allowance history and both projections strip extra 
     else assert.deepEqual(output.usageHistory, history);
     assert.doesNotMatch(JSON.stringify(output), /EXCLUDED/);
   }
+});
+
+test("only the primary history carries a confirmed banked reset on the affected window", () => {
+  const source = extended();
+  const sample = source.usageHistory[0];
+  sample.bankedResetCount = 3;
+  sample.bankedResetUsed = true;
+  sample.windows[1].bankedResetCount = 3;
+  sample.windows[1].bankedResetUsed = true;
+  source.usageRemaining = sample;
+  const expected = structuredClone(history);
+  expected[0].windows[1].bankedResetUsed = true;
+  const primary = project(source, "primary");
+  assert.deepEqual(primary.usageHistory, expected);
+  assert.doesNotMatch(JSON.stringify(primary), /bankedResetCount|EXCLUDED/);
+  assert.deepEqual(project(source, "gauge"), history);
+  assert.doesNotMatch(JSON.stringify(project(source, "device")), /usageHistory|bankedReset/);
+});
+
+test("allowance history drops invalid redemption flags without discarding the reading", () => {
+  const source = extended();
+  source.usageHistory = [false, 1, "true", null, {private: true}].map((bankedResetUsed, i) => ({
+    observedAt: "2026-11-16T19:0" + i + ":00Z",
+    windows: [{...history[0].windows[1], bankedResetUsed}],
+  }));
+  assert.deepEqual(project(source, "history"), source.usageHistory.map(({observedAt}) => ({
+    observedAt, windows: [history[0].windows[1]],
+  })));
 });
 
 test("measure the synthetic cost of 30 days with four project rows daily and one allowance window at five-minute intervals", t => {

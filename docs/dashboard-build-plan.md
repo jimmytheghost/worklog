@@ -35,6 +35,7 @@ The primary publisher pairs the account using a private comparison value outside
 | What changed in GitHub? | Read repository and branch history incrementally. Deduplicate commits by repository and SHA and shared push events by stable identity. Keep branch creation and deletion distinguishable from regular and force pushes. Preserve legacy unknown kinds and version any change to the existing Pushes definition across clients. |
 | How many Suno song credits remain? | Read the Suno account’s monthly limit and monthly usage. Keep the total spendable balance, download credits and other balances separate. Prefer the reported monthly reset. For annual plans without one, label the renewal-day countdown as an estimate. Use the [Suno credit rules](data-contract.md#suno-song-credits) for resets, freshness and primary-only sharing. |
 | What allowance is left? | Use the current account windows and resets. Expire stale readings. Keep historical observations only to support the existing allowance timeline. Test storing changes plus the last successful check for each uninterrupted period, preserving resets and gaps. Account limits, streaks and peaks each come from the account response. |
+| Was a banked reset used? | Compare consecutive banked reset counts and allowance readings from the same account. A balance increase after the scheduled deadline is a separate event. Keep the counts private. |
 
 Retain a single source label beside the affected number. Put collection details in Data status. Keep the current sections and controls. A missing bucket is unknown. A reported zero is measured. If daily and lifetime totals differ, show the source values with their respective coverage. Never manufacture the difference.
 
@@ -66,9 +67,13 @@ The lead owns the metric definitions, privacy review and integration. For implem
 
 ## Release record
 
+### December 25 banked resets
+
+The primary Mac service tracks [banked reset evidence](data-contract.md#project-and-allowance-observations) privately. Only a verified power-up flag travels with the historical allowance window. The OpenAI chart separates power-ups and scheduled resets. Secondary devices do not publish this history. The Windows service needs the shared code update to retain its own private readings.
+
 ### December 25 GitHub history
 
-The Mac service runs `2e5d826`. An independent check of the accessible repositories found 142 additional authored commits by following GitHub’s references to histories outside the current branches. All available historical push operations already matched. The service now checks live branch heads and both sides of recorded ref changes on refresh. See the [Git activity rules](data-contract.md#git-activity) for scope and limits.
+The Mac GitHub history update shipped in `2e5d826`. An independent check of the accessible repositories found 142 additional authored commits by following GitHub’s references to histories outside the current branches. All available historical push operations already matched. The service now checks live branch heads and both sides of recorded ref changes on refresh. See the [Git activity rules](data-contract.md#git-activity) for scope and limits.
 
 The replay on a private copy preserved every event. The Mac retained one listener and all 41,989 events from the backup taken before restart. Two successful refreshes published matching GitHub history. The second inserted zero additional events. All 12 monthly histories agreed with the ledger and both public feeds combined. The website CSV files matched the local daily counts for all 334 completed dates from January 25 through December 24. The [Windows installation](windows-dashboard-handoff.md#where-to-resume) remains pending.
 
