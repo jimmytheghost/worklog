@@ -183,6 +183,56 @@ test("an early full refill starts a new OpenAI window between readings", () => {
   assert.deepEqual(allowanceCycleRows(points, zone).map(row => row.used), [0, 21]);
 });
 
+test("a near-full weekly balance revision keeps the original refill and all observations", () => {
+  const fresh = { ...weekly, remainingPercent: 100, resetsAt: "2026-12-08T07:10:00Z" };
+  const revised = { ...fresh, resetsAt: "2026-12-08T08:20:00Z" };
+  const history = [
+    sample("07:05", { ...weekly, remainingPercent: 12 }), sample("07:12", fresh),
+    sample("07:45", { ...fresh, remainingPercent: 99 }), sample("08:18", { ...fresh, remainingPercent: 98 }),
+    sample("08:23", revised), sample("08:28", { ...revised, remainingPercent: 97 }),
+  ];
+  const points = allowanceSeries(history, range, zone).get(10080);
+  assert.deepEqual(points.map(p => p.boost), [false, true, false, false, false, false]);
+  assert.deepEqual(points.map(p => p.remainingPercent), [12, 100, 99, 98, 100, 97]);
+  assert.equal(points[4].reset, Date.parse(revised.resetsAt));
+  assert.equal(points[4].connected, false);
+  assert.deepEqual(allowanceCycleRows(points, zone).map(r => [r.used, r.readings]), [[3, 5], [88, 1]]);
+
+  // Filtering out the original refill must not turn the revision into one.
+  const clipped = allowanceSeries(history, { startAt: "2026-12-01T08:00Z", endAt: "2026-12-01T09:00Z" }, zone);
+  assert.equal(clipped.get(10080).some(p => p.boost), false);
+});
+
+test("a returned weekly deadline cannot earn another marker after a stale reading", () => {
+  const fresh = { ...weekly, remainingPercent: 99, resetsAt: "2026-12-08T07:10:00Z" };
+  const points = allowanceSeries([
+    sample("07:05", weekly), sample("07:10", fresh), sample("07:15", weekly), sample("07:20", fresh),
+  ], range, zone).get(10080);
+  assert.deepEqual(points.map(p => p.boost), [false, true, false, false]);
+  assert.equal(allowanceCycleRows(points, zone).length, 2);
+});
+
+test("distinct weekly refills still count after substantial use, a later start or a scheduled reset", () => {
+  const prior = { ...weekly, remainingPercent: 98, resetsAt: "2026-12-08T07:00:00Z" };
+  const full = { ...weekly, remainingPercent: 100, resetsAt: "2026-12-08T08:00:00Z" };
+  const boost = (before, after, time = "08:00") => allowanceSeries([
+    sample("07:55", before), sample(time, after),
+  ], range, zone).get(10080).at(-1).boost;
+  assert.equal(boost(prior, { ...full, resetsAt: "2026-12-08T09:00:00Z" }, "09:00"), false);
+  assert.equal(boost({ ...prior, remainingPercent: 60 }, full), true);
+  assert.equal(boost(prior, { ...full, resetsAt: "2026-12-08T14:00:00Z" }, "14:01"), true);
+  assert.equal(boost({ ...prior, resetsAt: "2026-12-01T08:00:00Z" }, full), true);
+});
+
+test("a small rise after a scheduled reset or in a shorter window still counts", () => {
+  const before = { ...hourly, remainingPercent: 99 };
+  for (const [time, reset] of [["07:50", "08:50"], ["08:00", "09:00"]]) {
+    const after = { ...hourly, remainingPercent: 100, resetsAt: "2026-12-01T" + reset + ":00Z" };
+    const points = allowanceSeries([sample("07:45", before), sample(time, after)], range, zone).get(60);
+    assert.equal(points.at(-1).boost, true);
+  }
+});
+
 test("a delayed weekly refill marks the first full reading once, even at the chart edge", () => {
   const first = { ...weekly, remainingPercent: 100, resetsAt: "2026-12-08T07:10:00Z" };
   const prior = { ...first, remainingPercent: 86 };

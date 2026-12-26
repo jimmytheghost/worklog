@@ -80,7 +80,7 @@ If a computer goes offline, its last report stays on the site. [Data status](htt
 
 ### OpenAI and Suno
 
-[AI usage](https://www.jimmyweber.com/worklog/#ai-usage) opens on **OpenAI**. I can see how much of my Codex allowance is left, when it resets and how quickly I used it. The lightning bolts mark observed refills.
+[AI usage](https://www.jimmyweber.com/worklog/#ai-usage) opens on **OpenAI**. I can see how much of my Codex allowance is left, when it resets and how quickly I used it. The lightning bolts mark refills inferred from changes in the balance and reset time.
 
 ![OpenAI weekly allowance with a reset countdown, historical readings and two refill markers](docs/images/portfolio/openai-v4.png)
 

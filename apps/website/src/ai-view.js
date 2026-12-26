@@ -46,6 +46,7 @@ function samplesInRange(history, bounds, timeZone) {
 
 export function allowanceSeries(history, bounds, timeZone) {
   const series = new Map();
+  const seenDeadlines = new Set();
   let lastTime;
   for (const [time, sample] of samplesInRange(history, bounds, timeZone)) {
     const windows = usageRemaining(sample, time);
@@ -61,8 +62,14 @@ export function allowanceSeries(history, bounds, timeZone) {
       const windowStart = reset - durationMinutes * 60_000;
       const earlyWindow = previous != null && reset > previous.reset
         && windowStart <= time && (windowStart > previous.time || time - windowStart < freshnessMs);
+      // A near-full weekly balance can bounce back as the provider revises
+      // the start. Compare deadlines so clipping the chart cannot add a bolt.
+      const revision = earlyWindow && durationMinutes === 10080
+        && previous.remainingPercent >= 98 && reset - previous.reset <= 2 * 60 * 60_000;
+      const deadline = durationMinutes + "/" + reset;
       const boost = previous != null && remainingPercent > previous.remainingPercent
-        && (time >= previous.reset || earlyWindow);
+        && !seenDeadlines.has(deadline) && (time >= previous.reset || (earlyWindow && !revision));
+      seenDeadlines.add(deadline);
       rows.push({ time, reset, remainingPercent, connected, boost });
       series.set(durationMinutes, rows);
     }
@@ -362,7 +369,7 @@ function renderAllowance(panel, heading, suno, options, prior) {
       reset.replaceChildren(node("span", date));
       if (countdown) reset.append(" ", node("span", countdown));
       const value = suno ? count.textContent : format(point.remainingPercent) + "%";
-      const event = point.boost ? "Refill observed. " : "";
+      const event = point.boost ? (suno ? "Refill observed. " : "Refill inferred. ") : "";
       picker.setAttribute("aria-valuetext", `${event}${value} left on ${text.title}. ${labels.reset}`);
     };
     function update() {
@@ -403,7 +410,8 @@ function renderAllowance(panel, heading, suno, options, prior) {
     const note = node("p", `${format(points.length)} ${points.length === 1 ? "reading" : "readings"} · ${timeZone}`, "ai-note");
     if (points.some(point => point.boost)) {
       const key = node("span", null, "ai-boost-key");
-      key.title = "First higher reading after a reset. Breaks show gaps or resets.";
+      key.title = suno ? "First higher reading after a reset. Breaks show gaps or resets."
+        : "Refill inferred from the balance and reset time. Breaks show gaps or deadline changes.";
       key.append(node("span", null, "ai-bolt"), "Refill");
       note.append(key);
     } else if (points.some((point, i) => i && !point.connected)) {
